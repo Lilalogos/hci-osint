@@ -21,6 +21,7 @@ __pycache__/
 # Runtime data (large / local)
 data/*.db
 data/*.db-*
+data/*.db.xz
 data/*.log
 data/*.heartbeat
 data/*.stage

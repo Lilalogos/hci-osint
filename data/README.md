@@ -1,16 +1,19 @@
-# Local data (not in git)
+# Local data
 
-Place runtime artifacts here after `hci_osint load` / enrichers:
+Крупные артефакты **не в git** (лимит GitHub — 100 МБ на файл). Скачай релиз:
 
-| File | Purpose |
-|------|---------|
-| `hci.db` | SQLite graph + findings + publications |
-| `geocode_cache.json` | Nominatim / city cache for the map |
-| `*.log` | Serve / pipeline logs |
+**https://github.com/Lilalogos/hci-osint/releases/tag/data-2026-11-23**
 
-Generate with:
+| Файл в релизе | Назначение |
+|---------------|------------|
+| `hci.db.xz` (~118 МБ) | сжатый SQLite → распаковать в `hci.db` (~1.7 ГБ) |
+| `flowsint_graph.json` (~15 МБ) | экспорт графа для Flowsint |
 
 ```bash
-.venv/bin/python -m hci_osint load --xlsx /path/to/HCI_centers_world.xlsx
-.venv/bin/python -m hci_osint run --enrichers links,openalex,...
+cd data
+curl -L -o hci.db.xz https://github.com/Lilalogos/hci-osint/releases/download/data-2026-11-23/hci.db.xz
+xz -dk hci.db.xz
+curl -L -o flowsint_graph.json https://github.com/Lilalogos/hci-osint/releases/download/data-2026-11-23/flowsint_graph.json
 ```
+
+Логи (`*.log`) в репозиторий не кладём — они служебные и быстро устаревают.

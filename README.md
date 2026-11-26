@@ -9,14 +9,25 @@ cd "/Applications/Поиск"
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-# тестовый прогон на 50 записях
-.venv/bin/python -m hci_osint run --limit 50 --enrichers links,openalex,coauthors,dupes,pubs
+# готовая база (релиз; hci.db ~1.7 ГБ, в git не влезает)
+mkdir -p data && cd data
+curl -L -o hci.db.xz https://github.com/Lilalogos/hci-osint/releases/download/data-2026-11-23/hci.db.xz
+xz -dk hci.db.xz
+cd ..
 
 # веб-интерфейс
 .venv/bin/python -m hci_osint serve --open
 ```
 
 Откроется http://127.0.0.1:8765 — вкладки Граф, Лента, Сайты, Руководители, Дубли, Сводка.
+
+Снимок данных: [Release data-2026-11-23](https://github.com/Lilalogos/hci-osint/releases/tag/data-2026-11-23) (`hci.db.xz`, `flowsint_graph.json`).
+
+Либо прогон с нуля:
+
+```bash
+.venv/bin/python -m hci_osint run --limit 50 --enrichers links,openalex,coauthors,dupes,pubs
+```
 
 ## Команды
 
