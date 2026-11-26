@@ -1,0 +1,317 @@
+{
+  "meta": {
+    "title": "HCI Lab Collaboration Network",
+    "description": "Sample co-authorship network among HCI research labs. Replace with OpenAlex export.",
+    "generated": "2026-11-26",
+    "source": "sample",
+    "size_metric": "publications_5y",
+    "edge_metric": "coauthored_papers"
+  },
+  "nodes": [
+    {
+      "id": "mit-media-lab",
+      "label": "MIT Media Lab",
+      "country": "USA",
+      "topic": "Tangible / Media",
+      "size": 420,
+      "website": "https://www.media.mit.edu",
+      "city": "Cambridge"
+    },
+    {
+      "id": "cmu-hcii",
+      "label": "CMU HCII",
+      "country": "USA",
+      "topic": "Interaction Design",
+      "size": 510,
+      "website": "https://www.hcii.cmu.edu",
+      "city": "Pittsburgh"
+    },
+    {
+      "id": "stanford-hci",
+      "label": "Stanford HCI Group",
+      "country": "USA",
+      "topic": "Social Computing",
+      "size": 380,
+      "website": "https://hci.stanford.edu",
+      "city": "Stanford"
+    },
+    {
+      "id": "uw-dub",
+      "label": "UW DUB / HCI",
+      "country": "USA",
+      "topic": "Accessibility",
+      "size": 460,
+      "website": "https://dub.washington.edu",
+      "city": "Seattle"
+    },
+    {
+      "id": "uclic",
+      "label": "UCL Interaction Centre",
+      "country": "UK",
+      "topic": "UX Research",
+      "size": 290,
+      "website": "https://uclic.ucl.ac.uk",
+      "city": "London"
+    },
+    {
+      "id": "gatech-gvu",
+      "label": "Georgia Tech GVU",
+      "country": "USA",
+      "topic": "Visualization",
+      "size": 340,
+      "website": "https://gvu.gatech.edu",
+      "city": "Atlanta"
+    },
+    {
+      "id": "berkeley-bid",
+      "label": "Berkeley BID",
+      "country": "USA",
+      "topic": "Design / AI",
+      "size": 310,
+      "website": "https://bid.berkeley.edu",
+      "city": "Berkeley"
+    },
+    {
+      "id": "maryland-hcil",
+      "label": "Maryland HCIL",
+      "country": "USA",
+      "topic": "Visualization",
+      "size": 270,
+      "website": "https://hcil.umd.edu",
+      "city": "College Park"
+    },
+    {
+      "id": "cornell-info",
+      "label": "Cornell Info Science",
+      "country": "USA",
+      "topic": "Social Computing",
+      "size": 250,
+      "website": "https://infosci.cornell.edu",
+      "city": "Ithaca"
+    },
+    {
+      "id": "toronto-dgp",
+      "label": "Toronto DGP",
+      "country": "Canada",
+      "topic": "Visualization",
+      "size": 220,
+      "website": "https://www.dgp.toronto.edu",
+      "city": "Toronto"
+    },
+    {
+      "id": "ubc-hci",
+      "label": "UBC HCI",
+      "country": "Canada",
+      "topic": "Interaction Design",
+      "size": 180,
+      "website": "https://www.cs.ubc.ca/group/hci",
+      "city": "Vancouver"
+    },
+    {
+      "id": "kaist-hci",
+      "label": "KAIST HCI Lab",
+      "country": "South Korea",
+      "topic": "Mobile / Wearables",
+      "size": 240,
+      "website": "https://hcil.kaist.ac.kr",
+      "city": "Daejeon"
+    },
+    {
+      "id": "tokyo-iipl",
+      "label": "UTokyo Interactive Lab",
+      "country": "Japan",
+      "topic": "Tangible / Media",
+      "size": 200,
+      "website": "https://www.iii.u-tokyo.ac.jp",
+      "city": "Tokyo"
+    },
+    {
+      "id": "tsinghua-hci",
+      "label": "Tsinghua HCI",
+      "country": "China",
+      "topic": "Design / AI",
+      "size": 260,
+      "website": "https://www.tsinghua.edu.cn",
+      "city": "Beijing"
+    },
+    {
+      "id": "epfl-hci",
+      "label": "EPFL HCI",
+      "country": "Switzerland",
+      "topic": "UX Research",
+      "size": 190,
+      "website": "https://www.epfl.ch",
+      "city": "Lausanne"
+    },
+    {
+      "id": "aalto-hci",
+      "label": "Aalto HCI",
+      "country": "Finland",
+      "topic": "Interaction Design",
+      "size": 210,
+      "website": "https://www.aalto.fi",
+      "city": "Espoo"
+    },
+    {
+      "id": "kth-mid",
+      "label": "KTH MID",
+      "country": "Sweden",
+      "topic": "Interaction Design",
+      "size": 175,
+      "website": "https://www.kth.se/mid",
+      "city": "Stockholm"
+    },
+    {
+      "id": "tudelft-io",
+      "label": "TU Delft IDE / HCI",
+      "country": "Netherlands",
+      "topic": "Design / AI",
+      "size": 230,
+      "website": "https://www.tudelft.nl",
+      "city": "Delft"
+    },
+    {
+      "id": "inria-lille",
+      "label": "Inria Lille HCI",
+      "country": "France",
+      "topic": "Visualization",
+      "size": 160,
+      "website": "https://www.inria.fr",
+      "city": "Lille"
+    },
+    {
+      "id": "saarland-mpi",
+      "label": "Saarland / MPI-SWS HCI",
+      "country": "Germany",
+      "topic": "Mobile / Wearables",
+      "size": 205,
+      "website": "https://hci.cs.uni-saarland.de",
+      "city": "Saarbrücken"
+    },
+    {
+      "id": "lancaster-scc",
+      "label": "Lancaster SCC",
+      "country": "UK",
+      "topic": "Ubiquitous Computing",
+      "size": 145,
+      "website": "https://www.lancaster.ac.uk",
+      "city": "Lancaster"
+    },
+    {
+      "id": "bristol-ic",
+      "label": "Bristol Interaction Centre",
+      "country": "UK",
+      "topic": "Tangible / Media",
+      "size": 155,
+      "website": "https://www.bristol.ac.uk",
+      "city": "Bristol"
+    },
+    {
+      "id": "msr-hci",
+      "label": "Microsoft Research HCI",
+      "country": "USA",
+      "topic": "Social Computing",
+      "size": 330,
+      "website": "https://www.microsoft.com/research",
+      "city": "Redmond"
+    },
+    {
+      "id": "google-hci",
+      "label": "Google Research HCI",
+      "country": "USA",
+      "topic": "Design / AI",
+      "size": 360,
+      "website": "https://research.google",
+      "city": "Mountain View"
+    },
+    {
+      "id": "apple-hci",
+      "label": "Apple HCI Research",
+      "country": "USA",
+      "topic": "Accessibility",
+      "size": 280,
+      "website": "https://machinelearning.apple.com",
+      "city": "Cupertino"
+    },
+    {
+      "id": "ixd-itu",
+      "label": "ITU Copenhagen IxD",
+      "country": "Denmark",
+      "topic": "Interaction Design",
+      "size": 140,
+      "website": "https://en.itu.dk",
+      "city": "Copenhagen"
+    },
+    {
+      "id": "monash-sensi",
+      "label": "Monash SensiLab",
+      "country": "Australia",
+      "topic": "Tangible / Media",
+      "size": 165,
+      "website": "https://sensilab.monash.edu",
+      "city": "Melbourne"
+    },
+    {
+      "id": "sydney-design",
+      "label": "USyd Design Lab",
+      "country": "Australia",
+      "topic": "UX Research",
+      "size": 130,
+      "website": "https://www.sydney.edu.au",
+      "city": "Sydney"
+    }
+  ],
+  "edges": [
+    { "source": "cmu-hcii", "target": "uw-dub", "weight": 48, "type": "COAUTHOR" },
+    { "source": "cmu-hcii", "target": "stanford-hci", "weight": 36, "type": "COAUTHOR" },
+    { "source": "cmu-hcii", "target": "mit-media-lab", "weight": 22, "type": "COAUTHOR" },
+    { "source": "cmu-hcii", "target": "gatech-gvu", "weight": 31, "type": "COAUTHOR" },
+    { "source": "cmu-hcii", "target": "maryland-hcil", "weight": 27, "type": "COAUTHOR" },
+    { "source": "cmu-hcii", "target": "msr-hci", "weight": 41, "type": "COAUTHOR" },
+    { "source": "stanford-hci", "target": "berkeley-bid", "weight": 39, "type": "COAUTHOR" },
+    { "source": "stanford-hci", "target": "google-hci", "weight": 44, "type": "COAUTHOR" },
+    { "source": "stanford-hci", "target": "uw-dub", "weight": 29, "type": "COAUTHOR" },
+    { "source": "stanford-hci", "target": "mit-media-lab", "weight": 18, "type": "COAUTHOR" },
+    { "source": "uw-dub", "target": "msr-hci", "weight": 52, "type": "COAUTHOR" },
+    { "source": "uw-dub", "target": "apple-hci", "weight": 24, "type": "COAUTHOR" },
+    { "source": "uw-dub", "target": "gatech-gvu", "weight": 21, "type": "COAUTHOR" },
+    { "source": "mit-media-lab", "target": "uclic", "weight": 14, "type": "COAUTHOR" },
+    { "source": "mit-media-lab", "target": "tokyo-iipl", "weight": 19, "type": "COAUTHOR" },
+    { "source": "mit-media-lab", "target": "epfl-hci", "weight": 11, "type": "COAUTHOR" },
+    { "source": "gatech-gvu", "target": "maryland-hcil", "weight": 33, "type": "COAUTHOR" },
+    { "source": "gatech-gvu", "target": "toronto-dgp", "weight": 16, "type": "COAUTHOR" },
+    { "source": "berkeley-bid", "target": "google-hci", "weight": 28, "type": "COAUTHOR" },
+    { "source": "berkeley-bid", "target": "stanford-hci", "weight": 12, "type": "COAUTHOR" },
+    { "source": "cornell-info", "target": "cmu-hcii", "weight": 17, "type": "COAUTHOR" },
+    { "source": "cornell-info", "target": "msr-hci", "weight": 15, "type": "COAUTHOR" },
+    { "source": "cornell-info", "target": "stanford-hci", "weight": 13, "type": "COAUTHOR" },
+    { "source": "toronto-dgp", "target": "ubc-hci", "weight": 20, "type": "COAUTHOR" },
+    { "source": "toronto-dgp", "target": "maryland-hcil", "weight": 18, "type": "COAUTHOR" },
+    { "source": "ubc-hci", "target": "uw-dub", "weight": 14, "type": "COAUTHOR" },
+    { "source": "uclic", "target": "lancaster-scc", "weight": 12, "type": "COAUTHOR" },
+    { "source": "uclic", "target": "bristol-ic", "weight": 15, "type": "COAUTHOR" },
+    { "source": "uclic", "target": "tudelft-io", "weight": 10, "type": "COAUTHOR" },
+    { "source": "bristol-ic", "target": "lancaster-scc", "weight": 9, "type": "COAUTHOR" },
+    { "source": "aalto-hci", "target": "kth-mid", "weight": 22, "type": "COAUTHOR" },
+    { "source": "aalto-hci", "target": "ixd-itu", "weight": 16, "type": "COAUTHOR" },
+    { "source": "aalto-hci", "target": "epfl-hci", "weight": 8, "type": "COAUTHOR" },
+    { "source": "kth-mid", "target": "ixd-itu", "weight": 11, "type": "COAUTHOR" },
+    { "source": "tudelft-io", "target": "epfl-hci", "weight": 13, "type": "COAUTHOR" },
+    { "source": "tudelft-io", "target": "inria-lille", "weight": 9, "type": "COAUTHOR" },
+    { "source": "inria-lille", "target": "saarland-mpi", "weight": 14, "type": "COAUTHOR" },
+    { "source": "saarland-mpi", "target": "epfl-hci", "weight": 10, "type": "COAUTHOR" },
+    { "source": "kaist-hci", "target": "tokyo-iipl", "weight": 17, "type": "COAUTHOR" },
+    { "source": "kaist-hci", "target": "tsinghua-hci", "weight": 21, "type": "COAUTHOR" },
+    { "source": "kaist-hci", "target": "cmu-hcii", "weight": 12, "type": "COAUTHOR" },
+    { "source": "tsinghua-hci", "target": "tokyo-iipl", "weight": 8, "type": "COAUTHOR" },
+    { "source": "tsinghua-hci", "target": "mit-media-lab", "weight": 7, "type": "COAUTHOR" },
+    { "source": "google-hci", "target": "msr-hci", "weight": 19, "type": "COAUTHOR" },
+    { "source": "google-hci", "target": "apple-hci", "weight": 6, "type": "COAUTHOR" },
+    { "source": "apple-hci", "target": "stanford-hci", "weight": 11, "type": "COAUTHOR" },
+    { "source": "monash-sensi", "target": "sydney-design", "weight": 14, "type": "COAUTHOR" },
+    { "source": "monash-sensi", "target": "uclic", "weight": 6, "type": "COAUTHOR" },
+    { "source": "sydney-design", "target": "tudelft-io", "weight": 5, "type": "COAUTHOR" },
+    { "source": "maryland-hcil", "target": "inria-lille", "weight": 8, "type": "COAUTHOR" },
+    { "source": "gatech-gvu", "target": "google-hci", "weight": 10, "type": "COAUTHOR" }
+  ]
+}

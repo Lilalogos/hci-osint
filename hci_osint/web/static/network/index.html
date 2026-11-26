@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HCI Lab Network</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/network/network.css?v=5" />
+  <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+  <script src="https://unpkg.com/layout-base@2.0.1/layout-base.js"></script>
+  <script src="https://unpkg.com/cose-base@2.2.0/cose-base.js"></script>
+  <script src="https://unpkg.com/cytoscape-fcose@2.1.0/cytoscape-fcose.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1>HCI Lab Network</h1>
+          <p class="tagline">Force-directed co-authorship map · ready for OpenAlex</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="status" id="statusText">загрузка…</span>
+        <button type="button" class="btn ghost" id="btnFit" title="Вписать граф">Fit</button>
+        <button type="button" class="btn ghost" id="btnRelayout">Layout</button>
+        <a class="btn ghost" href="/" title="К основному OSINT UI">OSINT</a>
+      </div>
+    </header>
+
+    <aside class="sidebar" aria-label="Фильтры">
+      <section class="panel">
+        <p class="eyebrow">Фильтры</p>
+        <label class="field">
+          <span>Поиск</span>
+          <input id="filterSearch" type="search" placeholder="лаборатория, город…" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>Страна</span>
+          <select id="filterCountry"><option value="">все</option></select>
+        </label>
+        <label class="field">
+          <span>Тема</span>
+          <select id="filterTopic"><option value="">все</option></select>
+        </label>
+        <label class="field">
+          <span>Мин. сила связи <em id="minWeightLabel">1</em></span>
+          <input id="filterMinWeight" type="range" min="1" max="50" value="1" step="1" />
+        </label>
+        <label class="field check">
+          <input id="colorByTopic" type="checkbox" />
+          <span>Цвет по теме (иначе по стране)</span>
+        </label>
+        <div class="btn-row">
+          <button type="button" class="btn" id="btnApply">Применить</button>
+          <button type="button" class="btn ghost" id="btnReset">Сброс</button>
+        </div>
+      </section>
+
+      <section class="panel" id="detailPanel" hidden>
+        <div class="panel-head">
+          <h2 id="detailTitle">Узел</h2>
+          <button type="button" class="icon-btn" id="btnCloseDetail" aria-label="Закрыть">×</button>
+        </div>
+        <div class="muted" id="detailMeta"></div>
+        <div class="props" id="detailProps"></div>
+        <div class="btn-row">
+          <button type="button" class="btn" id="btnNeighbors">Показать соседей</button>
+          <a class="btn ghost" id="detailWebsite" href="#" target="_blank" rel="noopener" hidden>Сайт</a>
+        </div>
+        <h3>Связанные лаборатории</h3>
+        <ul class="neighbor-list" id="neighborList"></ul>
+      </section>
+
+      <section class="panel legend-panel">
+        <p class="eyebrow">Легенда</p>
+        <div id="legendColors" class="legend-block"></div>
+        <div class="legend-block">
+          <div class="legend-title">Размер узла</div>
+          <p class="muted small">∝ число публикаций (5 лет). Крупные = больше output.</p>
+          <div class="size-scale" aria-hidden="true">
+            <span class="dot sm"></span>
+            <span class="dot md"></span>
+            <span class="dot lg"></span>
+          </div>
+        </div>
+        <div class="legend-block">
+          <div class="legend-title">Толщина ребра</div>
+          <p class="muted small">∝ совместные статьи (weight). Слабые отсекаются слайдером.</p>
+        </div>
+      </section>
+    </aside>
+
+    <main class="stage">
+      <div id="cy" class="graph" role="img" aria-label="Граф лабораторий HCI"></div>
+      <div id="tooltip" class="tooltip" hidden></div>
+    </main>
+  </div>
+
+  <script type="module" src="/static/network/network.js?v=5"></script>
+</body>
+</html>

@@ -1,0 +1,957 @@
+"""FastAPI server for the HCI OSINT browser UI."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+from typing import Any, Optional
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+from hci_osint.store import Store
+from hci_osint.types import NodeType
+
+STATIC = Path(__file__).parent / "static"
+
+# simple in-process event bus for enricher progress
+_subscribers: list[asyncio.Queue] = []
+_jobs: dict[str, dict] = {}
+
+
+def _broadcast(event: dict) -> None:
+    for q in list(_subscribers):
+        try:
+            q.put_nowait(event)
+        except Exception:
+            pass
+
+
+def _graph_payload(labs, scope: str, nodes_map: dict, edges: list) -> dict:
+    return {
+        "total_labs": len(labs),
+        "scope": scope,
+        "nodes": [
+            {
+                "id": n.id,
+                "type": n.type.value if hasattr(n.type, "value") else n.type,
+                "label": n.label,
+                    "data": {
+                        k: n.data.get(k)
+                        for k in (
+                            "country",
+                            "city",
+                            "cities",
+                            "level",
+                            "site_status",
+                            "organization",
+                            "openalex_id",
+                            "possibly_moved",
+                            "pub_count_12m",
+                            "lab_count",
+                        )
+                    },
+            }
+            for n in nodes_map.values()
+        ],
+        "edges": [
+            {
+                "id": e.id if hasattr(e, "id") else e["id"],
+                "source": e.source if hasattr(e, "source") else e["source"],
+                "target": e.target if hasattr(e, "target") else e["target"],
+                "type": (
+                    e.type.value
+                    if hasattr(e, "type") and hasattr(e.type, "value")
+                    else (e.type if hasattr(e, "type") else e["type"])
+                ),
+                "label": e.label if hasattr(e, "label") else e.get("label", ""),
+                "data": e.data if hasattr(e, "data") else e.get("data", {}),
+            }
+            for e in edges
+        ],
+    }
+
+
+def _community_graph(
+    store: Store,
+    labs: list,
+    scope: str = "core",
+    projection: str = "web",
+) -> dict:
+    """Community graph.
+
+    projection=web|full — Lab + Organization + Individual + bridges.
+    web keeps denser city/domain cliques for a classic analytical cobweb.
+    """
+    from collections import defaultdict
+
+    web_mode = (projection or "web").lower() in ("web", "orgs", "org", "паутина")
+    lab_ids = {l.id for l in labs}
+    # Always include labs; orgs/people attached below
+    nodes_map: dict = {l.id: l for l in labs}
+    edges: list[dict] = []
+    seen_e: set[str] = set()
+    # undirected weight accumulator for web projection (merged later)
+    bridge_w: dict[tuple[str, str, str], dict] = {}
+
+    def add_edge(
+        eid: str,
+        source: str,
+        target: str,
+        etype: str,
+        label: str = "",
+        data: Optional[dict] = None,
+        weight: float = 1.0,
+    ) -> None:
+        if source == target:
+            return
+        if web_mode and etype in (
+            "SAME_CITY",
+            "SAME_DOMAIN",
+            "SHARED_LEADER",
+            "SIMILAR_NAME",
+            "SAME_COUNTRY",
+        ):
+            a, b = sorted([source, target])
+            key = (a, b, etype)
+            prev = bridge_w.get(key)
+            if prev:
+                prev["weight"] = float(prev.get("weight") or 1) + weight
+                if label and not prev.get("label"):
+                    prev["label"] = label
+                return
+            bridge_w[key] = {
+                "id": eid,
+                "source": a,
+                "target": b,
+                "type": etype,
+                "label": label or etype,
+                "data": {**(data or {}), "weight": weight},
+                "weight": weight,
+            }
+            return
+        if eid in seen_e or source not in nodes_map or target not in nodes_map:
+            return
+        seen_e.add(eid)
+        payload = dict(data or {})
+        payload["weight"] = weight
+        edges.append(
+            {
+                "id": eid,
+                "source": source,
+                "target": target,
+                "type": etype,
+                "label": label or etype,
+                "data": payload,
+            }
+        )
+
+    lab_org: dict[str, str] = {}
+    org_labs: dict[str, set[str]] = defaultdict(set)
+    org_countries: dict[str, set[str]] = defaultdict(set)
+    org_cities: dict[str, set[str]] = defaultdict(set)
+    people_ids: set[str] = set()
+    person_labs: dict[str, set[str]] = defaultdict(set)
+
+    with store.connect() as conn:
+        # ---- PART_OF Lab→Org (always resolve orgs) ----
+        if lab_ids:
+            ph = ",".join("?" * len(lab_ids))
+            rows = conn.execute(
+                f"""
+                SELECT e.id, e.source, e.target, e.label
+                FROM edges e
+                JOIN nodes o ON o.id = e.target AND o.type = 'Organization'
+                WHERE e.type = 'PART_OF' AND e.source IN ({ph})
+                """,
+                list(lab_ids),
+            ).fetchall()
+            org_ids = {r["target"] for r in rows}
+            if org_ids:
+                oph = ",".join("?" * len(org_ids))
+                for r in conn.execute(
+                    f"SELECT * FROM nodes WHERE id IN ({oph})", list(org_ids)
+                ):
+                    n = store._row_to_node(r)
+                    nodes_map[n.id] = n
+            for r in rows:
+                lab_org[r["source"]] = r["target"]
+                org_labs[r["target"]].add(r["source"])
+                add_edge(
+                    r["id"],
+                    r["source"],
+                    r["target"],
+                    "PART_OF",
+                    r["label"] or "PART_OF",
+                    weight=1.5,
+                )
+
+            # Org→Org PART_OF (hierarchy)
+            if org_ids:
+                oph = ",".join("?" * len(org_ids))
+                for r in conn.execute(
+                    f"""
+                    SELECT e.id, e.source, e.target, e.label
+                    FROM edges e
+                    JOIN nodes a ON a.id = e.source AND a.type = 'Organization'
+                    JOIN nodes b ON b.id = e.target AND b.type = 'Organization'
+                    WHERE e.type = 'PART_OF'
+                      AND e.source IN ({oph}) AND e.target IN ({oph})
+                    """,
+                    list(org_ids) + list(org_ids),
+                ):
+                    for oid in (r["source"], r["target"]):
+                        if oid not in nodes_map:
+                            row = conn.execute(
+                                "SELECT * FROM nodes WHERE id=?", (oid,)
+                            ).fetchone()
+                            if row:
+                                nodes_map[oid] = store._row_to_node(row)
+                    add_edge(
+                        r["id"],
+                        r["source"],
+                        r["target"],
+                        "PART_OF",
+                        r["label"] or "PART_OF",
+                        weight=2.0,
+                    )
+
+        # country/city per org from labs
+        for lab in labs:
+            org = lab_org.get(lab.id)
+            if not org:
+                continue
+            country = (lab.data.get("country") or "").strip()
+            city = (lab.data.get("city") or "").strip()
+            if country:
+                org_countries[org].add(country)
+            if city and city not in ("—", "-", "?"):
+                org_cities[org].add(city)
+
+        # annotate orgs
+        for oid, labset in org_labs.items():
+            n = nodes_map.get(oid)
+            if not n:
+                continue
+            countries = sorted(org_countries.get(oid) or [])
+            cities = sorted(org_cities.get(oid) or [])
+            n.data["lab_count"] = len(labset)
+            n.data["country"] = countries[0] if countries else n.data.get("country")
+            n.data["city"] = cities[0] if cities else n.data.get("city")
+            n.data["cities"] = cities
+
+        # ---- people + lab↔lab relations (both web and full) ----
+        if lab_ids:
+            ph = ",".join("?" * len(lab_ids))
+            rows = conn.execute(
+                f"""
+                SELECT e.id, e.source, e.target, e.label
+                FROM edges e
+                JOIN nodes p ON p.id = e.source AND p.type = 'Individual'
+                WHERE e.type = 'LEADS' AND e.target IN ({ph})
+                """,
+                list(lab_ids),
+            ).fetchall()
+            people_ids = {r["source"] for r in rows}
+            if people_ids:
+                pph = ",".join("?" * len(people_ids))
+                for r in conn.execute(
+                    f"SELECT * FROM nodes WHERE id IN ({pph})", list(people_ids)
+                ):
+                    n = store._row_to_node(r)
+                    nodes_map[n.id] = n
+            for r in rows:
+                person_labs[r["source"]].add(r["target"])
+                add_edge(r["id"], r["source"], r["target"], "LEADS", r["label"] or "LEADS")
+
+            for etype in ("POSSIBLE_DUPLICATE", "COAUTHOR"):
+                for r in conn.execute(
+                    f"""
+                    SELECT e.id, e.source, e.target, e.label, e.type
+                    FROM edges e
+                    WHERE e.type = ?
+                      AND e.source IN ({ph}) AND e.target IN ({ph})
+                    """,
+                    [etype, *lab_ids, *lab_ids],
+                ):
+                    add_edge(
+                        r["id"],
+                        r["source"],
+                        r["target"],
+                        r["type"],
+                        r["label"] or r["type"],
+                    )
+
+            if people_ids:
+                pph = ",".join("?" * len(people_ids))
+                for r in conn.execute(
+                    f"""
+                    SELECT e.id, e.source, e.target, e.label
+                    FROM edges e
+                    WHERE e.type = 'COAUTHOR'
+                      AND e.source IN ({pph}) AND e.target IN ({pph})
+                    """,
+                    list(people_ids) + list(people_ids),
+                ):
+                    add_edge(
+                        r["id"],
+                        r["source"],
+                        r["target"],
+                        "COAUTHOR",
+                        r["label"] or "COAUTHOR",
+                    )
+
+            # Lab↔Lab SAME_CITY only in full mode, and only as a light k-NN
+            # (full cliques smear the analytical view)
+            if not web_mode:
+                city_labs: dict[str, list[str]] = defaultdict(list)
+                for lab in labs:
+                    city = (lab.data.get("city") or "").strip()
+                    if city and city not in ("—", "-", "?"):
+                        city_labs[city].append(lab.id)
+                for city, lids in city_labs.items():
+                    if len(lids) < 2:
+                        continue
+                    sample = lids[:10]
+                    for i, a in enumerate(sample):
+                        for b in sample[i + 1 : i + 3]:
+                            add_edge(
+                                f"bridge:lab_city:{a}:{b}",
+                                a,
+                                b,
+                                "SAME_CITY",
+                                city,
+                                {"city": city},
+                                weight=0.5,
+                            )
+
+        # ---- SHARED_LEADER Org↔Org ----
+        for person, ls in person_labs.items():
+            orgs = sorted({lab_org[l] for l in ls if l in lab_org})
+            for i in range(len(orgs)):
+                for j in range(i + 1, len(orgs)):
+                    add_edge(
+                        f"bridge:shared_leader:{orgs[i]}:{orgs[j]}",
+                        orgs[i],
+                        orgs[j],
+                        "SHARED_LEADER",
+                        "общий руководитель",
+                        {"person_id": person},
+                        weight=3.0,
+                    )
+
+        # ---- SAME_CITY Org↔Org (dense cliques = cobwebs) ----
+        city_orgs: dict[str, set[str]] = defaultdict(set)
+        for lab in labs:
+            city = (lab.data.get("city") or "").strip()
+            org = lab_org.get(lab.id)
+            if city and org and city not in ("—", "-", "?"):
+                city_orgs[city].add(org)
+        for city, orgs in city_orgs.items():
+            olist = sorted(orgs)
+            # denser cap in web mode — cobweb needs clique
+            cap = 40 if web_mode else 25
+            if len(olist) > cap:
+                olist = sorted(
+                    olist, key=lambda o: len(org_labs.get(o, ())), reverse=True
+                )[:cap]
+            for i in range(len(olist)):
+                for j in range(i + 1, len(olist)):
+                    add_edge(
+                        f"bridge:same_city:{olist[i]}:{olist[j]}",
+                        olist[i],
+                        olist[j],
+                        "SAME_CITY",
+                        city,
+                        {"city": city},
+                        weight=2.5,
+                    )
+
+        # ---- SAME_DOMAIN Org↔Org ----
+        if lab_ids:
+            ph = ",".join("?" * len(lab_ids))
+            site_rows = conn.execute(
+                f"""
+                SELECT e.source AS lab_id, e.target AS site_id
+                FROM edges e
+                WHERE e.type = 'HAS_WEBSITE' AND e.source IN ({ph})
+                """,
+                list(lab_ids),
+            ).fetchall()
+            lab_site = {r["lab_id"]: r["site_id"] for r in site_rows}
+            site_ids = list(set(lab_site.values()))
+            site_dom: dict[str, str] = {}
+            if site_ids:
+                sph = ",".join("?" * len(site_ids))
+                for r in conn.execute(
+                    f"""
+                    SELECT source, target FROM edges
+                    WHERE type = 'ON_DOMAIN' AND source IN ({sph})
+                    """,
+                    site_ids,
+                ):
+                    site_dom[r["source"]] = r["target"]
+            dom_orgs: dict[str, set[str]] = defaultdict(set)
+            for lab_id, site_id in lab_site.items():
+                dom = site_dom.get(site_id)
+                org = lab_org.get(lab_id)
+                if dom and org:
+                    dom_orgs[dom].add(org)
+            for dom, orgs in dom_orgs.items():
+                olist = sorted(orgs)
+                if len(olist) < 2:
+                    continue
+                if len(olist) > 20:
+                    olist = olist[:20]
+                for i in range(len(olist)):
+                    for j in range(i + 1, len(olist)):
+                        add_edge(
+                            f"bridge:same_domain:{olist[i]}:{olist[j]}",
+                            olist[i],
+                            olist[j],
+                            "SAME_DOMAIN",
+                            "общий домен",
+                            {"domain_id": dom},
+                            weight=2.0,
+                        )
+
+        # ---- SIMILAR_NAME only within same country (avoids Utah↔Karlsruhe chains) ----
+        try:
+            from rapidfuzz import fuzz
+
+            org_nodes = [nodes_map[oid] for oid in org_labs if oid in nodes_map]
+            by_country: dict[str, list] = defaultdict(list)
+            for n in org_nodes:
+                c = (n.data.get("country") or "—").strip() or "—"
+                by_country[c].append(n)
+            pairs_added = 0
+            max_pairs = 200 if web_mode else 80
+            for _country, group in by_country.items():
+                group.sort(key=lambda n: n.label.lower())
+                for i, a in enumerate(group):
+                    if pairs_added >= max_pairs:
+                        break
+                    for b in group[i + 1 : i + 14]:
+                        if pairs_added >= max_pairs:
+                            break
+                        score = fuzz.token_set_ratio(a.label, b.label)
+                        if score >= 84 and a.label.lower() != b.label.lower():
+                            add_edge(
+                                f"bridge:similar_name:{a.id}:{b.id}",
+                                a.id,
+                                b.id,
+                                "SIMILAR_NAME",
+                                f"похоже ({score})",
+                                {"score": score},
+                                weight=1.2,
+                            )
+                            pairs_added += 1
+        except Exception:
+            pass
+
+    # flush accumulated bridge edges (web mode)
+    for item in bridge_w.values():
+        if item["source"] not in nodes_map or item["target"] not in nodes_map:
+            continue
+        if item["id"] in seen_e:
+            continue
+        seen_e.add(item["id"])
+        item["data"]["weight"] = item["weight"]
+        edges.append(
+            {
+                "id": item["id"],
+                "source": item["source"],
+                "target": item["target"],
+                "type": item["type"],
+                "label": item["label"],
+                "data": item["data"],
+            }
+        )
+
+    # Drop dangling edges
+    edges = [
+        e
+        for e in edges
+        if e["source"] in nodes_map and e["target"] in nodes_map
+    ]
+
+    payload = _graph_payload(labs, scope, nodes_map, edges)
+    payload["projection"] = "web" if web_mode else "full"
+    return payload
+
+
+def create_app(store: Store) -> FastAPI:
+    app = FastAPI(title="HCI OSINT", version="0.1.0")
+    app.state.store = store
+
+    @app.get("/")
+    def index():
+        return FileResponse(STATIC / "index.html")
+
+    @app.get("/network")
+    def network_explorer():
+        """Standalone HCI lab force-graph (sample JSON / OpenAlex-ready)."""
+        return FileResponse(STATIC / "network" / "index.html")
+
+    @app.get("/api/stats")
+    def stats():
+        return store.stats()
+
+    @app.get("/api/search")
+    def search(q: str = Query("", min_length=1), limit: int = 30):
+        nodes = store.get_nodes(q=q, limit=limit)
+        return [
+            {
+                "id": n.id,
+                "type": n.type.value,
+                "label": n.label,
+                "country": n.data.get("country"),
+                "organization": n.data.get("organization"),
+            }
+            for n in nodes
+        ]
+
+    @app.get("/api/node/{node_id:path}")
+    def get_node(node_id: str):
+        n = store.get_node(node_id)
+        if not n:
+            raise HTTPException(404, "Node not found")
+        findings = store.get_findings(node_id=node_id)
+        pubs = []
+        if n.type == NodeType.LAB:
+            pubs = store.get_publications(lab_id=node_id, limit=20)
+        elif n.type == NodeType.INDIVIDUAL:
+            for lid in n.data.get("labs") or []:
+                pubs.extend(store.get_publications(lab_id=lid, limit=10))
+        return {
+            "id": n.id,
+            "type": n.type.value,
+            "label": n.label,
+            "data": n.data,
+            "findings": findings,
+            "publications": pubs[:20],
+        }
+
+    @app.get("/api/node/{node_id:path}/neighbors")
+    def neighbors(node_id: str, depth: int = 1):
+        if not store.get_node(node_id):
+            raise HTTPException(404, "Node not found")
+        nodes, edges = store.neighbors(node_id, depth=min(depth, 2))
+        return {
+            "nodes": [
+                {
+                    "id": n.id,
+                    "type": n.type.value,
+                    "label": n.label,
+                    "data": {
+                        k: n.data.get(k)
+                        for k in (
+                            "country",
+                            "level",
+                            "site_status",
+                            "organization",
+                            "openalex_id",
+                            "possibly_moved",
+                            "pub_count_12m",
+                        )
+                    },
+                }
+                for n in nodes
+            ],
+            "edges": [
+                {
+                    "id": e.id,
+                    "source": e.source,
+                    "target": e.target,
+                    "type": e.type.value,
+                    "label": e.label,
+                    "data": e.data,
+                }
+                for e in edges
+            ],
+        }
+
+    def _lab_payload(n):
+        return {
+            "id": n.id,
+            "type": n.type.value,
+            "label": n.label,
+            "data": {
+                k: n.data.get(k)
+                for k in (
+                    "country",
+                    "city",
+                    "level",
+                    "site_status",
+                    "organization",
+                    "website",
+                    "topic",
+                    "openalex_id",
+                    "possibly_moved",
+                    "pub_count_12m",
+                )
+            },
+        }
+
+    @app.get("/api/labs")
+    def list_labs(
+        country: Optional[str] = None,
+        level: Optional[str] = None,
+        q: Optional[str] = None,
+        limit: int = 10000,
+    ):
+        """Flat list of all labs (no artificial small cap)."""
+        limit = max(1, min(int(limit or 10000), 20000))
+        labs = store.get_nodes(type=NodeType.LAB, country=country, q=q or None, limit=limit)
+        if level:
+            labs = [l for l in labs if l.data.get("level") == level]
+        return {
+            "total": len(labs),
+            "items": [_lab_payload(l) for l in labs],
+        }
+
+    @app.get("/api/map")
+    def map_labs(
+        country: Optional[str] = None,
+        level: Optional[str] = None,
+        limit: int = 10000,
+    ):
+        """Labs with coordinates for the map tab.
+
+        Multiple labs in the same city are fanned out on a small ring so
+        48 Seattle labs don't render as a single pixel.
+        """
+        import math
+        from collections import defaultdict
+
+        from hci_osint.geo import resolve_coords
+
+        limit = max(1, min(int(limit or 10000), 20000))
+        labs = store.get_nodes(type=NodeType.LAB, country=country, limit=limit)
+        if level:
+            labs = [l for l in labs if l.data.get("level") == level]
+
+        # Group by city key first so we can spiderfy
+        buckets: dict[str, list] = defaultdict(list)
+        missing = 0
+        for l in labs:
+            city = l.data.get("city") or ""
+            ctry = l.data.get("country") or ""
+            coords = resolve_coords(city, ctry, allow_network=False)
+            if not coords:
+                missing += 1
+                continue
+            key = f"{city}|{ctry}|{round(coords['lat'], 3)}|{round(coords['lon'], 3)}"
+            buckets[key].append((l, coords))
+
+        items = []
+        for key, group in buckets.items():
+            n = len(group)
+            for i, (l, coords) in enumerate(group):
+                lat = float(coords["lat"])
+                lon = float(coords["lon"])
+                if n > 1:
+                    # ~1.5–8 km ring so markers don't stack
+                    angle = (2 * math.pi * i) / n
+                    radius = 0.018 + 0.006 * (i // 12)
+                    lat = lat + radius * math.cos(angle)
+                    lon = lon + radius * math.sin(angle) / max(0.2, math.cos(math.radians(lat)))
+                items.append(
+                    {
+                        **_lab_payload(l),
+                        "lat": lat,
+                        "lon": lon,
+                        "geo_source": coords.get("source"),
+                        "city_count": n,
+                        "base_lat": coords["lat"],
+                        "base_lon": coords["lon"],
+                    }
+                )
+        return {
+            "total": len(labs),
+            "mapped": len(items),
+            "missing": missing,
+            "unique_cities": len(buckets),
+            "items": items,
+        }
+
+    @app.post("/api/map/geocode")
+    async def map_geocode(background: BackgroundTasks, network: bool = True, limit: int = 0):
+        """Warm geocode cache for lab cities (Nominatim, ~1 req/s)."""
+
+        def run():
+            from hci_osint.geo import warm_cache_for_labs
+
+            labs = store.get_nodes(type=NodeType.LAB, limit=100000)
+            stats = warm_cache_for_labs(
+                labs, network=network, limit=(limit or None)
+            )
+            _broadcast({"type": "geocode", "status": "done", **stats})
+
+        background.add_task(run)
+        return {"status": "started"}
+
+    @app.get("/api/graph")
+    def graph(
+        country: Optional[str] = None,
+        level: Optional[str] = None,
+        limit: int = 10000,
+        scope: str = Query(
+            "core",
+            description="core=community; full=1-hop everything",
+        ),
+        projection: str = Query(
+            "web",
+            description="web=org cobweb (default); full=labs+people+orgs",
+        ),
+    ):
+        limit = max(1, min(int(limit or 10000), 20000))
+        labs = store.get_nodes(type=NodeType.LAB, country=country, limit=limit)
+        if level:
+            labs = [l for l in labs if l.data.get("level") == level]
+
+        if scope == "full" and projection == "full":
+            keep = {l.id for l in labs}
+            nodes_map = {l.id: l for l in labs}
+            edges_out = []
+            for lab in labs:
+                ns, es = store.neighbors(lab.id, depth=1)
+                for n in ns:
+                    nodes_map[n.id] = n
+                    keep.add(n.id)
+                for e in es:
+                    edges_out.append(e)
+            seen = set()
+            edges = []
+            for e in edges_out:
+                if e.id in seen:
+                    continue
+                if e.source in keep and e.target in keep:
+                    seen.add(e.id)
+                    edges.append(e)
+            return _graph_payload(labs, scope, nodes_map, edges)
+
+        return _community_graph(store, labs, scope=scope, projection=projection)
+
+    @app.get("/api/feed")
+    def feed(
+        q: Optional[str] = None,
+        country: Optional[str] = None,
+        lab_id: Optional[str] = None,
+        source: Optional[str] = None,
+        pub_type: Optional[str] = None,
+        only_new: bool = False,
+        since: Optional[str] = None,
+        until: Optional[str] = None,
+        limit: int = 100,
+        offset: int = 0,
+    ):
+        from datetime import date as _date
+
+        # Hide crawl artifacts with future years (e.g. 2027-01-01 from event titles)
+        until = until or _date.today().isoformat()
+        items = store.get_publications(
+            q=q,
+            country=country,
+            lab_id=lab_id,
+            source=source,
+            pub_type=pub_type,
+            only_new=only_new,
+            since=since,
+            until=until,
+            limit=limit,
+            offset=offset,
+        )
+        # attach lab labels
+        lab_cache = {}
+        for it in items:
+            labels = []
+            for lid in it.get("lab_ids") or []:
+                if lid not in lab_cache:
+                    n = store.get_node(lid)
+                    lab_cache[lid] = n.label if n else lid
+                labels.append({"id": lid, "label": lab_cache[lid]})
+            it["labs"] = labels
+        return {"items": items, "offset": offset, "limit": limit}
+
+    @app.get("/api/checks/sites")
+    def checks_sites(status: Optional[str] = None, country: Optional[str] = None, limit: int = 10000):
+        labs = store.get_nodes(type=NodeType.LAB, country=country, limit=max(1, min(limit, 20000)))
+        rows = []
+        for l in labs:
+            st = l.data.get("site_status") or "не проверен"
+            if status and st != status:
+                continue
+            if not l.data.get("website"):
+                continue
+            rows.append(
+                {
+                    "id": l.id,
+                    "label": l.label,
+                    "country": l.data.get("country"),
+                    "website": l.data.get("website"),
+                    "site_status": st,
+                    "final_url": l.data.get("final_url"),
+                    "status_code": l.data.get("status_code"),
+                    "content_match": l.data.get("content_match"),
+                    "site_error": l.data.get("site_error"),
+                }
+            )
+        return rows
+
+    @app.get("/api/checks/leaders")
+    def checks_leaders(only_moved: bool = False, limit: int = 10000):
+        people = store.get_nodes(type=NodeType.INDIVIDUAL, limit=max(1, min(limit, 20000)))
+        rows = []
+        for p in people:
+            if only_moved and not p.data.get("possibly_moved"):
+                continue
+            rows.append(
+                {
+                    "id": p.id,
+                    "label": p.label,
+                    "openalex_id": p.data.get("openalex_id"),
+                    "confidence": p.data.get("openalex_confidence"),
+                    "orcid": p.data.get("orcid"),
+                    "works_count": p.data.get("works_count"),
+                    "cited_by_count": p.data.get("cited_by_count"),
+                    "last_affiliation": p.data.get("last_affiliation"),
+                    "possibly_moved": p.data.get("possibly_moved"),
+                    "labs": p.data.get("labs") or [],
+                    "status": p.data.get("openalex_status"),
+                }
+            )
+        return rows
+
+    @app.get("/api/checks/duplicates")
+    def checks_duplicates():
+        return store.get_findings(enricher="dupes")
+
+    @app.get("/api/checks/osint")
+    def checks_osint(limit: int = 2000):
+        enrichers = (
+            "osint_contacts",
+            "osint_socials",
+            "osint_gravatar",
+            "osint_whois",
+            "osint_hudsonrock",
+            "osint_breaches",
+        )
+        rows = []
+        for en in enrichers:
+            rows.extend(store.get_findings(enricher=en))
+        # prefer hits first
+        rows.sort(
+            key=lambda r: (
+                0 if "hit" in (r.get("kind") or "") else 1,
+                r.get("created_at") or "",
+            )
+        )
+        return rows[:limit]
+
+    @app.get("/api/countries")
+    def countries():
+        return store.stats()["countries"]
+
+    @app.post("/api/enrich")
+    async def enrich(request: Request, background: BackgroundTasks):
+        body = await request.json()
+        enricher_name = body.get("enricher")
+        enrichers = body.get("enrichers")
+        node_id = body.get("node_id")
+        if enricher_name == "refresh" or enrichers == "refresh":
+            enrichers = ["pubs_feeds", "links"]
+        if enricher_name and not enrichers:
+            enrichers = [enricher_name]
+        if not enrichers:
+            raise HTTPException(400, "enricher required")
+        job_id = f"{'+'.join(enrichers)}:{node_id or '*'}:{datetime_id()}"
+        _jobs[job_id] = {"status": "queued", "enricher": enrichers}
+
+        def progress(msg, done, total):
+            _broadcast(
+                {
+                    "type": "progress",
+                    "job_id": job_id,
+                    "message": msg,
+                    "done": done,
+                    "total": total,
+                }
+            )
+
+        async def run_job():
+            from datetime import datetime
+
+            from hci_osint.enrichers import get_enricher
+
+            _jobs[job_id]["status"] = "running"
+            _broadcast({"type": "job", "job_id": job_id, "status": "running"})
+            try:
+                nodes = None
+                if node_id:
+                    n = store.get_node(node_id)
+                    if not n:
+                        raise RuntimeError("node not found")
+                    nodes = [n]
+                total_findings = 0
+                for name in enrichers:
+                    cls = get_enricher(name)
+                    enricher = cls(store, progress=progress)
+                    findings = await enricher.run(nodes)
+                    total_findings += len(findings or [])
+                store.set_meta("last_feed", datetime.utcnow().isoformat())
+                store.set_meta("last_run", datetime.utcnow().isoformat())
+                _jobs[job_id] = {
+                    "status": "done",
+                    "findings": total_findings,
+                    "enricher": enrichers,
+                }
+                _broadcast(
+                    {
+                        "type": "job",
+                        "job_id": job_id,
+                        "status": "done",
+                        "findings": total_findings,
+                        "node_id": node_id,
+                        "refresh": True,
+                    }
+                )
+            except Exception as e:
+                _jobs[job_id] = {"status": "error", "error": str(e)}
+                _broadcast(
+                    {"type": "job", "job_id": job_id, "status": "error", "error": str(e)}
+                )
+
+        background.add_task(run_job)
+        return {"job_id": job_id, "enrichers": enrichers}
+
+    @app.get("/api/events")
+    async def events():
+        q: asyncio.Queue = asyncio.Queue()
+        _subscribers.append(q)
+
+        async def gen():
+            try:
+                yield f"data: {json.dumps({'type': 'hello'})}\n\n"
+                while True:
+                    try:
+                        event = await asyncio.wait_for(q.get(), timeout=25)
+                        yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+                    except asyncio.TimeoutError:
+                        yield f"data: {json.dumps({'type': 'ping'})}\n\n"
+            finally:
+                if q in _subscribers:
+                    _subscribers.remove(q)
+
+        return StreamingResponse(gen(), media_type="text/event-stream")
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    return app
+
+
+def datetime_id() -> str:
+    from datetime import datetime
+
+    return datetime.utcnow().strftime("%H%M%S%f")

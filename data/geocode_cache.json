@@ -1,0 +1,3296 @@
+{
+  "шампейн|сша": {
+    "lat": 40.1164,
+    "lon": -88.2434,
+    "display_name": "Шампейн, США",
+    "source": "hardcoded"
+  },
+  "блэксберг|сша": {
+    "lat": 37.2296,
+    "lon": -80.4139,
+    "display_name": "Блэксберг, США",
+    "source": "hardcoded"
+  },
+  "монреаль|канада": {
+    "lat": 45.5017,
+    "lon": -73.5673,
+    "display_name": "Монреаль, Канада",
+    "source": "hardcoded"
+  },
+  "питтсбург|сша": {
+    "lat": 40.4406,
+    "lon": -79.9959,
+    "display_name": "Питтсбург, США",
+    "source": "hardcoded"
+  },
+  "сиэтл|сша": {
+    "lat": 47.6062,
+    "lon": -122.3321,
+    "display_name": "Сиэтл, США",
+    "source": "hardcoded"
+  },
+  "боулдер|сша": {
+    "lat": 40.015,
+    "lon": -105.2705,
+    "display_name": "Боулдер, США",
+    "source": "hardcoded"
+  },
+  "меса|сша": {
+    "lat": 33.4151005,
+    "lon": -111.831455,
+    "display_name": "Mesa, Maricopa County, Arizona, United States",
+    "source": "nominatim"
+  },
+  "барселона|испания": {
+    "lat": 41.3874,
+    "lon": 2.1686,
+    "display_name": "Барселона, Испания",
+    "source": "hardcoded"
+  },
+  "магдебург|германия": {
+    "lat": 52.1314783,
+    "lon": 11.6400789,
+    "display_name": "Магдебург, Saxony-Anhalt, Germany",
+    "source": "nominatim"
+  },
+  "бамберг|германия": {
+    "lat": 49.8916044,
+    "lon": 10.8868478,
+    "display_name": "Бамберг, Bavaria, Germany",
+    "source": "nominatim"
+  },
+  "остин|сша": {
+    "lat": 30.2672,
+    "lon": -97.7431,
+    "display_name": "Остин, США",
+    "source": "hardcoded"
+  },
+  "чикаго|сша": {
+    "lat": 41.8781,
+    "lon": -87.6298,
+    "display_name": "Чикаго, США",
+    "source": "hardcoded"
+  },
+  "байройт|германия": {
+    "lat": 49.9446345,
+    "lon": 11.5743543,
+    "display_name": "Байройт, Bavaria, Germany",
+    "source": "nominatim"
+  },
+  "лаппеэнранта|финляндия": {
+    "lat": 61.0583417,
+    "lon": 28.1862293,
+    "display_name": "Lappeenranta, Lappeenranta sub-region, South Karelia, Mainland Finland, Finland",
+    "source": "nominatim"
+  },
+  "хайфа|израиль": {
+    "lat": 32.794,
+    "lon": 34.9896,
+    "display_name": "Хайфа, Израиль",
+    "source": "hardcoded"
+  },
+  "атланта|сша": {
+    "lat": 33.749,
+    "lon": -84.388,
+    "display_name": "Атланта, США",
+    "source": "hardcoded"
+  },
+  "тэджон|республика корея": {
+    "lat": 36.3504,
+    "lon": 127.3845,
+    "display_name": "Тэджон, Республика Корея",
+    "source": "hardcoded"
+  },
+  "сингапур|сингапур": {
+    "lat": 1.3521,
+    "lon": 103.8198,
+    "display_name": "Сингапур, Сингапур",
+    "source": "hardcoded"
+  },
+  "дели|индия": {
+    "lat": 28.7041,
+    "lon": 77.1025,
+    "display_name": "Дели, Индия",
+    "source": "hardcoded"
+  },
+  "сидней|австралия": {
+    "lat": -33.8688,
+    "lon": 151.2093,
+    "display_name": "Сидней, Австралия",
+    "source": "hardcoded"
+  },
+  "дарем|великобритания": {
+    "lat": 54.666667,
+    "lon": -1.75,
+    "display_name": "County Durham, North East, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "копенгаген|дания": {
+    "lat": 55.6761,
+    "lon": 12.5683,
+    "display_name": "Копенгаген, Дания",
+    "source": "hardcoded"
+  },
+  "турин|италия": {
+    "lat": 45.0677551,
+    "lon": 7.6824892,
+    "display_name": "Turin, Piedmont, Italy",
+    "source": "nominatim"
+  },
+  "вена|австрия": {
+    "lat": 48.2082,
+    "lon": 16.3738,
+    "display_name": "Вена, Австрия",
+    "source": "hardcoded"
+  },
+  "лаврас|бразилия": {
+    "lat": -30.8118057,
+    "lon": -53.8982856,
+    "display_name": "Lavras do Sul, Rio Grande do Sul, South Region, 97390-000, Brazil",
+    "source": "nominatim"
+  },
+  "санта-крус|сша": {
+    "lat": 36.9741,
+    "lon": -122.0308,
+    "display_name": "Санта-Крус, США",
+    "source": "hardcoded"
+  },
+  "орсе (сакле)|франция": {
+    "lat": 45.88,
+    "lon": 1.7200000000000002,
+    "display_name": "Орсе (Сакле), Франция",
+    "source": "country_centroid"
+  },
+  "гуанчжоу|китай": {
+    "lat": 23.1288429,
+    "lon": 113.2589581,
+    "display_name": "Guangzhou City, Guangdong, China",
+    "source": "nominatim"
+  },
+  "лёвен|бельгия": {
+    "lat": 50.8798,
+    "lon": 4.7005,
+    "display_name": "Лёвен, Бельгия",
+    "source": "hardcoded"
+  },
+  "сеул|республика корея": {
+    "lat": 37.5665,
+    "lon": 126.978,
+    "display_name": "Сеул, Республика Корея",
+    "source": "hardcoded"
+  },
+  "ольборг|дания": {
+    "lat": 57.0462626,
+    "lon": 9.9215263,
+    "display_name": "Ольборг, Aalborg Municipality, North Denmark Region, 9000, Denmark",
+    "source": "nominatim"
+  },
+  "эспоо|финляндия": {
+    "lat": 60.2055,
+    "lon": 24.6559,
+    "display_name": "Эспоо, Финляндия",
+    "source": "hardcoded"
+  },
+  "орхус|дания": {
+    "lat": 56.1629,
+    "lon": 10.2039,
+    "display_name": "Орхус, Дания",
+    "source": "hardcoded"
+  },
+  "хемниц|германия": {
+    "lat": 50.8323531,
+    "lon": 12.918914,
+    "display_name": "Хемниц, Lichtenau, Saxony, Germany",
+    "source": "nominatim"
+  },
+  "ольденбург|германия": {
+    "lat": 53.1389753,
+    "lon": 8.2146017,
+    "display_name": "Ольденбург, Lower Saxony, Germany",
+    "source": "nominatim"
+  },
+  "брауншвейг|германия": {
+    "lat": 52.2646577,
+    "lon": 10.5236066,
+    "display_name": "Brunswick, Lower Saxony, Germany",
+    "source": "nominatim"
+  },
+  "юниверсити-парк|сша": {
+    "lat": 40.7934,
+    "lon": -77.86,
+    "display_name": "Юниверсити-Парк, США",
+    "source": "hardcoded"
+  },
+  "ирвайн|сша": {
+    "lat": 33.6856969,
+    "lon": -117.825981,
+    "display_name": "Irvine, Orange County, California, United States",
+    "source": "nominatim"
+  },
+  "анн-арбор|сша": {
+    "lat": 42.2813722,
+    "lon": -83.7484616,
+    "display_name": "Ann Arbor, Washtenaw County, Michigan, United States",
+    "source": "nominatim"
+  },
+  "норфолк|сша": {
+    "lat": 36.8493695,
+    "lon": -76.2899539,
+    "display_name": "Norfolk, Virginia, United States",
+    "source": "nominatim"
+  },
+  "мельбурн|австралия": {
+    "lat": -37.8136,
+    "lon": 144.9631,
+    "display_name": "Мельбурн, Австралия",
+    "source": "hardcoded"
+  },
+  "куала-лумпур (сунвей)|малайзия": {
+    "lat": 3.64,
+    "lon": 101.06,
+    "display_name": "Куала-Лумпур (Сунвей), Малайзия",
+    "source": "country_centroid"
+  },
+  "аделаида|австралия": {
+    "lat": -34.9281805,
+    "lon": 138.5999312,
+    "display_name": "Adelaide, South Australia, Australia",
+    "source": "nominatim"
+  },
+  "сан-хосе|сша": {
+    "lat": 37.3361663,
+    "lon": -121.890591,
+    "display_name": "San Jose, Santa Clara County, California, United States",
+    "source": "nominatim"
+  },
+  "нанкин|китай": {
+    "lat": 32.0438284,
+    "lon": 118.7788631,
+    "display_name": "Nanjing City, Jiangsu, China",
+    "source": "nominatim"
+  },
+  "уотерлу|канада": {
+    "lat": 43.4643,
+    "lon": -80.5204,
+    "display_name": "Уотерлу, Канада",
+    "source": "hardcoded"
+  },
+  "кембридж (массачусетс)|сша": {
+    "lat": 42.3736,
+    "lon": -71.1097,
+    "display_name": "Кембридж (Массачусетс), США",
+    "source": "hardcoded"
+  },
+  "лос-анджелес|сша": {
+    "lat": 34.0522,
+    "lon": -118.2437,
+    "display_name": "Лос-Анджелес, США",
+    "source": "hardcoded"
+  },
+  "кембридж|великобритания": {
+    "lat": 52.2053,
+    "lon": 0.1218,
+    "display_name": "Кембридж, Великобритания",
+    "source": "hardcoded"
+  },
+  "хьюстон|сша": {
+    "lat": 29.7604,
+    "lon": -95.3698,
+    "display_name": "Хьюстон, США",
+    "source": "hardcoded"
+  },
+  "сарагоса|испания": {
+    "lat": 41.6915847,
+    "lon": -0.9101268,
+    "display_name": "Сарагоса, Zaragoza, Сарагоса, Aragon, Spain",
+    "source": "nominatim"
+  },
+  "саутгемптон|великобритания": {
+    "lat": 50.9025349,
+    "lon": -1.404189,
+    "display_name": "Southampton, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "санта-барбара|сша": {
+    "lat": 34.4221319,
+    "lon": -119.702667,
+    "display_name": "Santa Barbara, Santa Barbara County, California, United States",
+    "source": "nominatim"
+  },
+  "глазго|великобритания": {
+    "lat": 55.8642,
+    "lon": -4.2518,
+    "display_name": "Глазго, Великобритания",
+    "source": "hardcoded"
+  },
+  "милтон-кинс|великобритания": {
+    "lat": 52.0406502,
+    "lon": -0.7594092,
+    "display_name": "Milton Keynes, City of Milton Keynes, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "купертино|сша": {
+    "lat": 37.323,
+    "lon": -122.0322,
+    "display_name": "Купертино, США",
+    "source": "hardcoded"
+  },
+  "айова-сити|сша": {
+    "lat": 41.6612561,
+    "lon": -91.5299106,
+    "display_name": "Iowa City, Johnson County, Iowa, United States",
+    "source": "nominatim"
+  },
+  "колледж-стейшен|сша": {
+    "lat": 34.701627,
+    "lon": -92.2270085,
+    "display_name": "College Station, Little Rock, Big Rock Township, Pulaski County, Arkansas, 72053, United States",
+    "source": "nominatim"
+  },
+  "хантсвилл|сша": {
+    "lat": 34.729847,
+    "lon": -86.5859011,
+    "display_name": "Huntsville, Madison County, Alabama, United States",
+    "source": "nominatim"
+  },
+  "цукуба|япония": {
+    "lat": 36.0835,
+    "lon": 140.0764,
+    "display_name": "Цукуба, Япония",
+    "source": "hardcoded"
+  },
+  "эдинбург|великобритания": {
+    "lat": 55.9533,
+    "lon": -3.1883,
+    "display_name": "Эдинбург, Великобритания",
+    "source": "hardcoded"
+  },
+  "фукуока|япония": {
+    "lat": 33.5904,
+    "lon": 130.4017,
+    "display_name": "Фукуока, Япония",
+    "source": "hardcoded"
+  },
+  "котбус|германия": {
+    "lat": 51.7567447,
+    "lon": 14.3357307,
+    "display_name": "Котбус, Brandenburg, Germany",
+    "source": "nominatim"
+  },
+  "линц|австрия": {
+    "lat": 48.3059078,
+    "lon": 14.286198,
+    "display_name": "Linz, Upper Austria, Austria",
+    "source": "nominatim"
+  },
+  "бордо|франция": {
+    "lat": 44.841225,
+    "lon": -0.5800364,
+    "display_name": "Бордо, Жиронда, Nouvelle-Aquitaine, Metropolitan France, France",
+    "source": "nominatim"
+  },
+  "бостон|сша": {
+    "lat": 42.3601,
+    "lon": -71.0589,
+    "display_name": "Бостон, США",
+    "source": "hardcoded"
+  },
+  "тампере|финляндия": {
+    "lat": 61.4978,
+    "lon": 23.761,
+    "display_name": "Тампере, Финляндия",
+    "source": "hardcoded"
+  },
+  "лондон|великобритания": {
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "display_name": "Лондон, Великобритания",
+    "source": "hardcoded"
+  },
+  "номи (исикава)|япония": {
+    "lat": 36.45,
+    "lon": 136.55,
+    "display_name": "Номи (Исикава), Япония",
+    "source": "hardcoded"
+  },
+  "токио|япония": {
+    "lat": 35.6762,
+    "lon": 139.6503,
+    "display_name": "Токио, Япония",
+    "source": "hardcoded"
+  },
+  "брисбен|австралия": {
+    "lat": -27.4698,
+    "lon": 153.0251,
+    "display_name": "Брисбен, Австралия",
+    "source": "hardcoded"
+  },
+  "сан-франциско / торонто|сша": {
+    "lat": 37.7749,
+    "lon": -122.4194,
+    "display_name": "Сан-Франциско / Торонто, США",
+    "source": "hardcoded"
+  },
+  "стамбул|турция": {
+    "lat": 41.006381,
+    "lon": 28.9758715,
+    "display_name": "Istanbul, Fatih, Istanbul, Marmara Region, 34122, Turkey",
+    "source": "nominatim"
+  },
+  "норфолк (вирджиния)|сша": {
+    "lat": 36.9148424,
+    "lon": -76.2477311,
+    "display_name": "Thrift Store USA, 875, East Little Creek Road, Lincoln Park, Norfolk, Virginia, 23518, United States",
+    "source": "nominatim"
+  },
+  "мюнхен|германия": {
+    "lat": 48.1351,
+    "lon": 11.582,
+    "display_name": "Мюнхен, Германия",
+    "source": "hardcoded"
+  },
+  "копенгаген|дания / сша": {
+    "lat": 55.6761,
+    "lon": 12.5683,
+    "display_name": "Копенгаген, Дания / США",
+    "source": "hardcoded"
+  },
+  "нью-брансуик|сша": {
+    "lat": 40.4862,
+    "lon": -74.4518,
+    "display_name": "Нью-Брансуик, США",
+    "source": "hardcoded"
+  },
+  "бонн|германия": {
+    "lat": 50.7352621,
+    "lon": 7.1024635,
+    "display_name": "Бонн, North Rhine-Westphalia, Germany",
+    "source": "nominatim"
+  },
+  "беркли|сша": {
+    "lat": 37.8715,
+    "lon": -122.273,
+    "display_name": "Беркли, США",
+    "source": "hardcoded"
+  },
+  "рочестер|сша": {
+    "lat": 43.157285,
+    "lon": -77.615214,
+    "display_name": "City of Rochester, Monroe County, New York, United States",
+    "source": "nominatim"
+  },
+  "бирмингем|великобритания": {
+    "lat": 52.4948994,
+    "lon": -1.8518439,
+    "display_name": "Birmingham, West Midlands, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "реннинген (+ rtc северная америка: саннивейл, питтсбург, кембридж)|германия": {
+    "lat": 51.92,
+    "lon": 11.48,
+    "display_name": "Реннинген (+ RTC Северная Америка: Саннивейл, Питтсбург, Кембридж), Германия",
+    "source": "country_centroid"
+  },
+  "бремен|германия": {
+    "lat": 53.0758196,
+    "lon": 8.8071646,
+    "display_name": "Bremen, Germany",
+    "source": "nominatim"
+  },
+  "бристоль|великобритания": {
+    "lat": 51.4430141,
+    "lon": -2.5816622,
+    "display_name": "Bristol, West of England, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "провиденс|сша": {
+    "lat": 41.824,
+    "lon": -71.4128,
+    "display_name": "Провиденс, США",
+    "source": "hardcoded"
+  },
+  "богота|колумбия": {
+    "lat": 4.6533817,
+    "lon": -74.0836331,
+    "display_name": "Bogota, Bogota, Capital District, RAP (Especial) Central, Colombia",
+    "source": "nominatim"
+  },
+  "уэст-лафайет|сша": {
+    "lat": 40.4259,
+    "lon": -86.9081,
+    "display_name": "Уэст-Лафайет, США",
+    "source": "hardcoded"
+  },
+  "клемсон|сша": {
+    "lat": 34.6834,
+    "lon": -82.8374,
+    "display_name": "Клемсон, США",
+    "source": "hardcoded"
+  },
+  "барселона (кампус уточнить)|испания": {
+    "lat": 41.3874,
+    "lon": 2.1686,
+    "display_name": "Барселона (кампус уточнить), Испания",
+    "source": "hardcoded"
+  },
+  "чхонджу|республика корея": {
+    "lat": 36.6421169,
+    "lon": 127.4891742,
+    "display_name": "Cheongju-si, North Chungcheong, South Korea",
+    "source": "nominatim"
+  },
+  "кальяри|италия": {
+    "lat": 39.2171994,
+    "lon": 9.113311,
+    "display_name": "Cagliari, Кальяри, Sardinia, Italy",
+    "source": "nominatim"
+  },
+  "клуж-напока|румыния": {
+    "lat": 46.769379,
+    "lon": 23.5899542,
+    "display_name": "Cluj-Napoca, Cluj Metropolitan Area, Cluj, Romania",
+    "source": "nominatim"
+  },
+  "стэнфорд|сша": {
+    "lat": 37.4419,
+    "lon": -122.143,
+    "display_name": "Стэнфорд, США",
+    "source": "hardcoded"
+  },
+  "лахор|пакистан": {
+    "lat": 31.5656822,
+    "lon": 74.3141829,
+    "display_name": "Lahore, Lahore City Tehsil, Lahore District, Lahore Division, Punjab, 54100, Pakistan",
+    "source": "nominatim"
+  },
+  "батон-руж|сша": {
+    "lat": 30.4494155,
+    "lon": -91.1869659,
+    "display_name": "Baton Rouge, East Baton Rouge Parish, Louisiana, United States",
+    "source": "nominatim"
+  },
+  "оттава|канада": {
+    "lat": 45.4215,
+    "lon": -75.6972,
+    "display_name": "Оттава, Канада",
+    "source": "hardcoded"
+  },
+  "копенгаген / сан-хосе|дания / коста-рика": {
+    "lat": 56.62,
+    "lon": 9.98,
+    "display_name": "Копенгаген / Сан-Хосе, Дания / Коста-Рика",
+    "source": "country_centroid"
+  },
+  "саарбрюккен|германия": {
+    "lat": 49.234362,
+    "lon": 6.996379,
+    "display_name": "Саарбрюкен, Саарбрюккен, Saarland, Germany",
+    "source": "nominatim"
+  },
+  "билефельд|германия": {
+    "lat": 52.0191005,
+    "lon": 8.531007,
+    "display_name": "Билефельд, North Rhine-Westphalia, Germany",
+    "source": "nominatim"
+  },
+  "пиза|италия": {
+    "lat": 43.4714722,
+    "lon": 10.6797912,
+    "display_name": "Пиза, Tuscany, Italy",
+    "source": "nominatim"
+  },
+  "торонто|канада": {
+    "lat": 43.6532,
+    "lon": -79.3832,
+    "display_name": "Торонто, Канада",
+    "source": "hardcoded"
+  },
+  "индианаполис|сша": {
+    "lat": 39.7683331,
+    "lon": -86.1583502,
+    "display_name": "Indianapolis, Center Township, Marion County, Indiana, United States",
+    "source": "nominatim"
+  },
+  "орсе|франция": {
+    "lat": 48.699184,
+    "lon": 2.187457,
+    "display_name": "Orsay, Palaiseau, Эсон, Ile-de-France, Metropolitan France, 91400, France",
+    "source": "nominatim"
+  },
+  "париж|франция": {
+    "lat": 48.8566,
+    "lon": 2.3522,
+    "display_name": "Париж, Франция",
+    "source": "hardcoded"
+  },
+  "уильямсберг|сша": {
+    "lat": 28.4085858,
+    "lon": -81.4464542,
+    "display_name": "Williamsburg, Orange County, Florida, United States",
+    "source": "nominatim"
+  },
+  "амстердам|нидерланды": {
+    "lat": 52.3676,
+    "lon": 4.9041,
+    "display_name": "Амстердам, Нидерланды",
+    "source": "hardcoded"
+  },
+  "генуя|италия": {
+    "lat": 44.40726,
+    "lon": 8.9338624,
+    "display_name": "Genoa, Liguria, Italy",
+    "source": "nominatim"
+  },
+  "темпе|сша": {
+    "lat": 33.4255117,
+    "lon": -111.940016,
+    "display_name": "Tempe, Maricopa County, Arizona, United States",
+    "source": "nominatim"
+  },
+  "эванстон|сша": {
+    "lat": 42.0451,
+    "lon": -87.6877,
+    "display_name": "Эванстон, США",
+    "source": "hardcoded"
+  },
+  "фэрфакс|сша": {
+    "lat": 44.5291291,
+    "lon": -94.7208211,
+    "display_name": "Fairfax, Renville County, Minnesota, United States",
+    "source": "nominatim"
+  },
+  "хоутон|сша": {
+    "lat": 47.121872,
+    "lon": -88.569012,
+    "display_name": "Houghton, Houghton County, Michigan, 49931, United States",
+    "source": "nominatim"
+  },
+  "зальцбург|австрия": {
+    "lat": 47.7981346,
+    "lon": 13.0464806,
+    "display_name": "Salzburg, Austria",
+    "source": "nominatim"
+  },
+  "урбана-шампейн|сша": {
+    "lat": 40.1106,
+    "lon": -88.2073,
+    "display_name": "Урбана-Шампейн, США",
+    "source": "hardcoded"
+  },
+  "шеффилд|великобритания": {
+    "lat": 53.3806626,
+    "lon": -1.4702278,
+    "display_name": "Sheffield, South Yorkshire, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "манди|индия": {
+    "lat": 28.6255149,
+    "lon": 77.2341926,
+    "display_name": "Дом Манди, Sikandra Road, Connaught Place, New Delhi, Delhi, 110001, India",
+    "source": "nominatim"
+  },
+  "лидс|великобритания": {
+    "lat": 53.7974185,
+    "lon": -1.5437941,
+    "display_name": "Leeds, West Yorkshire, England, LS1 6AL, United Kingdom",
+    "source": "nominatim"
+  },
+  "лунд|швеция": {
+    "lat": 55.7047,
+    "lon": 13.191,
+    "display_name": "Лунд, Швеция",
+    "source": "hardcoded"
+  },
+  "дортмунд|германия": {
+    "lat": 51.5142273,
+    "lon": 7.4652789,
+    "display_name": "Дортмунд, North Rhine-Westphalia, Germany",
+    "source": "nominatim"
+  },
+  "аугсбург|германия": {
+    "lat": 48.3690341,
+    "lon": 10.8979522,
+    "display_name": "Augsburg, Bavaria, Germany",
+    "source": "nominatim"
+  },
+  "зиген|германия": {
+    "lat": 50.8751175,
+    "lon": 8.0256131,
+    "display_name": "Зиген, Kreis Siegen-Wittgenstein, North Rhine-Westphalia, Germany",
+    "source": "nominatim"
+  },
+  "вюрцбург|германия": {
+    "lat": 49.7933723,
+    "lon": 9.9309779,
+    "display_name": "Вюрцбург, Würzburg, Bavaria, 97070, Germany",
+    "source": "nominatim"
+  },
+  "хайльбронн|германия": {
+    "lat": 49.142291,
+    "lon": 9.218655,
+    "display_name": "Хайльбронн, Baden-Württemberg, Germany",
+    "source": "nominatim"
+  },
+  "шарлотт|сша": {
+    "lat": 35.2272086,
+    "lon": -80.8430827,
+    "display_name": "Charlotte, Mecklenburg County, North Carolina, United States",
+    "source": "nominatim"
+  },
+  "престон|великобритания": {
+    "lat": 53.7593363,
+    "lon": -2.6992717,
+    "display_name": "Preston, Lancashire, England, PR1 2AR, United Kingdom",
+    "source": "nominatim"
+  },
+  "итака|сша": {
+    "lat": 42.444,
+    "lon": -76.5019,
+    "display_name": "Итака, США",
+    "source": "hardcoded"
+  },
+  "палезо|франция": {
+    "lat": 48.7144587,
+    "lon": 2.2453842,
+    "display_name": "Палезо, Palaiseau, Эсон, Ile-de-France, Metropolitan France, 91120, France",
+    "source": "nominatim"
+  },
+  "ибараки (преф. осака)|япония": {
+    "lat": 34.8164,
+    "lon": 135.5685,
+    "display_name": "Ибараки (преф. Осака), Япония",
+    "source": "hardcoded"
+  },
+  "колумбус|сша": {
+    "lat": 39.9622601,
+    "lon": -83.0007065,
+    "display_name": "Columbus, Franklin County, Ohio, United States",
+    "source": "nominatim"
+  },
+  "мадисон|сша": {
+    "lat": 43.07469,
+    "lon": -89.3841663,
+    "display_name": "Madison, Dane County, Wisconsin, United States",
+    "source": "nominatim"
+  },
+  "штутгарт|германия": {
+    "lat": 48.7758,
+    "lon": 9.1829,
+    "display_name": "Штутгарт, Германия",
+    "source": "hardcoded"
+  },
+  "дэвис|сша": {
+    "lat": 38.5435526,
+    "lon": -121.739005,
+    "display_name": "Davis, Yolo County, California, United States",
+    "source": "nominatim"
+  },
+  "нью-йорк|сша": {
+    "lat": 40.7128,
+    "lon": -74.006,
+    "display_name": "Нью-Йорк, США",
+    "source": "hardcoded"
+  },
+  "тайбэй|тайвань": {
+    "lat": 25.033,
+    "lon": 121.5654,
+    "display_name": "Тайбэй, Тайвань",
+    "source": "hardcoded"
+  },
+  "филадельфия|сша": {
+    "lat": 39.9526,
+    "lon": -75.1652,
+    "display_name": "Филадельфия, США",
+    "source": "hardcoded"
+  },
+  "карлсруэ|германия": {
+    "lat": 49.0876163,
+    "lon": 8.6106867,
+    "display_name": "Карлсруэ (район), Baden-Württemberg, Germany",
+    "source": "nominatim"
+  },
+  "инчхон|республика корея": {
+    "lat": 37.4563,
+    "lon": 126.7052,
+    "display_name": "Инчхон, Республика Корея",
+    "source": "hardcoded"
+  },
+  "стокгольм|швеция": {
+    "lat": 59.3293,
+    "lon": 18.0686,
+    "display_name": "Стокгольм, Швеция",
+    "source": "hardcoded"
+  },
+  "фуншал / лиссабон|португалия": {
+    "lat": 40.12,
+    "lon": -7.119999999999999,
+    "display_name": "Фуншал / Лиссабон, Португалия",
+    "source": "country_centroid"
+  },
+  "брайтон|великобритания": {
+    "lat": 50.8214626,
+    "lon": -0.1400561,
+    "display_name": "Brighton, Brighton and Hove, England, BN1 1HJ, United Kingdom",
+    "source": "nominatim"
+  },
+  "тренто|италия": {
+    "lat": 46.1029536,
+    "lon": 11.1297425,
+    "display_name": "Тренто, Trentino – Alto Adige/Südtirol, Italy",
+    "source": "nominatim"
+  },
+  "делфт|нидерланды": {
+    "lat": 52.0116,
+    "lon": 4.3571,
+    "display_name": "Делфт, Нидерланды",
+    "source": "hardcoded"
+  },
+  "тайнань|тайвань": {
+    "lat": 22.9912348,
+    "lon": 120.184982,
+    "display_name": "Tainan, Taiwan",
+    "source": "nominatim"
+  },
+  "калгари|канада": {
+    "lat": 51.0447,
+    "lon": -114.0719,
+    "display_name": "Калгари, Канада",
+    "source": "hardcoded"
+  },
+  "ноттингем|великобритания": {
+    "lat": 52.9534193,
+    "lon": -1.1496461,
+    "display_name": "Nottingham, Nottinghamshire, East Midlands, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "буффало|сша": {
+    "lat": 42.8864163,
+    "lon": -78.8781493,
+    "display_name": "Buffalo, Erie County, New York, United States",
+    "source": "nominatim"
+  },
+  "икома (нара)|япония": {
+    "lat": 34.69158,
+    "lon": 135.7036536,
+    "display_name": "JA Bank, Tanida Nara Line, Higashishinmachi, Ikoma, Nara Prefecture, 630-0252, Japan",
+    "source": "nominatim"
+  },
+  "лимасол|кипр": {
+    "lat": 34.6852901,
+    "lon": 33.0332657,
+    "display_name": "Limassol, Limassol Municipality, Limassol District, Cyprus, 3085, Cyprus",
+    "source": "nominatim"
+  },
+  "хановер|сша": {
+    "lat": 45.155797,
+    "lon": -93.6663524,
+    "display_name": "Hanover, Wright County, Minnesota, 55341, United States",
+    "source": "nominatim"
+  },
+  "балтимор|сша": {
+    "lat": 39.2904,
+    "lon": -76.6122,
+    "display_name": "Балтимор, США",
+    "source": "hardcoded"
+  },
+  "леганес (мадрид)|испания": {
+    "lat": 40.3274933,
+    "lon": -3.7736007,
+    "display_name": "Tapón Spain, S.L.U., Avenida del Cobre, Campo Claro, Sur, Leganés, Community of Madrid, 28911, Spain",
+    "source": "nominatim"
+  },
+  "саарбрюккен / кайзерслаутерн / бремен|германия": {
+    "lat": 51.28,
+    "lon": 10.52,
+    "display_name": "Саарбрюккен / Кайзерслаутерн / Бремен, Германия",
+    "source": "country_centroid"
+  },
+  "малага|испания": {
+    "lat": 36.7647913,
+    "lon": -4.4422005,
+    "display_name": "Малага, Málaga-Costa del Sol, Malaga, Andalusia, Spain",
+    "source": "nominatim"
+  },
+  "гринвилл|сша": {
+    "lat": 34.851354,
+    "lon": -82.3984882,
+    "display_name": "Greenville, Greenville County, South Carolina, United States",
+    "source": "nominatim"
+  },
+  "порту-алегри|бразилия": {
+    "lat": -30.1009166,
+    "lon": -51.1887882,
+    "display_name": "Порту-Алегри, Rio Grande do Sul, South Region, Brazil",
+    "source": "nominatim"
+  },
+  "суррей (ванкувер)|канада": {
+    "lat": 49.1913,
+    "lon": -122.849,
+    "display_name": "Суррей (Ванкувер), Канада",
+    "source": "hardcoded"
+  },
+  "тусон|сша": {
+    "lat": 32.2228765,
+    "lon": -110.974847,
+    "display_name": "Tucson, Pima County, Arizona, United States",
+    "source": "nominatim"
+  },
+  "милан|италия": {
+    "lat": 45.4642,
+    "lon": 9.19,
+    "display_name": "Милан, Италия",
+    "source": "hardcoded"
+  },
+  "прага|чехия": {
+    "lat": 50.0755,
+    "lon": 14.4378,
+    "display_name": "Прага, Чехия",
+    "source": "hardcoded"
+  },
+  "ульсан|республика корея": {
+    "lat": 35.5391697,
+    "lon": 129.3119136,
+    "display_name": "Ulsan, South Korea",
+    "source": "nominatim"
+  },
+  "дейтона-бич|сша": {
+    "lat": 29.2108147,
+    "lon": -81.0228331,
+    "display_name": "Daytona Beach, Volusia County, Florida, United States",
+    "source": "nominatim"
+  },
+  "майнц|германия": {
+    "lat": 49.9995205,
+    "lon": 8.2736253,
+    "display_name": "Mainz, Rhineland-Palatinate, Germany",
+    "source": "nominatim"
+  },
+  "ансан|республика корея": {
+    "lat": 37.3217152,
+    "lon": 126.8308604,
+    "display_name": "Ansan, Gyeonggi, South Korea",
+    "source": "nominatim"
+  },
+  "абу-даби|оаэ": {
+    "lat": 24.4539,
+    "lon": 54.3773,
+    "display_name": "Абу-Даби, ОАЭ",
+    "source": "hardcoded"
+  },
+  "эйндховен|нидерланды": {
+    "lat": 51.4416,
+    "lon": 5.4697,
+    "display_name": "Эйндховен, Нидерланды",
+    "source": "hardcoded"
+  },
+  "москва|россия": {
+    "lat": 55.7558,
+    "lon": 37.6173,
+    "display_name": "Москва, Россия",
+    "source": "hardcoded"
+  },
+  "стоуни-брук|сша": {
+    "lat": 40.9257,
+    "lon": -73.1409,
+    "display_name": "Стоуни-Брук, США",
+    "source": "hardcoded"
+  },
+  "медфорд|сша": {
+    "lat": 42.3264181,
+    "lon": -122.8718605,
+    "display_name": "Medford, Jackson County, Oregon, United States",
+    "source": "nominatim"
+  },
+  "осло|норвегия": {
+    "lat": 59.9139,
+    "lon": 10.7522,
+    "display_name": "Осло, Норвегия",
+    "source": "hardcoded"
+  },
+  "уэст-лафейетт|сша": {
+    "lat": 40.4259,
+    "lon": -86.9081,
+    "display_name": "Уэст-Лафейетт, США",
+    "source": "hardcoded"
+  },
+  "авейру|португалия": {
+    "lat": 40.6405,
+    "lon": -8.6538,
+    "display_name": "Авейру, Португалия",
+    "source": "hardcoded"
+  },
+  "бохум|германия": {
+    "lat": 51.4818111,
+    "lon": 7.2196635,
+    "display_name": "Бохум, North Rhine-Westphalia, Germany",
+    "source": "nominatim"
+  },
+  "дипенбек (хасселт)|бельгия": {
+    "lat": 50.9078485,
+    "lon": 5.4200307,
+    "display_name": "Дипенбек, Хёсден-Золдер, Хасселт, Limburg, Flanders, 3590, Belgium",
+    "source": "nominatim"
+  },
+  "сан-диего|сша": {
+    "lat": 32.7157,
+    "lon": -117.1611,
+    "display_name": "Сан-Диего, США",
+    "source": "hardcoded"
+  },
+  "гамбург|германия": {
+    "lat": 53.5511,
+    "lon": 9.9937,
+    "display_name": "Гамбург, Германия",
+    "source": "hardcoded"
+  },
+  "глендейл / цюрих|сша / швейцария": {
+    "lat": 39.64,
+    "lon": -98.74,
+    "display_name": "Глендейл / Цюрих, США / Швейцария",
+    "source": "country_centroid"
+  },
+  "гонконг|гонконг (китай)": {
+    "lat": 22.3193,
+    "lon": 114.1694,
+    "display_name": "Гонконг, Гонконг (Китай)",
+    "source": "hardcoded"
+  },
+  "гётеборг|швеция": {
+    "lat": 57.7089,
+    "lon": 11.9746,
+    "display_name": "Гётеборг, Швеция",
+    "source": "hardcoded"
+  },
+  "данди|великобритания": {
+    "lat": 56.4605938,
+    "lon": -2.97019,
+    "display_name": "Dundee, Dundee City, Scotland, DD1 1SA, United Kingdom",
+    "source": "nominatim"
+  },
+  "линкольн|сша": {
+    "lat": 40.8088861,
+    "lon": -96.7077751,
+    "display_name": "Lincoln, Lancaster County, Nebraska, United States",
+    "source": "nominatim"
+  },
+  "окленд / беркли|сша": {
+    "lat": 37.8044,
+    "lon": -122.2712,
+    "display_name": "Окленд / Беркли, США",
+    "source": "hardcoded"
+  },
+  "тулуза|франция": {
+    "lat": 43.6044638,
+    "lon": 1.4442433,
+    "display_name": "Toulouse, Тулуза, Верхняя Гаронна, Occitania, Metropolitan France, France",
+    "source": "nominatim"
+  },
+  "гейнсвилл|сша": {
+    "lat": 29.6519684,
+    "lon": -82.3249846,
+    "display_name": "Gainesville, Alachua County, Florida, United States",
+    "source": "nominatim"
+  },
+  "ренан (лозанна)|швейцария": {
+    "lat": 47.519999999999996,
+    "lon": 9.28,
+    "display_name": "Ренан (Лозанна), Швейцария",
+    "source": "country_centroid"
+  },
+  "ноксвилл|сша": {
+    "lat": 35.9603948,
+    "lon": -83.9210261,
+    "display_name": "Knoxville, Knox County, East Tennessee, Tennessee, United States",
+    "source": "nominatim"
+  },
+  "кингстон|канада": {
+    "lat": 44.230687,
+    "lon": -76.481323,
+    "display_name": "Kingston, Eastern Ontario, Ontario, K7L 2Z3, Canada",
+    "source": "nominatim"
+  },
+  "цюрих|швейцария": {
+    "lat": 47.3769,
+    "lon": 8.5417,
+    "display_name": "Цюрих, Швейцария",
+    "source": "hardcoded"
+  },
+  "намюр|бельгия": {
+    "lat": 50.4665284,
+    "lon": 4.8661892,
+    "display_name": "Namur, Wallonia, Belgium",
+    "source": "nominatim"
+  },
+  "эдмонтон|канада": {
+    "lat": 53.5462055,
+    "lon": -113.491241,
+    "display_name": "Edmonton, Alberta, Canada",
+    "source": "nominatim"
+  },
+  "сан-себастьян|испания": {
+    "lat": 43.3224219,
+    "lon": -1.9838889,
+    "display_name": "San Sebastián, Gipuzkoa, Autonomous Community of the Basque Country, Spain",
+    "source": "nominatim"
+  },
+  "вашингтон|сша": {
+    "lat": 38.9072,
+    "lon": -77.0369,
+    "display_name": "Вашингтон, США",
+    "source": "hardcoded"
+  },
+  "урбана|сша": {
+    "lat": 40.1106,
+    "lon": -88.2073,
+    "display_name": "Урбана, США",
+    "source": "hardcoded"
+  },
+  "иокогама|япония": {
+    "lat": 35.4503381,
+    "lon": 139.6343802,
+    "display_name": "Yokohama, Kanagawa Prefecture, 231-0017, Japan",
+    "source": "nominatim"
+  },
+  "варшава / катовице|польша": {
+    "lat": 52.660000000000004,
+    "lon": 20.24,
+    "display_name": "Варшава / Катовице, Польша",
+    "source": "country_centroid"
+  },
+  "гданьск|польша": {
+    "lat": 54.4288032,
+    "lon": 18.798327,
+    "display_name": "Gdańsk, Pomeranian Voivodeship, Poland",
+    "source": "nominatim"
+  },
+  "окленд / аделаида|новая зеландия / австралия": {
+    "lat": -41.56,
+    "lon": 173.16,
+    "display_name": "Окленд / Аделаида, Новая Зеландия / Австралия",
+    "source": "country_centroid"
+  },
+  "падерборн|германия": {
+    "lat": 51.7177044,
+    "lon": 8.752653,
+    "display_name": "Paderborn, Kreis Paderborn, North Rhine-Westphalia, Germany",
+    "source": "nominatim"
+  },
+  "тампа|сша": {
+    "lat": 27.9506,
+    "lon": -82.4572,
+    "display_name": "Тампа, США",
+    "source": "hardcoded"
+  },
+  "дуйсбург|германия": {
+    "lat": 51.434999,
+    "lon": 6.759562,
+    "display_name": "Дуйсбург, North Rhine-Westphalia, Germany",
+    "source": "nominatim"
+  },
+  "афины|греция": {
+    "lat": 37.9838,
+    "lon": 23.7275,
+    "display_name": "Афины, Греция",
+    "source": "hardcoded"
+  },
+  "лаббок|сша": {
+    "lat": 33.5855677,
+    "lon": -101.8470215,
+    "display_name": "Lubbock, Lubbock County, Texas, United States",
+    "source": "nominatim"
+  },
+  "стокгольм (щиста)|швеция": {
+    "lat": 59.3293,
+    "lon": 18.0686,
+    "display_name": "Стокгольм (Щиста), Швеция",
+    "source": "hardcoded"
+  },
+  "роли|сша": {
+    "lat": 35.7796,
+    "lon": -78.6382,
+    "display_name": "Роли, США",
+    "source": "hardcoded"
+  },
+  "митилини|греция": {
+    "lat": 39.1037355,
+    "lon": 26.554788,
+    "display_name": "Mytilene, Mytilene Municipal Unit, Municipality of Mytilene, Lesbos Regional Unit, Northern Aegean, Aegean, 811 00, Greece",
+    "source": "nominatim"
+  },
+  "шанхай|китай": {
+    "lat": 31.2304,
+    "lon": 121.4737,
+    "display_name": "Шанхай, Китай",
+    "source": "hardcoded"
+  },
+  "иокогама / токио|япония": {
+    "lat": 35.5013935,
+    "lon": 139.4682379,
+    "display_name": "Japan Datsun Service, 厚木街道, Gokanmecho, Seya Ward, Machida, Yokohama, Kanagawa Prefecture, 246-0008, Japan",
+    "source": "nominatim"
+  },
+  "колледж-парк|сша": {
+    "lat": 38.9897,
+    "lon": -76.9378,
+    "display_name": "Колледж-Парк, США",
+    "source": "hardcoded"
+  },
+  "суонси|великобритания": {
+    "lat": 51.6195955,
+    "lon": -3.9459248,
+    "display_name": "Swansea, Wales, SA1 3BN, United Kingdom",
+    "source": "nominatim"
+  },
+  "ираклион|греция": {
+    "lat": 35.33908,
+    "lon": 25.1332843,
+    "display_name": "Heraklion, Heraklion Municipal Unit, Municipality of Heraklion, Heraklion Regional Unit, Region of Crete, 712 02, Greece",
+    "source": "nominatim"
+  },
+  "токио (студия-галерея омотэсандо; осн. в design center, киото)|япония": {
+    "lat": 35.6762,
+    "lon": 139.6503,
+    "display_name": "Токио (студия-галерея Омотэсандо; осн. в Design Center, Киото), Япония",
+    "source": "hardcoded"
+  },
+  "кассель|германия": {
+    "lat": 51.0070376,
+    "lon": 9.2709559,
+    "display_name": "Кассель, Germany",
+    "source": "nominatim"
+  },
+  "пенсакола|сша": {
+    "lat": 30.421309,
+    "lon": -87.2169149,
+    "display_name": "Pensacola, Escambia County, Florida, United States",
+    "source": "nominatim"
+  },
+  "нойбиберг (мюнхен)|германия": {
+    "lat": 48.0769935,
+    "lon": 11.6615136,
+    "display_name": "Нойбиберг, район Мюнхен, Bavaria, 85579, Germany",
+    "source": "nominatim"
+  },
+  "санкт-августин|германия": {
+    "lat": 50.7697,
+    "lon": 7.1868,
+    "display_name": "Санкт-Августин, Германия",
+    "source": "hardcoded"
+  },
+  "вахтберг|германия": {
+    "lat": 50.400000000000006,
+    "lon": 9.200000000000001,
+    "display_name": "Вахтберг, Германия",
+    "source": "country_centroid"
+  },
+  "ист-лансинг|сша": {
+    "lat": 42.7369,
+    "lon": -84.4839,
+    "display_name": "Ист-Лансинг, США",
+    "source": "hardcoded"
+  },
+  "панама|панама": {
+    "lat": 8.9714493,
+    "lon": -79.5341802,
+    "display_name": "Panama City, Calidonia, Distrito de Panamá, Panamá Province, 0843, Panama",
+    "source": "nominatim"
+  },
+  "жоинвиль|бразилия": {
+    "lat": -14.76,
+    "lon": -52.74,
+    "display_name": "Жоинвиль, Бразилия",
+    "source": "country_centroid"
+  },
+  "саламанка|испания": {
+    "lat": 40.9651572,
+    "lon": -5.6640182,
+    "display_name": "Саламанка, Castile and León, Spain",
+    "source": "nominatim"
+  },
+  "лерида|испания": {
+    "lat": 41.727791,
+    "lon": 0.5391263,
+    "display_name": "Lleida–Alguaire Airport, C-158, Alguaire, Сегрия, Льейда, Catalonia, 25125, Spain",
+    "source": "nominatim"
+  },
+  "корваллис|сша": {
+    "lat": 44.5645659,
+    "lon": -123.2620435,
+    "display_name": "Corvallis, Benton County, Oregon, United States",
+    "source": "nominatim"
+  },
+  "ньюарк|сша": {
+    "lat": 37.5296593,
+    "lon": -122.0402399,
+    "display_name": "Newark, Alameda County, California, 94560, United States",
+    "source": "nominatim"
+  },
+  "эрланген|германия": {
+    "lat": 49.5977469,
+    "lon": 11.0037372,
+    "display_name": "Erlangen, Bavaria, 91054, Germany",
+    "source": "nominatim"
+  },
+  "маунтин-вью|сша": {
+    "lat": 37.3893889,
+    "lon": -122.0832101,
+    "display_name": "Mountain View, Santa Clara County, California, United States",
+    "source": "nominatim"
+  },
+  "пекин|китай": {
+    "lat": 39.9042,
+    "lon": 116.4074,
+    "display_name": "Пекин, Китай",
+    "source": "hardcoded"
+  },
+  "галифакс|канада": {
+    "lat": 44.648618,
+    "lon": -63.5859487,
+    "display_name": "Halifax, Halifax Regional Municipality, Halifax County, Nova Scotia, Canada",
+    "source": "nominatim"
+  },
+  "попаян|колумбия": {
+    "lat": 2.4422295,
+    "lon": -76.6072368,
+    "display_name": "Popayán, Centro, Cauca, RAP Pacífico, Colombia",
+    "source": "nominatim"
+  },
+  "вальпараисо|чили": {
+    "lat": -33.0458456,
+    "lon": -71.6196749,
+    "display_name": "Вальпараисо, Provincia de Valparaíso, Valparaiso Region, Chile",
+    "source": "nominatim"
+  },
+  "винтертур|швейцария": {
+    "lat": 47.4991723,
+    "lon": 8.7291498,
+    "display_name": "Винтертур, Bezirk Winterthur, Zurich, Switzerland",
+    "source": "nominatim"
+  },
+  "берн|швейцария": {
+    "lat": 46.9484742,
+    "lon": 7.4521749,
+    "display_name": "Bern, Bern-Mittelland administrative district, Bernese Mittelland administrative region, Bern, Switzerland",
+    "source": "nominatim"
+  },
+  "гандинагар|индия": {
+    "lat": 23.2232877,
+    "lon": 72.6492267,
+    "display_name": "Гандинагар, Gandhinagar Taluka, Gandhinagar, Gujarat, India",
+    "source": "nominatim"
+  },
+  "брага|португалия": {
+    "lat": 41.5510583,
+    "lon": -8.4280045,
+    "display_name": "Брага, Braga, Portugal",
+    "source": "nominatim"
+  },
+  "валенсия|испания": {
+    "lat": 39.4697065,
+    "lon": -0.3763353,
+    "display_name": "Valencia, Comarca de València, Valencia, Valencian Community, Spain",
+    "source": "nominatim"
+  },
+  "кингстон|сша": {
+    "lat": 45.1969081,
+    "lon": -94.3133199,
+    "display_name": "Kingston, Meeker County, Minnesota, United States",
+    "source": "nominatim"
+  },
+  "эль-кувейт|кувейт": {
+    "lat": 29.3796532,
+    "lon": 47.9734174,
+    "display_name": "Kuwait City, Qibla, Capital Governorate, 15005, Kuwait",
+    "source": "nominatim"
+  },
+  "дакка|бангладеш": {
+    "lat": 23.7643863,
+    "lon": 90.3890144,
+    "display_name": "Dhaka, Dhaka Metropolitan, Dhaka District, Dhaka Division, 1215, Bangladesh",
+    "source": "nominatim"
+  },
+  "танджунг-малим|малайзия": {
+    "lat": 4.04,
+    "lon": 101.66000000000001,
+    "display_name": "Танджунг-Малим, Малайзия",
+    "source": "country_centroid"
+  },
+  "шэньчжэнь|китай": {
+    "lat": 22.5431,
+    "lon": 114.0579,
+    "display_name": "Шэньчжэнь, Китай",
+    "source": "hardcoded"
+  },
+  "стратфорд / ватерлоо|канада": {
+    "lat": 56.5,
+    "lon": -105.7,
+    "display_name": "Стратфорд / Ватерлоо, Канада",
+    "source": "country_centroid"
+  },
+  "бат|великобритания": {
+    "lat": 51.3813864,
+    "lon": -2.3596963,
+    "display_name": "Bath, Bath and North East Somerset, West of England, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "веймар|германия": {
+    "lat": 50.9793301,
+    "lon": 11.3297921,
+    "display_name": "Веймар, Thuringia, Germany",
+    "source": "nominatim"
+  },
+  "таллин|эстония": {
+    "lat": 59.437242,
+    "lon": 24.7572693,
+    "display_name": "Tallinn, Таллин, Harju County, Estonia",
+    "source": "nominatim"
+  },
+  "констанц|германия": {
+    "lat": 47.659216,
+    "lon": 9.1750718,
+    "display_name": "Constance, VVG der Stadt Konstanz, Констанц, Baden-Württemberg, Germany",
+    "source": "nominatim"
+  },
+  "бангкок|таиланд": {
+    "lat": 13.7524938,
+    "lon": 100.4935089,
+    "display_name": "Bangkok, Thailand",
+    "source": "nominatim"
+  },
+  "эр-рияд|саудовская аравия": {
+    "lat": 24.638916,
+    "lon": 46.7160104,
+    "display_name": "Riyadh, Riyadh governorate, Riyadh Region, 12643, Saudi Arabia",
+    "source": "nominatim"
+  },
+  "йёнчёпинг|швеция": {
+    "lat": 57.7825634,
+    "lon": 14.165719,
+    "display_name": "Йёнчёпинг, Jönköpings kommun, Jönköping County, 551 86, Sweden",
+    "source": "nominatim"
+  },
+  "виннипег|канада": {
+    "lat": 49.8955367,
+    "lon": -97.1384584,
+    "display_name": "Winnipeg, Manitoba, Canada",
+    "source": "nominatim"
+  },
+  "веллор|индия": {
+    "lat": 8.9381239,
+    "lon": 76.863237,
+    "display_name": "Vellor Ela Thodu, Thadicad, Punalur, Kollam, Kerala, 691532, India",
+    "source": "nominatim"
+  },
+  "юджин|сша": {
+    "lat": 44.0505054,
+    "lon": -123.0950506,
+    "display_name": "Eugene, Lane County, Oregon, United States",
+    "source": "nominatim"
+  },
+  "никосия|кипр": {
+    "lat": 35.1746503,
+    "lon": 33.3638783,
+    "display_name": "Nicosia, Nicosia Muncipality, Nicosia District, Cyprus, 1107, Cyprus",
+    "source": "nominatim"
+  },
+  "кито|эквадор": {
+    "lat": -0.2201641,
+    "lon": -78.5123274,
+    "display_name": "Quito, Quito Canton, Пичинча, 170130, Ecuador",
+    "source": "nominatim"
+  },
+  "дармштадт|германия": {
+    "lat": 49.872775,
+    "lon": 8.651177,
+    "display_name": "Дармштадт, Hesse, Germany",
+    "source": "nominatim"
+  },
+  "берген|норвегия": {
+    "lat": 60.3913,
+    "lon": 5.3221,
+    "display_name": "Берген, Норвегия",
+    "source": "hardcoded"
+  },
+  "семеньих|малайзия": {
+    "lat": 3.4800000000000004,
+    "lon": 100.82000000000001,
+    "display_name": "Семеньих, Малайзия",
+    "source": "country_centroid"
+  },
+  "рим|италия": {
+    "lat": 41.9028,
+    "lon": 12.4964,
+    "display_name": "Рим, Италия",
+    "source": "hardcoded"
+  },
+  "александрия|египет": {
+    "lat": 31.1991806,
+    "lon": 29.8951716,
+    "display_name": "Alexandria, 21519, Egypt",
+    "source": "nominatim"
+  },
+  "данидин|новая зеландия": {
+    "lat": -45.8740984,
+    "lon": 170.5035755,
+    "display_name": "Dunedin, Dunedin City, Отаго, 9054, New Zealand",
+    "source": "nominatim"
+  },
+  "ватерлоо|канада": {
+    "lat": 43.4652699,
+    "lon": -80.5222961,
+    "display_name": "Ватерлоо, Region of Waterloo, Southwestern Ontario, Ontario, Canada",
+    "source": "nominatim"
+  },
+  "лима|перу": {
+    "lat": -12.0459808,
+    "lon": -77.0305912,
+    "display_name": "Lima, Province of Lima, Lima Metropolitan Area, Lima, 15001, Peru",
+    "source": "nominatim"
+  },
+  "фишано (салерно)|италия": {
+    "lat": 41.66,
+    "lon": 12.24,
+    "display_name": "Фишано (Салерно), Италия",
+    "source": "country_centroid"
+  },
+  "больцано|италия": {
+    "lat": 46.4984781,
+    "lon": 11.3547399,
+    "display_name": "Bolzano, South Tyrol, Trentino – Alto Adige/Südtirol, 39100, Italy",
+    "source": "nominatim"
+  },
+  "венеция|италия": {
+    "lat": 45.4371908,
+    "lon": 12.3345898,
+    "display_name": "Venice, Венеция, Veneto, 30121-30176, Italy",
+    "source": "nominatim"
+  },
+  "богор|индонезия": {
+    "lat": -6.5963564,
+    "lon": 106.7973188,
+    "display_name": "Bogor, West Java, Indonesia",
+    "source": "nominatim"
+  },
+  "куала-лумпур|малайзия": {
+    "lat": 3.1516964,
+    "lon": 101.6942371,
+    "display_name": "Kuala Lumpur, Malaysia",
+    "source": "nominatim"
+  },
+  "кардифф|великобритания": {
+    "lat": 51.4816546,
+    "lon": -3.1791934,
+    "display_name": "Cardiff, Wales, CF10 2AF, United Kingdom",
+    "source": "nominatim"
+  },
+  "коломбо|шри-ланка": {
+    "lat": 6.9388614,
+    "lon": 79.8542005,
+    "display_name": "Colombo, Colombo District, Western Province, Sri Lanka",
+    "source": "nominatim"
+  },
+  "блумингтон|сша": {
+    "lat": 39.1670396,
+    "lon": -86.5342881,
+    "display_name": "Bloomington, Monroe County, Indiana, United States",
+    "source": "nominatim"
+  },
+  "дублин|ирландия": {
+    "lat": 53.3498,
+    "lon": -6.2603,
+    "display_name": "Дублин, Ирландия",
+    "source": "hardcoded"
+  },
+  "колледж-стейшн|сша": {
+    "lat": 30.628,
+    "lon": -96.3344,
+    "display_name": "Колледж-Стейшн, США",
+    "source": "hardcoded"
+  },
+  "арта|греция": {
+    "lat": 39.1613205,
+    "lon": 20.986264,
+    "display_name": "Arta, Arta Municipality, Arta Regional Unit, Epirus, Epirus and Western Macedonia, 471 00, Greece",
+    "source": "nominatim"
+  },
+  "кванджу|республика корея": {
+    "lat": 35.1558147,
+    "lon": 126.8306362,
+    "display_name": "Gwangju, Jeonnam-Gwangju Special Metropolitan City, South Korea",
+    "source": "nominatim"
+  },
+  "сьон|швейцария": {
+    "lat": 46.2311749,
+    "lon": 7.3588795,
+    "display_name": "Сьон, Sion, Valais central, Valais/Wallis, 1950, Switzerland",
+    "source": "nominatim"
+  },
+  "копер|словения": {
+    "lat": 45.5479864,
+    "lon": 13.7304781,
+    "display_name": "Копер, Koper / Capodistria, Копер, 6000, Slovenia",
+    "source": "nominatim"
+  },
+  "крайстчерч|новая зеландия": {
+    "lat": -43.530955,
+    "lon": 172.6364343,
+    "display_name": "Christchurch, Christchurch City, Canterbury, New Zealand",
+    "source": "nominatim"
+  },
+  "белен|бразилия": {
+    "lat": -1.45056,
+    "lon": -48.4682453,
+    "display_name": "Belém, Pará, North Region, Brazil",
+    "source": "nominatim"
+  },
+  "канпур|индия": {
+    "lat": 26.4609135,
+    "lon": 80.3217588,
+    "display_name": "Kanpur, Kanpur Nagar, Uttar Pradesh, 208012, India",
+    "source": "nominatim"
+  },
+  "хагенберг|австрия": {
+    "lat": 48.3674201,
+    "lon": 14.516935,
+    "display_name": "Hagenberg im Mühlkreis, Bezirk Freistadt, Upper Austria, 4232, Austria",
+    "source": "nominatim"
+  },
+  "потсдам|германия": {
+    "lat": 52.4009309,
+    "lon": 13.0591397,
+    "display_name": "Потсдам, Brandenburg, Germany",
+    "source": "nominatim"
+  },
+  "братислава|словакия": {
+    "lat": 48.1435026,
+    "lon": 17.1082867,
+    "display_name": "Bratislava, Region of Bratislava, Slovakia",
+    "source": "nominatim"
+  },
+  "люцерн|швейцария": {
+    "lat": 47.052144,
+    "lon": 8.3058123,
+    "display_name": "Lucerne, Switzerland",
+    "source": "nominatim"
+  },
+  "нанси|франция": {
+    "lat": 48.6937223,
+    "lon": 6.1834097,
+    "display_name": "Нанси, Мёрт и Мозель, Great East, Metropolitan France, 54100, France",
+    "source": "nominatim"
+  },
+  "сеул (штаб; студии во франкфурте и северной америке)|республика корея": {
+    "lat": 37.5665,
+    "lon": 126.978,
+    "display_name": "Сеул (штаб; студии во Франкфурте и Северной Америке), Республика Корея",
+    "source": "hardcoded"
+  },
+  "хобокен|сша": {
+    "lat": 40.7433066,
+    "lon": -74.0323752,
+    "display_name": "Hoboken, Hudson County, New Jersey, 07030, United States",
+    "source": "nominatim"
+  },
+  "хельсинки|финляндия": {
+    "lat": 60.1699,
+    "lon": 24.9384,
+    "display_name": "Хельсинки, Финляндия",
+    "source": "hardcoded"
+  },
+  "сучжоу|китай": {
+    "lat": 31.311123,
+    "lon": 120.6212881,
+    "display_name": "Suzhou City, Jiangsu, China",
+    "source": "nominatim"
+  },
+  "меса / темпе|сша": {
+    "lat": 33.4215086,
+    "lon": -111.8930106,
+    "display_name": "Tempe-Mesa Mall, Tempe, Maricopa County, Arizona, United States",
+    "source": "nominatim"
+  },
+  "киото / осака|япония": {
+    "lat": 36.6,
+    "lon": 138.9,
+    "display_name": "Киото / Осака, Япония",
+    "source": "country_centroid"
+  },
+  "гамильтон|канада": {
+    "lat": 43.2560802,
+    "lon": -79.8728583,
+    "display_name": "Гамильтон, Ontario, Canada",
+    "source": "nominatim"
+  },
+  "маркем / торонто|канада": {
+    "lat": 56.26,
+    "lon": -106.06,
+    "display_name": "Маркем / Торонто, Канада",
+    "source": "country_centroid"
+  },
+  "йонъин|республика корея": {
+    "lat": 37.2405741,
+    "lon": 127.1785572,
+    "display_name": "Yongin-si, Gyeonggi, South Korea",
+    "source": "nominatim"
+  },
+  "энсхеде|нидерланды": {
+    "lat": 52.2209855,
+    "lon": 6.8940537,
+    "display_name": "Энсхеде, Overijssel, Netherlands",
+    "source": "nominatim"
+  },
+  "кайзерслаутерн|германия": {
+    "lat": 49.4432174,
+    "lon": 7.7689951,
+    "display_name": "Кайзерслаутерн, Rhineland-Palatinate, Germany",
+    "source": "nominatim"
+  },
+  "санда (хёго)|япония": {
+    "lat": 34.8828054,
+    "lon": 135.2303382,
+    "display_name": "Japan, Kuroishi Sanda Line, Tainakacho, Teramuracho, Sanda, Hyogo Prefecture, 669-1526, Japan",
+    "source": "nominatim"
+  },
+  "анкара|турция": {
+    "lat": 39.9207759,
+    "lon": 32.8540497,
+    "display_name": "Ankara, Çankaya, Ankara, Central Anatolia Region, 06420, Turkey",
+    "source": "nominatim"
+  },
+  "триполи|греция": {
+    "lat": 37.5102911,
+    "lon": 22.3724241,
+    "display_name": "Tripoli, Municipal Unit of Tripoli, Municipality of Tripoli, Arcadia Regional Unit, Peloponnese Region, Peloponnese, Western Greece and the Ionian, 221 00, Greece",
+    "source": "nominatim"
+  },
+  "тарту|эстония": {
+    "lat": 58.3779528,
+    "lon": 26.7290023,
+    "display_name": "Tartu, город Тарту, Tartu County, Estonia",
+    "source": "nominatim"
+  },
+  "шарлотсвилл|сша": {
+    "lat": 38.029306,
+    "lon": -78.4766781,
+    "display_name": "Charlottesville, Virginia, United States",
+    "source": "nominatim"
+  },
+  "беэр-шева|израиль": {
+    "lat": 31.2457442,
+    "lon": 34.7925181,
+    "display_name": "Be’er-Sheva, Beersheba Subdistrict, South District, Israel",
+    "source": "nominatim"
+  },
+  "арлингтон (техас)|сша": {
+    "lat": 32.7565573,
+    "lon": -97.0693224,
+    "display_name": "USA Dippin' Dots, 11, Arlington, Tarrant County, Texas, 76011, United States",
+    "source": "nominatim"
+  },
+  "уичито|сша": {
+    "lat": 37.6922361,
+    "lon": -97.3375448,
+    "display_name": "Wichita, Sedgwick County, Kansas, United States",
+    "source": "nominatim"
+  },
+  "миннеаполис|сша": {
+    "lat": 44.9778,
+    "lon": -93.265,
+    "display_name": "Миннеаполис, США",
+    "source": "hardcoded"
+  },
+  "атенс (огайо)|сша": {
+    "lat": 39.3292,
+    "lon": -82.1013,
+    "display_name": "Атенс (Огайо), США",
+    "source": "hardcoded"
+  },
+  "беркли / ричмонд (калифорния)|сша": {
+    "lat": 37.8715,
+    "lon": -122.273,
+    "display_name": "Беркли / Ричмонд (Калифорния), США",
+    "source": "hardcoded"
+  },
+  "ковентри|великобритания": {
+    "lat": 52.4081812,
+    "lon": -1.510477,
+    "display_name": "Coventry, West Midlands, England, CV1 1LL, United Kingdom",
+    "source": "nominatim"
+  },
+  "старквилл (миссисипи)|сша": {
+    "lat": 33.4504,
+    "lon": -88.8184,
+    "display_name": "Старквилл (Миссисипи), США",
+    "source": "hardcoded"
+  },
+  "суйта (осака)|япония": {
+    "lat": 34.8125078,
+    "lon": 135.5332894,
+    "display_name": "Japan Folk Crafts Museum Osaka, 10-5, Ibaraki Settsu Line, Senri-banpakukoen, Suita, Osaka Prefecture, 565-8511, Japan",
+    "source": "nominatim"
+  },
+  "киото|япония": {
+    "lat": 35.0116,
+    "lon": 135.7681,
+    "display_name": "Киото, Япония",
+    "source": "hardcoded"
+  },
+  "неймеген|нидерланды": {
+    "lat": 51.8425749,
+    "lon": 5.8389606,
+    "display_name": "Неймеген, Gelderland, Netherlands",
+    "source": "nominatim"
+  },
+  "оберн (алабама)|сша": {
+    "lat": 32.6099,
+    "lon": -85.4808,
+    "display_name": "Оберн (Алабама), США",
+    "source": "hardcoded"
+  },
+  "падуя|италия": {
+    "lat": 45.391408,
+    "lon": 11.8058487,
+    "display_name": "Province of Padua, Veneto, Italy",
+    "source": "nominatim"
+  },
+  "йёвик|норвегия": {
+    "lat": 62.7724774,
+    "lon": 7.9875377,
+    "display_name": "Jevikvegen, Jevika, Molde, Møre og Romsdal, 6460, Norway",
+    "source": "nominatim"
+  },
+  "гуаякиль|эквадор": {
+    "lat": -2.1900572,
+    "lon": -79.8868669,
+    "display_name": "Гуаякиль, Guayaquil, Гуаяс, Ecuador",
+    "source": "nominatim"
+  },
+  "омаха|сша": {
+    "lat": 41.2587459,
+    "lon": -95.9383758,
+    "display_name": "Omaha, Douglas County, Nebraska, United States",
+    "source": "nominatim"
+  },
+  "берлин|германия": {
+    "lat": 52.52,
+    "lon": 13.405,
+    "display_name": "Берлин, Германия",
+    "source": "hardcoded"
+  },
+  "гронинген|нидерланды": {
+    "lat": 53.2190652,
+    "lon": 6.5680077,
+    "display_name": "Groningen, Netherlands",
+    "source": "nominatim"
+  },
+  "линчёпинг|швеция": {
+    "lat": 58.4098135,
+    "lon": 15.6245252,
+    "display_name": "Линчёпинг, Linköpings kommun, Östergötland County, 582 19, Sweden",
+    "source": "nominatim"
+  },
+  "сиракьюс|сша": {
+    "lat": 43.0481,
+    "lon": -76.1474,
+    "display_name": "Сиракьюс, США",
+    "source": "hardcoded"
+  },
+  "канберра|австралия": {
+    "lat": -35.2809,
+    "lon": 149.13,
+    "display_name": "Канберра, Австралия",
+    "source": "hardcoded"
+  },
+  "утрехт|нидерланды": {
+    "lat": 52.0907,
+    "lon": 5.1214,
+    "display_name": "Утрехт, Нидерланды",
+    "source": "hardcoded"
+  },
+  "абердин|великобритания": {
+    "lat": 57.1482429,
+    "lon": -2.0928095,
+    "display_name": "Aberdeen City, Scotland, United Kingdom",
+    "source": "nominatim"
+  },
+  "манчестер|великобритания": {
+    "lat": 53.4808,
+    "lon": -2.2426,
+    "display_name": "Манчестер, Великобритания",
+    "source": "hardcoded"
+  },
+  "кобленц|германия": {
+    "lat": 50.3533278,
+    "lon": 7.5943951,
+    "display_name": "Koblenz, Rhineland-Palatinate, Germany",
+    "source": "nominatim"
+  },
+  "хошимин|вьетнам": {
+    "lat": 10.7737261,
+    "lon": 106.7166008,
+    "display_name": "Ho Chi Minh City, Vietnam",
+    "source": "nominatim"
+  },
+  "кётен|германия": {
+    "lat": 51.751033,
+    "lon": 11.973698,
+    "display_name": "Köthen (Anhalt), Anhalt-Bitterfeld, Saxony-Anhalt, 06366, Germany",
+    "source": "nominatim"
+  },
+  "гамильтон|новая зеландия": {
+    "lat": -37.7878809,
+    "lon": 175.281788,
+    "display_name": "Hamilton City, Waikato, New Zealand",
+    "source": "nominatim"
+  },
+  "санкт-галлен|швейцария": {
+    "lat": 47.4245,
+    "lon": 9.3767,
+    "display_name": "Санкт-Галлен, Швейцария",
+    "source": "hardcoded"
+  },
+  "ингольштадт|германия": {
+    "lat": 48.7630165,
+    "lon": 11.4250395,
+    "display_name": "Ингольштадт, Bavaria, Germany",
+    "source": "nominatim"
+  },
+  "ганновер|германия": {
+    "lat": 52.3744779,
+    "lon": 9.7385532,
+    "display_name": "Hanover, Ганновер, Lower Saxony, Germany",
+    "source": "nominatim"
+  },
+  "эссен|германия": {
+    "lat": 51.4582235,
+    "lon": 7.0158171,
+    "display_name": "Эссен, North Rhine-Westphalia, Germany",
+    "source": "nominatim"
+  },
+  "веллингтон|новая зеландия": {
+    "lat": -41.2865,
+    "lon": 174.7762,
+    "display_name": "Веллингтон, Новая Зеландия",
+    "source": "hardcoded"
+  },
+  "йорк|великобритания": {
+    "lat": 53.9656579,
+    "lon": -1.0743052,
+    "display_name": "York, York and North Yorkshire, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "удине|италия": {
+    "lat": 46.0634632,
+    "lon": 13.2358377,
+    "display_name": "Udine, Удине, Friuli – Venezia Giulia, 33100, Italy",
+    "source": "nominatim"
+  },
+  "кейптаун|юар": {
+    "lat": -33.9288301,
+    "lon": 18.4172197,
+    "display_name": "Cape Town, City of Cape Town, Western Cape, 8001, South Africa",
+    "source": "nominatim"
+  },
+  "санта-клара|сша": {
+    "lat": 37.3541132,
+    "lon": -121.955174,
+    "display_name": "Santa Clara, Santa Clara County, California, United States",
+    "source": "nominatim"
+  },
+  "ньюарк (делавэр)|сша": {
+    "lat": 39.6837,
+    "lon": -75.7497,
+    "display_name": "Ньюарк (Делавэр), США",
+    "source": "hardcoded"
+  },
+  "саппоро|япония": {
+    "lat": 43.0618,
+    "lon": 141.3545,
+    "display_name": "Саппоро, Япония",
+    "source": "hardcoded"
+  },
+  "сплит|хорватия": {
+    "lat": 43.5116383,
+    "lon": 16.4399659,
+    "display_name": "Split, Grad Split, Split-Dalmatia County, Croatia",
+    "source": "nominatim"
+  },
+  "брно|чехия": {
+    "lat": 49.1922443,
+    "lon": 16.6113382,
+    "display_name": "Брно, okres Brno-město, South Moravian Region, Czechia",
+    "source": "nominatim"
+  },
+  "брешиа|италия": {
+    "lat": 45.7795805,
+    "lon": 10.425873,
+    "display_name": "Брешиа, Lombardy, Italy",
+    "source": "nominatim"
+  },
+  "аксбридж (лондон)|великобритания": {
+    "lat": 53.6,
+    "lon": -3.1,
+    "display_name": "Аксбридж (Лондон), Великобритания",
+    "source": "country_centroid"
+  },
+  "эш-сюр-альзетт|люксембург": {
+    "lat": 49.4959628,
+    "lon": 5.9850306,
+    "display_name": "Эш-сюр-Альзетт, кантон Эш-сюр-Альзетт, Luxembourg",
+    "source": "nominatim"
+  },
+  "уппсала|швеция": {
+    "lat": 59.8586,
+    "lon": 17.6389,
+    "display_name": "Уппсала, Швеция",
+    "source": "hardcoded"
+  },
+  "амхерст|сша": {
+    "lat": 42.3732,
+    "lon": -72.5199,
+    "display_name": "Амхерст, США",
+    "source": "hardcoded"
+  },
+  "любек|германия": {
+    "lat": 53.866444,
+    "lon": 10.684738,
+    "display_name": "Lübeck, Schleswig-Holstein, Germany",
+    "source": "nominatim"
+  },
+  "портленд (мэн)|сша": {
+    "lat": 45.5152,
+    "lon": -122.6784,
+    "display_name": "Портленд (Мэн), США",
+    "source": "hardcoded"
+  },
+  "фрибур|швейцария": {
+    "lat": 46.8055656,
+    "lon": 7.1612669,
+    "display_name": "Фрибур, Sarine District, Fribourg, Switzerland",
+    "source": "nominatim"
+  },
+  "лоренс|сша": {
+    "lat": 38.9719137,
+    "lon": -95.2359403,
+    "display_name": "Lawrence, Douglas County, Kansas, United States",
+    "source": "nominatim"
+  },
+  "сённерборг|дания": {
+    "lat": 54.9089186,
+    "lon": 9.7897999,
+    "display_name": "Sønderborg, Sønderborg Municipality, Region of Southern Denmark, 6400, Denmark",
+    "source": "nominatim"
+  },
+  "дрезден|германия": {
+    "lat": 51.0493286,
+    "lon": 13.7381437,
+    "display_name": "Dresden, Saxony, Germany",
+    "source": "nominatim"
+  },
+  "манила|филиппины": {
+    "lat": 14.5904492,
+    "lon": 120.9803621,
+    "display_name": "Manila, Capital District, Metro Manila, Philippines",
+    "source": "nominatim"
+  },
+  "пхохан|республика корея": {
+    "lat": 36.0189315,
+    "lon": 129.3429384,
+    "display_name": "Pohang-si, North Gyeongsang, South Korea",
+    "source": "nominatim"
+  },
+  "китакюсю|япония": {
+    "lat": 33.8829996,
+    "lon": 130.8749015,
+    "display_name": "Kitakyushu, Fukuoka Prefecture, Japan",
+    "source": "nominatim"
+  },
+  "стокгольм (чиста)|швеция": {
+    "lat": 59.3293,
+    "lon": 18.0686,
+    "display_name": "Стокгольм (Чиста), Швеция",
+    "source": "hardcoded"
+  },
+  "бангалор|индия": {
+    "lat": 12.9716,
+    "lon": 77.5946,
+    "display_name": "Бангалор, Индия",
+    "source": "hardcoded"
+  },
+  "дарем|сша": {
+    "lat": 35.996653,
+    "lon": -78.9018053,
+    "display_name": "Durham, Durham County, North Carolina, United States",
+    "source": "nominatim"
+  },
+  "йорктаун-хайтс / кембридж|сша": {
+    "lat": 41.2709,
+    "lon": -73.7776,
+    "display_name": "Йорктаун-Хайтс / Кембридж, США",
+    "source": "hardcoded"
+  },
+  "йоханнесбург|юар": {
+    "lat": -26.205,
+    "lon": 28.049722,
+    "display_name": "Johannesburg, City of Johannesburg Metropolitan Municipality, Gauteng, 2001, South Africa",
+    "source": "nominatim"
+  },
+  "кристиансанн|норвегия": {
+    "lat": 58.14615,
+    "lon": 7.9957333,
+    "display_name": "Кристиансанн, Kristiansand, Agder, 4611, Norway",
+    "source": "nominatim"
+  },
+  "маханда (грэмстаун)|юар": {
+    "lat": -28.92,
+    "lon": 24.12,
+    "display_name": "Маханда (Грэмстаун), ЮАР",
+    "source": "country_centroid"
+  },
+  "мумбаи|индия": {
+    "lat": 19.076,
+    "lon": 72.8777,
+    "display_name": "Мумбаи, Индия",
+    "source": "hardcoded"
+  },
+  "сувон|республика корея": {
+    "lat": 37.2633325,
+    "lon": 127.0287472,
+    "display_name": "Suwon-si, Gyeonggi, South Korea",
+    "source": "nominatim"
+  },
+  "гренобль|франция": {
+    "lat": 45.1875602,
+    "lon": 5.7357819,
+    "display_name": "Гренобль, Grenoble, Изер, Auvergne-Rhône-Alpes, Metropolitan France, France",
+    "source": "nominatim"
+  },
+  "оулу|финляндия": {
+    "lat": 65.0117914,
+    "lon": 25.4701973,
+    "display_name": "Оулу, Oulu sub-region, North Ostrobothnia, Mainland Finland, Finland",
+    "source": "nominatim"
+  },
+  "сан-паулу|бразилия": {
+    "lat": -23.5506507,
+    "lon": -46.6333824,
+    "display_name": "São Paulo, Southeast Region, Brazil",
+    "source": "nominatim"
+  },
+  "брест|франция": {
+    "lat": 48.3912324,
+    "lon": -4.4851141,
+    "display_name": "Brest, Брест, Финистер, Brittany, Metropolitan France, 29200, France",
+    "source": "nominatim"
+  },
+  "эври|франция": {
+    "lat": 48.6241665,
+    "lon": 2.4289667,
+    "display_name": "Эври, Évry-Courcouronnes, Évry, Эсон, Ile-de-France, Metropolitan France, 91000, France",
+    "source": "nominatim"
+  },
+  "лозанна|швейцария": {
+    "lat": 46.5218269,
+    "lon": 6.6327025,
+    "display_name": "Лозанна, District de Lausanne, Vaud, Switzerland",
+    "source": "nominatim"
+  },
+  "сан-кристобаль-де-ла-лагуна|испания": {
+    "lat": 28.4857715,
+    "lon": -16.3159422,
+    "display_name": "Сан-Кристобаль-де-Ла-Лагуна, Санта-Крус-де-Тенерифе, Canary Islands, Spain",
+    "source": "nominatim"
+  },
+  "лиссабон|португалия": {
+    "lat": 38.7223,
+    "lon": -9.1393,
+    "display_name": "Лиссабон, Португалия",
+    "source": "hardcoded"
+  },
+  "мартиньи|швейцария": {
+    "lat": 46.103115,
+    "lon": 7.0727354,
+    "display_name": "Мартиньи́, Мартиньи, Bas-Valais, Valais/Wallis, Switzerland",
+    "source": "nominatim"
+  },
+  "ванкувер|канада": {
+    "lat": 49.2827,
+    "lon": -123.1207,
+    "display_name": "Ванкувер, Канада",
+    "source": "hardcoded"
+  },
+  "ланкастер|великобритания": {
+    "lat": 54.0488219,
+    "lon": -2.8013499,
+    "display_name": "Lancaster, Lancashire, England, LA1 1JQ, United Kingdom",
+    "source": "nominatim"
+  },
+  "будапешт|венгрия": {
+    "lat": 47.4979,
+    "lon": 19.0402,
+    "display_name": "Будапешт, Венгрия",
+    "source": "hardcoded"
+  },
+  "нинбо|китай": {
+    "lat": 29.8719603,
+    "lon": 121.5499635,
+    "display_name": "Ningbo, Zhejiang, China",
+    "source": "nominatim"
+  },
+  "мерсед|сша": {
+    "lat": 37.3022,
+    "lon": -120.483,
+    "display_name": "Мерсед, США",
+    "source": "hardcoded"
+  },
+  "крэнфилд|великобритания": {
+    "lat": 53.44,
+    "lon": -3.34,
+    "display_name": "Крэнфилд, Великобритания",
+    "source": "country_centroid"
+  },
+  "норрчёпинг|швеция": {
+    "lat": 58.5909124,
+    "lon": 16.1903511,
+    "display_name": "Норрчёпинг, Norrköpings kommun, Östergötland County, 602 27, Sweden",
+    "source": "nominatim"
+  },
+  "—|сша / распределённая": {
+    "lat": 39.7837304,
+    "lon": -100.445882,
+    "display_name": "United States",
+    "source": "nominatim"
+  },
+  "сакле|франция": {
+    "lat": 48.7305162,
+    "lon": 2.172576,
+    "display_name": "Сакле, Palaiseau, Эсон, Ile-de-France, Metropolitan France, 91400, France",
+    "source": "nominatim"
+  },
+  "лилль|франция": {
+    "lat": 50.6365654,
+    "lon": 3.0635282,
+    "display_name": "Лилль, Нор, Hauts-de-France, Metropolitan France, France",
+    "source": "nominatim"
+  },
+  "ренн|франция": {
+    "lat": 48.1113387,
+    "lon": -1.6800198,
+    "display_name": "Rennes, Иль и Вилен, Brittany, Metropolitan France, France",
+    "source": "nominatim"
+  },
+  "ахен|германия": {
+    "lat": 50.776351,
+    "lon": 6.083862,
+    "display_name": "Aachen, Aachen (district), North Rhine-Westphalia, Germany",
+    "source": "nominatim"
+  },
+  "орландо|сша": {
+    "lat": 28.5383,
+    "lon": -81.3792,
+    "display_name": "Орландо, США",
+    "source": "hardcoded"
+  },
+  "кентербери|великобритания": {
+    "lat": 51.2800275,
+    "lon": 1.0802533,
+    "display_name": "Canterbury, Kent, England, CT1 2JA, United Kingdom",
+    "source": "nominatim"
+  },
+  "грац|австрия": {
+    "lat": 47.0708678,
+    "lon": 15.4382786,
+    "display_name": "Graz, Styria, Austria",
+    "source": "nominatim"
+  },
+  "бругг-виндиш|швейцария": {
+    "lat": 46.72,
+    "lon": 8.08,
+    "display_name": "Бругг-Виндиш, Швейцария",
+    "source": "country_centroid"
+  },
+  "банги|малайзия": {
+    "lat": 2.9540793,
+    "lon": 101.7810018,
+    "display_name": "Bandar Baru Bangi, Kajang Municipal Council, Hulu Langat, Selangor, 43650, Malaysia",
+    "source": "nominatim"
+  },
+  "гоа|индия": {
+    "lat": 15.3004543,
+    "lon": 74.0855134,
+    "display_name": "Goa, India",
+    "source": "nominatim"
+  },
+  "кампинас|бразилия": {
+    "lat": -22.9056391,
+    "lon": -47.059564,
+    "display_name": "Кампинас, São Paulo, Southeast Region, Brazil",
+    "source": "nominatim"
+  },
+  "лимерик|ирландия": {
+    "lat": 52.661252,
+    "lon": -8.6301239,
+    "display_name": "Limerick, County Limerick, Munster, Ireland",
+    "source": "nominatim"
+  },
+  "сиена|италия": {
+    "lat": 43.1672059,
+    "lon": 11.467561,
+    "display_name": "Siena, Tuscany, Italy",
+    "source": "nominatim"
+  },
+  "уси|китай": {
+    "lat": 31.5776626,
+    "lon": 120.2952752,
+    "display_name": "Wuxi City, Jiangsu, 214000, China",
+    "source": "nominatim"
+  },
+  "саскатун|канада": {
+    "lat": 52.131802,
+    "lon": -106.660767,
+    "display_name": "Saskatoon, Saskatchewan, Canada",
+    "source": "nominatim"
+  },
+  "кэйханна (киото)|япония": {
+    "lat": 36.28,
+    "lon": 138.42000000000002,
+    "display_name": "Кэйханна (Киото), Япония",
+    "source": "country_centroid"
+  },
+  "тоёхаси|япония": {
+    "lat": 34.769123,
+    "lon": 137.391461,
+    "display_name": "Toyohashi, Aichi Prefecture, Japan",
+    "source": "nominatim"
+  },
+  "корк|ирландия": {
+    "lat": 51.8985136,
+    "lon": -8.4726423,
+    "display_name": "Cork, County Cork, Munster, Ireland",
+    "source": "nominatim"
+  },
+  "сайтама (кампус омия)|япония": {
+    "lat": 36.92,
+    "lon": 139.38000000000002,
+    "display_name": "Сайтама (кампус Омия), Япония",
+    "source": "country_centroid"
+  },
+  "ларами|сша": {
+    "lat": 41.3116442,
+    "lon": -105.5917876,
+    "display_name": "Laramie, Albany County, Wyoming, United States",
+    "source": "nominatim"
+  },
+  "чапел-хилл|сша": {
+    "lat": 35.9132,
+    "lon": -79.0558,
+    "display_name": "Чапел-Хилл, США",
+    "source": "hardcoded"
+  },
+  "эрмуполис (сирос)|греция": {
+    "lat": 37.4402511,
+    "lon": 24.9402534,
+    "display_name": "National Bank of Greece, Φολεγάνδρου, Neapoli, Херокампос, Ermoupoli, Municipality of Syros and Ermoupoli, Syros Regional Unit, South Aegean, Aegean, 841 00, Greece",
+    "source": "nominatim"
+  },
+  "эль-пасо|сша": {
+    "lat": 31.7601001,
+    "lon": -106.4870476,
+    "display_name": "El Paso, El Paso County, Texas, United States",
+    "source": "nominatim"
+  },
+  "клагенфурт|австрия": {
+    "lat": 46.5821384,
+    "lon": 14.1508412,
+    "display_name": "Клагенфурт, Carinthia, Austria",
+    "source": "nominatim"
+  },
+  "патры|греция": {
+    "lat": 38.246242,
+    "lon": 21.7350847,
+    "display_name": "Patras, Municipal Unit of Patras, Municipality of Patras, Achaia Regional Unit, Western Greece, Peloponnese, Western Greece and the Ionian, 262 21, Greece",
+    "source": "nominatim"
+  },
+  "сендай|япония": {
+    "lat": 38.2682,
+    "lon": 140.8694,
+    "display_name": "Сендай, Япония",
+    "source": "hardcoded"
+  },
+  "мальмё|швеция": {
+    "lat": 55.6052931,
+    "lon": 13.0001566,
+    "display_name": "Malmö, Malmö kommun, Skåne County, Sweden",
+    "source": "nominatim"
+  },
+  "тель-авив|израиль": {
+    "lat": 32.0853,
+    "lon": 34.7818,
+    "display_name": "Тель-Авив, Израиль",
+    "source": "hardcoded"
+  },
+  "бухарест|румыния": {
+    "lat": 44.4361414,
+    "lon": 26.102684,
+    "display_name": "Bucharest, Romania",
+    "source": "nominatim"
+  },
+  "гонолулу|сша": {
+    "lat": 21.304547,
+    "lon": -157.855676,
+    "display_name": "Honolulu, Honolulu County, Hawaii, United States",
+    "source": "nominatim"
+  },
+  "куяба|бразилия": {
+    "lat": -15.5986686,
+    "lon": -56.0991301,
+    "display_name": "Cuiabá, Mato Grosso, Central-West Region, Brazil",
+    "source": "nominatim"
+  },
+  "сорокаба|бразилия": {
+    "lat": -23.5003451,
+    "lon": -47.4582864,
+    "display_name": "Sorocaba, São Paulo, Southeast Region, Brazil",
+    "source": "nominatim"
+  },
+  "рио-де-жанейро|бразилия": {
+    "lat": -22.9110137,
+    "lon": -43.2093727,
+    "display_name": "Рио-де-Жанейро, Rio de Janeiro, Southeast Region, Brazil",
+    "source": "nominatim"
+  },
+  "ла-плата|аргентина": {
+    "lat": -34.9206797,
+    "lon": -57.9537638,
+    "display_name": "La Plata, Partido de La Plata, Buenos Aires, Argentina",
+    "source": "nominatim"
+  },
+  "сан-карлус|бразилия": {
+    "lat": -14.28,
+    "lon": -52.019999999999996,
+    "display_name": "Сан-Карлус, Бразилия",
+    "source": "country_centroid"
+  },
+  "мостолес|испания": {
+    "lat": 40.3238525,
+    "lon": -3.8649214,
+    "display_name": "Móstoles, Community of Madrid, Spain",
+    "source": "nominatim"
+  },
+  "сакатекас|мексика": {
+    "lat": 23.0916177,
+    "lon": -102.9333954,
+    "display_name": "Zacatecas, Mexico",
+    "source": "nominatim"
+  },
+  "форталеза|бразилия": {
+    "lat": -3.7932167,
+    "lon": -38.5280359,
+    "display_name": "Форталеза, Ceará, Northeast Region, Brazil",
+    "source": "nominatim"
+  },
+  "рованиеми|финляндия": {
+    "lat": 66.5025537,
+    "lon": 25.7303912,
+    "display_name": "Рованиеми, Rovaniemi sub-region, Lapland, Mainland Finland, Finland",
+    "source": "nominatim"
+  },
+  "лугано|швейцария": {
+    "lat": 46.0376492,
+    "lon": 8.9372543,
+    "display_name": "Лугано, Ticino, Switzerland",
+    "source": "nominatim"
+  },
+  "гаосюн|тайвань": {
+    "lat": 22.6203348,
+    "lon": 120.3120375,
+    "display_name": "Kaohsiung, Taiwan",
+    "source": "nominatim"
+  },
+  "энсенада|мексика": {
+    "lat": 31.8658887,
+    "lon": -116.602983,
+    "display_name": "Ensenada, Municipio de Ensenada, Baja California, Mexico",
+    "source": "nominatim"
+  },
+  "консепсьон|чили": {
+    "lat": -36.8270698,
+    "lon": -73.0502064,
+    "display_name": "Concepcion, Provincia de Concepción, Biobio Region, Chile",
+    "source": "nominatim"
+  },
+  "сурабая|индонезия": {
+    "lat": -7.2462836,
+    "lon": 112.7377674,
+    "display_name": "Surabaya, East Java, Indonesia",
+    "source": "nominatim"
+  },
+  "варшава|польша": {
+    "lat": 52.2297,
+    "lon": 21.0122,
+    "display_name": "Варшава, Польша",
+    "source": "hardcoded"
+  },
+  "гархинг|германия": {
+    "lat": 48.2513878,
+    "lon": 11.6509662,
+    "display_name": "Гархинг, район Мюнхен, Bavaria, 85748, Germany",
+    "source": "nominatim"
+  },
+  "регенсбург|германия": {
+    "lat": 49.0195333,
+    "lon": 12.0974869,
+    "display_name": "Regensburg, Bavaria, Germany",
+    "source": "nominatim"
+  },
+  "пассау|германия": {
+    "lat": 48.5748229,
+    "lon": 13.4609744,
+    "display_name": "Passau, Bavaria, Germany",
+    "source": "nominatim"
+  },
+  "альбасете|испания": {
+    "lat": 38.9950921,
+    "lon": -1.8559154,
+    "display_name": "Альбасете, Castile-La Mancha, Spain",
+    "source": "nominatim"
+  },
+  "лафборо|великобритания": {
+    "lat": 51.4662551,
+    "lon": -0.1021612,
+    "display_name": "Loughborough Junction, Coldharbour Lane, Myatt's Fields, Loughborough Junction, London Borough of Lambeth, Greater London, England, SW9 8SA, United Kingdom",
+    "source": "nominatim"
+  },
+  "лувен-ла-нёв|бельгия": {
+    "lat": 50.6682012,
+    "lon": 4.6128839,
+    "display_name": "Лувен-ла-Нёв, Оттиньи-Лувен-ла-Нёв, Нивель, Walloon Brabant, Wallonia, 1348, Belgium",
+    "source": "nominatim"
+  },
+  "энн-арбор|сша": {
+    "lat": 42.2808,
+    "lon": -83.743,
+    "display_name": "Энн-Арбор, США",
+    "source": "hardcoded"
+  },
+  "кембридж|сша": {
+    "lat": 42.3736,
+    "lon": -71.1097,
+    "display_name": "Кембридж, США",
+    "source": "hardcoded"
+  },
+  "базель|швейцария": {
+    "lat": 47.5581077,
+    "lon": 7.5878261,
+    "display_name": "Basel, Basel-City, Switzerland",
+    "source": "nominatim"
+  },
+  "загреб|хорватия": {
+    "lat": 45.8426414,
+    "lon": 15.9622315,
+    "display_name": "Загреб, City of Zagreb, Croatia",
+    "source": "nominatim"
+  },
+  "синьчжу|тайвань": {
+    "lat": 24.8066333,
+    "lon": 120.9686833,
+    "display_name": "Hsinchu, Taiwan",
+    "source": "nominatim"
+  },
+  "таллахасси|сша": {
+    "lat": 30.4380832,
+    "lon": -84.2809332,
+    "display_name": "Tallahassee, Leon County, Florida, United States",
+    "source": "nominatim"
+  },
+  "талька|чили": {
+    "lat": -35.4265343,
+    "lon": -71.6660322,
+    "display_name": "Talca, Provincia de Talca, Maule Region, Chile",
+    "source": "nominatim"
+  },
+  "ильменау|германия": {
+    "lat": 50.6867695,
+    "lon": 10.9142385,
+    "display_name": "Ильменау, Ilm-Kreis, Thuringia, Germany",
+    "source": "nominatim"
+  },
+  "кофу|япония": {
+    "lat": 35.6652481,
+    "lon": 138.5710441,
+    "display_name": "Kōfu, Yamanashi Prefecture, Japan",
+    "source": "nominatim"
+  },
+  "редмонд|сша": {
+    "lat": 47.674,
+    "lon": -122.1215,
+    "display_name": "Редмонд, США",
+    "source": "hardcoded"
+  },
+  "краков|польша": {
+    "lat": 50.0647,
+    "lon": 19.945,
+    "display_name": "Краков, Польша",
+    "source": "hardcoded"
+  },
+  "ричардсон|сша": {
+    "lat": 32.9481789,
+    "lon": -96.7297206,
+    "display_name": "Richardson, Dallas County, Texas, United States",
+    "source": "nominatim"
+  },
+  "соннам|республика корея": {
+    "lat": 37.4201556,
+    "lon": 127.1262092,
+    "display_name": "Seongnam-si, Gyeonggi, South Korea",
+    "source": "nominatim"
+  },
+  "ханчжоу|китай": {
+    "lat": 30.2489634,
+    "lon": 120.2052342,
+    "display_name": "Hangzhou City, Zhejiang, China",
+    "source": "nominatim"
+  },
+  "мемфис|сша": {
+    "lat": 35.146026,
+    "lon": -90.0517786,
+    "display_name": "Memphis, Shelby County, West Tennessee, Tennessee, United States",
+    "source": "nominatim"
+  },
+  "мадрид|испания": {
+    "lat": 40.4168,
+    "lon": -3.7038,
+    "display_name": "Мадрид, Испания",
+    "source": "hardcoded"
+  },
+  "гейтерсберг|сша": {
+    "lat": 39.1434,
+    "lon": -77.2014,
+    "display_name": "Гейтерсберг, США",
+    "source": "hardcoded"
+  },
+  "капарика (лиссабон)|португалия": {
+    "lat": 39.879999999999995,
+    "lon": -7.4799999999999995,
+    "display_name": "Капарика (Лиссабон), Португалия",
+    "source": "country_centroid"
+  },
+  "тронхейм|норвегия": {
+    "lat": 63.4304475,
+    "lon": 10.3952118,
+    "display_name": "Тронхейм, Trøndelag, Norway",
+    "source": "nominatim"
+  },
+  "ацуги / киото|япония": {
+    "lat": 35.800000000000004,
+    "lon": 137.70000000000002,
+    "display_name": "Ацуги / Киото, Япония",
+    "source": "country_centroid"
+  },
+  "йокосука|япония": {
+    "lat": 35.2814779,
+    "lon": 139.6719597,
+    "display_name": "Yokosuka, Kanagawa Prefecture, 238-8550, Japan",
+    "source": "nominatim"
+  },
+  "иокосука / токио|япония": {
+    "lat": 35.88,
+    "lon": 137.82000000000002,
+    "display_name": "Иокосука / Токио, Япония",
+    "source": "country_centroid"
+  },
+  "форт-коллинс|сша": {
+    "lat": 40.5853,
+    "lon": -105.0844,
+    "display_name": "Форт-Коллинс, США",
+    "source": "hardcoded"
+  },
+  "фудзисава|япония": {
+    "lat": 35.3388615,
+    "lon": 139.4909335,
+    "display_name": "Fujisawa, Kanagawa Prefecture, Japan",
+    "source": "nominatim"
+  },
+  "фримонт|сша": {
+    "lat": 37.5482697,
+    "lon": -121.988571,
+    "display_name": "Fremont, Alameda County, California, United States",
+    "source": "nominatim"
+  },
+  "ньюкасл-апон-тайн|великобритания": {
+    "lat": 54.9738474,
+    "lon": -1.6131572,
+    "display_name": "Newcastle upon Tyne, Tyne and Wear, North East, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "мюррей-хилл|сша": {
+    "lat": 40.7481574,
+    "lon": -73.97875,
+    "display_name": "Murray Hill, Manhattan Community Board 6, Manhattan, New York County, New York, 10016, United States",
+    "source": "nominatim"
+  },
+  "ньюкасл|великобритания": {
+    "lat": 54.9738474,
+    "lon": -1.6131572,
+    "display_name": "Newcastle upon Tyne, Tyne and Wear, North East, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "нотр-дам|сша": {
+    "lat": 41.7,
+    "lon": -86.24,
+    "display_name": "Нотр-Дам, США",
+    "source": "hardcoded"
+  },
+  "оксфорд|великобритания": {
+    "lat": 51.752,
+    "lon": -1.2577,
+    "display_name": "Оксфорд, Великобритания",
+    "source": "hardcoded"
+  },
+  "нант|франция": {
+    "lat": 47.2186371,
+    "lon": -1.5541362,
+    "display_name": "Нант, Атлантическая Луара, Pays de la Loire, Metropolitan France, France",
+    "source": "nominatim"
+  },
+  "белу-оризонти|бразилия": {
+    "lat": -19.9227318,
+    "lon": -43.9450948,
+    "display_name": "Belo Horizonte, Minas Gerais, Southeast Region, Brazil",
+    "source": "nominatim"
+  },
+  "мец|франция": {
+    "lat": 49.1196964,
+    "lon": 6.1763552,
+    "display_name": "Мец, Metz, Мозель, Great East, Metropolitan France, France",
+    "source": "nominatim"
+  },
+  "солт-лейк-сити|сша": {
+    "lat": 40.7608,
+    "lon": -111.891,
+    "display_name": "Солт-Лейк-Сити, США",
+    "source": "hardcoded"
+  },
+  "мэдисон|сша": {
+    "lat": 43.0731,
+    "lon": -89.4012,
+    "display_name": "Мэдисон, США",
+    "source": "hardcoded"
+  },
+  "кигали|руанда": {
+    "lat": -1.9534357,
+    "lon": 30.1140089,
+    "display_name": "City of Kigali, Rwanda",
+    "source": "nominatim"
+  },
+  "эйндховен (штаб; 13 дизайн-центров на 4 континентах)|нидерланды": {
+    "lat": 51.4416,
+    "lon": 5.4697,
+    "display_name": "Эйндховен (штаб; 13 дизайн-центров на 4 континентах), Нидерланды",
+    "source": "hardcoded"
+  },
+  "эгам|великобритания": {
+    "lat": 54.48,
+    "lon": -1.78,
+    "display_name": "Эгам, Великобритания",
+    "source": "country_centroid"
+  },
+  "принстон|сша": {
+    "lat": 40.3573,
+    "lon": -74.6672,
+    "display_name": "Принстон, США",
+    "source": "hardcoded"
+  },
+  "висбаден|германия": {
+    "lat": 50.0820384,
+    "lon": 8.2416556,
+    "display_name": "Висбаден, Hesse, Germany",
+    "source": "nominatim"
+  },
+  "трир|германия": {
+    "lat": 49.7596208,
+    "lon": 6.6441878,
+    "display_name": "Trier, Trierweiler, Rhineland-Palatinate, Germany",
+    "source": "nominatim"
+  },
+  "фрайберг|германия": {
+    "lat": 50.9169415,
+    "lon": 13.3428889,
+    "display_name": "Фрайберг, Средняя Саксония, Saxony, 09599, Germany",
+    "source": "nominatim"
+  },
+  "франкфурт-на-майне|германия": {
+    "lat": 50.1106444,
+    "lon": 8.6820917,
+    "display_name": "Frankfurt, Hesse, Germany",
+    "source": "nominatim"
+  },
+  "тюбинген|германия": {
+    "lat": 48.5203263,
+    "lon": 9.053596,
+    "display_name": "Тюбинген, Baden-Württemberg, Germany",
+    "source": "nominatim"
+  },
+  "коти|япония": {
+    "lat": 33.6569018,
+    "lon": 133.5606241,
+    "display_name": "Kochi Prefecture, Japan",
+    "source": "nominatim"
+  },
+  "малабе|шри-ланка": {
+    "lat": 6.8960832,
+    "lon": 79.9600512,
+    "display_name": "10th Mile Post Malabe, Malabe, Colombo District, Western Province, 10820, Sri Lanka",
+    "source": "nominatim"
+  },
+  "касива|япония": {
+    "lat": 35.8676218,
+    "lon": 139.9756876,
+    "display_name": "Kashiwa, Chiba Prefecture, Japan",
+    "source": "nominatim"
+  },
+  "хатфилд|великобритания": {
+    "lat": 51.7634675,
+    "lon": -0.2258741,
+    "display_name": "Hatfield, Welwyn Hatfield, Hertfordshire, England, United Kingdom",
+    "source": "nominatim"
+  },
+  "оденсе|дания": {
+    "lat": 55.3997225,
+    "lon": 10.3852104,
+    "display_name": "Оденсе, Odense Municipality, Region of Southern Denmark, 5000, Denmark",
+    "source": "nominatim"
+  },
+  "суррей / ванкувер|канада": {
+    "lat": 55.300000000000004,
+    "lon": -107.5,
+    "display_name": "Суррей / Ванкувер, Канада",
+    "source": "country_centroid"
+  },
+  "лион|франция": {
+    "lat": 45.7578137,
+    "lon": 4.8320114,
+    "display_name": "Lyon, Лионская метрополия, Rhône, Auvergne-Rhône-Alpes, Metropolitan France, France",
+    "source": "nominatim"
+  },
+  "софия-антиполис|франция": {
+    "lat": 43.6272584,
+    "lon": 7.033686,
+    "display_name": "Air France - Centre Informatique de Valbonne, Sophia Antipolis, Вальбонн, Grasse, Maritime Alps, Provence-Alpes-Côte d'Azur, Metropolitan France, 06560, France",
+    "source": "nominatim"
+  },
+  "депок|индонезия": {
+    "lat": -6.40719,
+    "lon": 106.8158371,
+    "display_name": "Depok, West Java, Indonesia",
+    "source": "nominatim"
+  },
+  "стратфорд|канада": {
+    "lat": 43.4176484,
+    "lon": -80.9289647,
+    "display_name": "Stratford Municipal Airport, Perth Line 43, Amulree, Perth East, Perth County, Southwestern Ontario, Ontario, N5A 6S2, Canada",
+    "source": "nominatim"
+  },
+  "конгенс-люнгбю|дания": {
+    "lat": 55.7718649,
+    "lon": 12.5051413,
+    "display_name": "Kongens Lyngby, Lyngby-Taarbæk Municipality, Capital Region of Denmark, 2800, Denmark",
+    "source": "nominatim"
+  },
+  "мюнстер|германия": {
+    "lat": 51.9625101,
+    "lon": 7.6251879,
+    "display_name": "Мюнстер, North Rhine-Westphalia, Germany",
+    "source": "nominatim"
+  },
+  "гётеборг (+ бостон, каир, копенгаген)|швеция": {
+    "lat": 57.7089,
+    "lon": 11.9746,
+    "display_name": "Гётеборг (+ Бостон, Каир, Копенгаген), Швеция",
+    "source": "hardcoded"
+  },
+  "санта-моника / сиэтл|сша": {
+    "lat": 34.0195,
+    "lon": -118.4912,
+    "display_name": "Санта-Моника / Сиэтл, США",
+    "source": "hardcoded"
+  },
+  "доха|катар": {
+    "lat": 25.3108807,
+    "lon": 51.5081812,
+    "display_name": "Doha, Qatar",
+    "source": "nominatim"
+  },
+  "тегеран|иран": {
+    "lat": 35.6892523,
+    "lon": 51.3896004,
+    "display_name": "Tehran, Central Tehran section, Tehran County, Tehran Province, Iran",
+    "source": "nominatim"
+  },
+  "стокгольм / нью-йорк|швеция / сша": {
+    "lat": 62.040000000000006,
+    "lon": 15.76,
+    "display_name": "Стокгольм / Нью-Йорк, Швеция / США",
+    "source": "country_centroid"
+  },
+  "сент-эндрюс|великобритания": {
+    "lat": 56.3403678,
+    "lon": -2.795044,
+    "display_name": "St Andrews, Fife, Scotland, KY16 9NU, United Kingdom",
+    "source": "nominatim"
+  },
+  "шэньчжэнь (+ шанхай, сеул)|китай": {
+    "lat": 22.5431,
+    "lon": 114.0579,
+    "display_name": "Шэньчжэнь (+ Шанхай, Сеул), Китай",
+    "source": "hardcoded"
+  },
+  "окленд|новая зеландия": {
+    "lat": -36.8509,
+    "lon": 174.7645,
+    "display_name": "Окленд, Новая Зеландия",
+    "source": "hardcoded"
+  },
+  "арлингтон|сша": {
+    "lat": 32.7355816,
+    "lon": -97.1071186,
+    "display_name": "Arlington, Tarrant County, Texas, United States",
+    "source": "nominatim"
+  },
+  "лос-алтос|сша": {
+    "lat": 33.8012466,
+    "lon": -118.1461033,
+    "display_name": "Tahata USA, 2380, Miramar Avenue, Los Altos, Long Beach, Los Angeles County, California, 90815, United States",
+    "source": "nominatim"
+  },
+  "пекин / ханчжоу|китай": {
+    "lat": 36.46,
+    "lon": 105.04,
+    "display_name": "Пекин / Ханчжоу, Китай",
+    "source": "country_centroid"
+  },
+  "хакодате|япония": {
+    "lat": 41.768793,
+    "lon": 140.729008,
+    "display_name": "Hakodate, Oshima Subprefecture, Hokkaido Prefecture, Hokkaido Region, Japan",
+    "source": "nominatim"
+  },
+  "кобе|япония": {
+    "lat": 34.6932379,
+    "lon": 135.1943764,
+    "display_name": "Kobe, Hyogo Prefecture, Japan",
+    "source": "nominatim"
+  },
+  "тёфу (токио)|япония": {
+    "lat": 35.6792493,
+    "lon": 139.5583275,
+    "display_name": "Japan Aerospace Exploration Agency, Jindaiji Higashimachi, Chofu, Tokyo, 182-0012, Japan",
+    "source": "nominatim"
+  },
+  "фредериктон|канада": {
+    "lat": 45.9488278,
+    "lon": -66.6291827,
+    "display_name": "City of Fredericton, York County, New Brunswick, Canada",
+    "source": "nominatim"
+  },
+  "виндхук|намибия": {
+    "lat": -22.5776104,
+    "lon": 17.0772739,
+    "display_name": "Windhoek, Khomas, Namibia",
+    "source": "nominatim"
+  },
+  "манаус|бразилия": {
+    "lat": -3.1316333,
+    "lon": -59.9825041,
+    "display_name": "Manaus, Amazonas, North Region, Brazil",
+    "source": "nominatim"
+  },
+  "кур|швейцария": {
+    "lat": 46.854747,
+    "lon": 9.5264904,
+    "display_name": "Кур, Plessur, Grisons, Switzerland",
+    "source": "nominatim"
+  },
+  "астана|казахстан": {
+    "lat": 51.1282804,
+    "lon": 71.4304708,
+    "display_name": "Astana, 010000, Kazakhstan",
+    "source": "nominatim"
+  },
+  "алматы|казахстан": {
+    "lat": 43.2363924,
+    "lon": 76.9457275,
+    "display_name": "Almaty, Kazakhstan",
+    "source": "nominatim"
+  },
+  "екатеринбург|россия": {
+    "lat": 56.8389,
+    "lon": 60.6057,
+    "display_name": "Екатеринбург, Россия",
+    "source": "hardcoded"
+  },
+  "кхарагпур|индия": {
+    "lat": 22.34309,
+    "lon": 87.3012875,
+    "display_name": "Kharagpur, Kharagpur-I, Paschim Medinipur, West Bengal, 721301, India",
+    "source": "nominatim"
+  },
+  "сторрс|сша": {
+    "lat": 41.8085955,
+    "lon": -72.2512807,
+    "display_name": "Storrs, Mansfield, Capitol Planning Region, Connecticut, United States",
+    "source": "nominatim"
+  },
+  "ульм|германия": {
+    "lat": 48.3984968,
+    "lon": 9.9912458,
+    "display_name": "Ulm, Baden-Württemberg, Germany",
+    "source": "nominatim"
+  },
+  "умео|швеция": {
+    "lat": 63.8256568,
+    "lon": 20.2630745,
+    "display_name": "Умео, Umeå kommun, Västerbotten County, Sweden",
+    "source": "nominatim"
+  },
+  "бари|италия": {
+    "lat": 41.1257843,
+    "lon": 16.8620293,
+    "display_name": "Bari, Бари, Apulia, Italy",
+    "source": "nominatim"
+  },
+  "уахуапан-де-леон|мексика": {
+    "lat": 17.8288387,
+    "lon": -97.7826735,
+    "display_name": "Avenida México, Santa Rosa Segunda Sección, Huajuapan, Huajuapan de León, Oaxaca, 69000, Mexico",
+    "source": "nominatim"
+  },
+  "карлстад|швеция": {
+    "lat": 59.3809146,
+    "lon": 13.5027631,
+    "display_name": "Карлстад, Karlstads kommun, Värmland County, 652 24, Sweden",
+    "source": "nominatim"
+  },
+  "бабенхаузен|германия": {
+    "lat": 50.480000000000004,
+    "lon": 9.32,
+    "display_name": "Бабенхаузен, Германия",
+    "source": "country_centroid"
+  },
+  "фару|португалия": {
+    "lat": 37.0162944,
+    "lon": -7.935182,
+    "display_name": "Faro, Portugal",
+    "source": "nominatim"
+  },
+  "лагос|нигерия": {
+    "lat": 6.4550575,
+    "lon": 3.3941795,
+    "display_name": "Lagos, Lagos Island, Lagos State, 100242, Nigeria",
+    "source": "nominatim"
+  },
+  "сент-луис|сша": {
+    "lat": 38.6254063,
+    "lon": -90.190009,
+    "display_name": "Saint Louis, Missouri, United States",
+    "source": "nominatim"
+  },
+  "вустер|сша": {
+    "lat": 42.2625621,
+    "lon": -71.8018877,
+    "display_name": "Worcester, Worcester County, Massachusetts, United States",
+    "source": "nominatim"
+  },
+  "виктория|канада": {
+    "lat": 48.4283182,
+    "lon": -123.364953,
+    "display_name": "Victoria, Capital Regional District, British Columbia, Canada",
+    "source": "nominatim"
+  },
+  "эймс|сша": {
+    "lat": 42.0267567,
+    "lon": -93.6170448,
+    "display_name": "Ames, Story County, Iowa, United States",
+    "source": "nominatim"
+  },
+  "коимбра|португалия": {
+    "lat": 40.2111874,
+    "lon": -8.4291478,
+    "display_name": "Коимбра, Coimbra, Portugal",
+    "source": "nominatim"
+  },
+  "ванкувер (суррей)|канада": {
+    "lat": 49.2827,
+    "lon": -123.1207,
+    "display_name": "Ванкувер (Суррей), Канада",
+    "source": "hardcoded"
+  },
+  "джохор-бару|малайзия": {
+    "lat": 1.4581986,
+    "lon": 103.7649059,
+    "display_name": "Johor Bahru, Джохор, 80730, Malaysia",
+    "source": "nominatim"
+  },
+  "тилбург|нидерланды": {
+    "lat": 51.5562404,
+    "lon": 5.0886014,
+    "display_name": "Тилбург, Tilburg, North Brabant, Netherlands",
+    "source": "nominatim"
+  },
+  "сетубал|португалия": {
+    "lat": 38.5241783,
+    "lon": -8.8932341,
+    "display_name": "Setúbal, Portugal",
+    "source": "nominatim"
+  },
+  "чанша|китай": {
+    "lat": 28.1450774,
+    "lon": 113.2384362,
+    "display_name": "Changsha, Hunan, China",
+    "source": "nominatim"
+  },
+  "грац / солт-лейк-сити|австрия / сша": {
+    "lat": 46.94,
+    "lon": 13.66,
+    "display_name": "Грац / Солт-Лейк-Сити, Австрия / США",
+    "source": "country_centroid"
+  },
+  "нотр-дам (индиана)|сша": {
+    "lat": 41.7,
+    "lon": -86.24,
+    "display_name": "Нотр-Дам (Индиана), США",
+    "source": "hardcoded"
+  },
+  "йена|германия": {
+    "lat": 50.9281717,
+    "lon": 11.5879359,
+    "display_name": "Jena, Thuringia, Germany",
+    "source": "nominatim"
+  },
+  "ошава|канада": {
+    "lat": 56.34,
+    "lon": -105.94,
+    "display_name": "Ошава, Канада",
+    "source": "country_centroid"
+  },
+  "брюссель|бельгия": {
+    "lat": 50.8503,
+    "lon": 4.3517,
+    "display_name": "Брюссель, Бельгия",
+    "source": "hardcoded"
+  },
+  "уэлсли|сша": {
+    "lat": 42.2968,
+    "lon": -71.2924,
+    "display_name": "Уэлсли, США",
+    "source": "hardcoded"
+  },
+  "бернаби|канада": {
+    "lat": 49.2433804,
+    "lon": -122.972545,
+    "display_name": "Burnaby, Metro Vancouver Regional District, British Columbia, Canada",
+    "source": "nominatim"
+  },
+  "тоёнака (осака)|япония": {
+    "lat": 34.7575246,
+    "lon": 135.4617142,
+    "display_name": "Supercharger Toyonaka, Japan, 1-1-20, Osaka Ikeda Line, Kozushima 1-chome, Toyonaka, Osaka Prefecture, 561-0843, Japan",
+    "source": "nominatim"
+  },
+  "пало-альто|сша": {
+    "lat": 37.4419,
+    "lon": -122.143,
+    "display_name": "Пало-Альто, США",
+    "source": "hardcoded"
+  },
+  "нью-хейвен|сша": {
+    "lat": 41.3083,
+    "lon": -72.9279,
+    "display_name": "Нью-Хейвен, США",
+    "source": "hardcoded"
+  },
+  "эбецу|япония": {
+    "lat": 43.1037358,
+    "lon": 141.535894,
+    "display_name": "Ebetsu, Ishikari Subprefecture, Hokkaido Prefecture, Hokkaido Region, Japan",
+    "source": "nominatim"
+  },
+  "лейден|нидерланды": {
+    "lat": 52.1594747,
+    "lon": 4.4908843,
+    "display_name": "Лейден, Leiden, South Holland, Netherlands",
+    "source": "nominatim"
+  },
+  "фуншал|португалия": {
+    "lat": 32.6496497,
+    "lon": -16.9086783,
+    "display_name": "Фуншал, Madeira, Portugal",
+    "source": "nominatim"
+  },
+  "каллахан (ньюкасл)|австралия": {
+    "lat": -25.46,
+    "lon": 133.56,
+    "display_name": "Каллахан (Ньюкасл), Австралия",
+    "source": "country_centroid"
+  },
+  "гент|бельгия": {
+    "lat": 51.0543,
+    "lon": 3.7174,
+    "display_name": "Гент, Бельгия",
+    "source": "hardcoded"
+  },
+  "линкольн|великобритания": {
+    "lat": 53.2293545,
+    "lon": -0.5404819,
+    "display_name": "Lincoln, Lincolnshire, Greater Lincolnshire, England, LN2 1DA, United Kingdom",
+    "source": "nominatim"
+  },
+  "герцлия|израиль": {
+    "lat": 32.1656255,
+    "lon": 34.8469023,
+    "display_name": "Herzliya, Tel Aviv Subdistrict, Tel-Aviv District, Israel",
+    "source": "nominatim"
+  },
+  "росток|германия": {
+    "lat": 54.0886707,
+    "lon": 12.1400211,
+    "display_name": "Rostock, Mecklenburg-Vorpommern, Germany",
+    "source": "nominatim"
+  },
+  "лодзь|польша": {
+    "lat": 51.7728245,
+    "lon": 19.478486,
+    "display_name": "Лодзь, Łódź Voivodeship, Poland",
+    "source": "nominatim"
+  },
+  "валансьен|франция": {
+    "lat": 50.3579317,
+    "lon": 3.5234846,
+    "display_name": "Валансьен, Нор, Hauts-de-France, Metropolitan France, 59300, France",
+    "source": "nominatim"
+  },
+  "коджаэли|турция": {
+    "lat": 40.8216536,
+    "lon": 29.9507184,
+    "display_name": "Kocaeli, Marmara Region, Turkey",
+    "source": "nominatim"
+  },
+  "минск|беларусь": {
+    "lat": 53.9024716,
+    "lon": 27.5618225,
+    "display_name": "Minsk, Belarus",
+    "source": "nominatim"
+  },
+  "санкт-петербург|россия": {
+    "lat": 59.9311,
+    "lon": 30.3609,
+    "display_name": "Санкт-Петербург, Россия",
+    "source": "hardcoded"
+  },
+  "баку|азербайджан": {
+    "lat": 40.3755885,
+    "lon": 49.8328009,
+    "display_name": "Baku, Azerbaijan",
+    "source": "nominatim"
+  }
+}
