@@ -8,6 +8,7 @@ from collections import defaultdict
 from rapidfuzz import fuzz
 
 from hci_osint.store import Store
+from hci_osint.types import NodeType
 from hci_osint.utils import normalize_title
 
 
@@ -73,3 +74,63 @@ def merge_duplicates(store: Store, title_threshold: int = 95) -> dict:
                         merged += 1
 
     return {"merged": merged, "total": len(pubs)}
+
+
+def recount_lab_pub_counts(store: Store) -> dict:
+    """Recompute pub_count_12m / 24m / 60m / total on every Lab."""
+    from datetime import date, timedelta
+
+    today = date.today()
+    since_12 = (today - timedelta(days=365)).isoformat()
+    since_24 = (today - timedelta(days=730)).isoformat()
+    since_60 = (today - timedelta(days=365 * 5)).isoformat()
+
+    counts_total: dict[str, int] = defaultdict(int)
+    counts_12: dict[str, int] = defaultdict(int)
+    counts_24: dict[str, int] = defaultdict(int)
+    counts_60: dict[str, int] = defaultdict(int)
+
+    with store.connect() as conn:
+        rows = conn.execute("SELECT lab_ids, published FROM publications").fetchall()
+    for r in rows:
+        try:
+            lids = json.loads(r["lab_ids"] or "[]")
+        except Exception:
+            lids = []
+        pub = r["published"] or ""
+        for lid in lids:
+            counts_total[lid] += 1
+            if pub >= since_60:
+                counts_60[lid] += 1
+            if pub >= since_24:
+                counts_24[lid] += 1
+            if pub >= since_12:
+                counts_12[lid] += 1
+
+    labs = store.get_nodes(type=NodeType.LAB, limit=100_000)
+    updated = 0
+    with_any = 0
+    for lab in labs:
+        total = counts_total.get(lab.id, 0)
+        c12 = counts_12.get(lab.id, 0)
+        c24 = counts_24.get(lab.id, 0)
+        c60 = counts_60.get(lab.id, 0)
+        if total:
+            with_any += 1
+        store.update_node_data(
+            lab.id,
+            {
+                "pub_count_12m": c12,
+                "pub_count_24m": c24,
+                "pub_count_60m": c60,
+                "pub_count_total": total,
+            },
+        )
+        updated += 1
+    return {
+        "labs_updated": updated,
+        "labs_with_publications": with_any,
+        "since_12": since_12,
+        "since_24": since_24,
+        "since_60": since_60,
+    }

@@ -19,4 +19,5 @@ from hci_osint.enrichers import (  # noqa: F401
     osint_whois,
     osint_hudsonrock,
     osint_breaches,
+    topics,
 )

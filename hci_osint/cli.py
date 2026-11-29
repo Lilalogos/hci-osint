@@ -129,6 +129,10 @@ def cmd_run(args: argparse.Namespace) -> int:
     if any(n.startswith("pubs_") for n in names):
         print("\n==> merge feed")
         print(merge_duplicates(store))
+        from hci_osint.feed.merge import recount_lab_pub_counts
+
+        print("\n==> recount lab pub counts")
+        print(recount_lab_pub_counts(store))
         store.set_meta("last_feed", datetime.utcnow().isoformat())
 
     store.set_meta("last_run", datetime.utcnow().isoformat())
@@ -233,7 +237,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--reload", action="store_true")
     sp.add_argument("--since", default=None, help="YYYY-MM-DD for publications")
     sp.add_argument("--arxiv", action="store_true")
-    sp.add_argument("--max-aff", type=int, default=80)
+    sp.add_argument("--max-aff", type=int, default=2000, help="Max labs for OpenAlex affiliation search")
     sp.set_defaults(func=cmd_run)
 
     sp = sub.add_parser("serve", help="Start web UI")
@@ -246,7 +250,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_io(sp)
     sp.add_argument("--since", default=None)
     sp.add_argument("--arxiv", action="store_true")
-    sp.add_argument("--max-aff", type=int, default=80)
+    sp.add_argument("--max-aff", type=int, default=2000, help="Max labs for OpenAlex affiliation search")
     sp.add_argument("--open", action="store_true")
     sp.add_argument("--port", type=int, default=8765)
     sp.set_defaults(func=cmd_feed)

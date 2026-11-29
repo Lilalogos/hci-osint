@@ -51,6 +51,9 @@ def _graph_payload(labs, scope: str, nodes_map: dict, edges: list) -> dict:
                             "possibly_moved",
                             "pub_count_12m",
                             "lab_count",
+                            "tags",
+                            "primary_tag",
+                            "tag_confidence",
                         )
                     },
             }
@@ -266,22 +269,29 @@ def _community_graph(
                 person_labs[r["source"]].add(r["target"])
                 add_edge(r["id"], r["source"], r["target"], "LEADS", r["label"] or "LEADS")
 
-            for etype in ("POSSIBLE_DUPLICATE", "COAUTHOR"):
+            for etype in ("POSSIBLE_DUPLICATE", "COAUTHOR", "SAME_TOPIC"):
                 for r in conn.execute(
                     f"""
-                    SELECT e.id, e.source, e.target, e.label, e.type
+                    SELECT e.id, e.source, e.target, e.label, e.type, e.data
                     FROM edges e
                     WHERE e.type = ?
                       AND e.source IN ({ph}) AND e.target IN ({ph})
                     """,
                     [etype, *lab_ids, *lab_ids],
                 ):
+                    edata = {}
+                    try:
+                        edata = json.loads(r["data"] or "{}")
+                    except Exception:
+                        edata = {}
                     add_edge(
                         r["id"],
                         r["source"],
                         r["target"],
                         r["type"],
                         r["label"] or r["type"],
+                        data=edata,
+                        weight=float(edata.get("weight") or 1),
                     )
 
             if people_ids:
@@ -513,25 +523,100 @@ def create_app(store: Store) -> FastAPI:
             for n in nodes
         ]
 
-    @app.get("/api/node/{node_id:path}")
-    def get_node(node_id: str):
+    # More specific /node/.../suffix routes BEFORE /node/{path} catch-all
+    @app.get("/api/node/{node_id:path}/publications")
+    def node_publications(
+        node_id: str,
+        years: int = Query(5, ge=0, le=20),
+        limit: int = Query(500, ge=1, le=2000),
+        offset: int = Query(0, ge=0),
+        q: Optional[str] = None,
+    ):
+        """Full publication list for a Lab (or an Individual's labs).
+
+        years=0 → all time; years=1..N → last N years (+ undated, to match preview).
+        """
+        from datetime import date, timedelta
+
         n = store.get_node(node_id)
         if not n:
             raise HTTPException(404, "Node not found")
-        findings = store.get_findings(node_id=node_id)
-        pubs = []
+        until = date.today().isoformat()
+        since = (
+            None
+            if int(years) <= 0
+            else (date.today() - timedelta(days=365 * int(years))).isoformat()
+        )
+
+        lab_ids: list[str] = []
         if n.type == NodeType.LAB:
-            pubs = store.get_publications(lab_id=node_id, limit=20)
+            lab_ids = [node_id]
         elif n.type == NodeType.INDIVIDUAL:
-            for lid in n.data.get("labs") or []:
-                pubs.extend(store.get_publications(lab_id=lid, limit=10))
+            lab_ids = list(n.data.get("labs") or [])
+            if not lab_ids:
+                with store.connect() as conn:
+                    rows = conn.execute(
+                        "SELECT target FROM edges WHERE type='LEADS' AND source=?",
+                        (node_id,),
+                    ).fetchall()
+                    lab_ids = [r["target"] for r in rows]
+        else:
+            raise HTTPException(400, "Publications only for Lab or Individual")
+
+        def _fetch(since_s: Optional[str]) -> list[dict]:
+            seen: set[str] = set()
+            out: list[dict] = []
+            for lid in lab_ids:
+                batch = store.get_publications(
+                    lab_id=lid,
+                    q=q,
+                    since=since_s,
+                    until=until if since_s else None,
+                    # Preview shows undated pubs; year filter must keep them too
+                    include_undated=True if since_s else False,
+                    limit=limit,
+                    offset=0,
+                )
+                for it in batch:
+                    pid = it.get("id") or ""
+                    if pid in seen:
+                        continue
+                    seen.add(pid)
+                    out.append(it)
+            return out
+
+        items = _fetch(since)
+        # If the window is empty but the lab has older pubs, widen to all-time
+        # so the modal never contradicts a non-empty preview.
+        widened = False
+        if since and not items:
+            all_items = _fetch(None)
+            if all_items:
+                items = all_items
+                since = None
+                years = 0
+                widened = True
+
+        dated = [p for p in items if p.get("published")]
+        undated = [p for p in items if not p.get("published")]
+        dated.sort(key=lambda p: p.get("published") or "", reverse=True)
+        items = dated + undated
+        page = items[offset : offset + limit]
         return {
-            "id": n.id,
-            "type": n.type.value,
+            "node_id": node_id,
             "label": n.label,
-            "data": n.data,
-            "findings": findings,
-            "publications": pubs[:20],
+            "type": n.type.value,
+            "years": years,
+            "since": since or "",
+            "until": until,
+            "widened": widened,
+            "lab_ids": lab_ids,
+            "total": len(items),
+            "dated": len(dated),
+            "undated": len(undated),
+            "offset": offset,
+            "limit": limit,
+            "items": page,
         }
 
     @app.get("/api/node/{node_id:path}/neighbors")
@@ -571,6 +656,46 @@ def create_app(store: Store) -> FastAPI:
                 }
                 for e in edges
             ],
+        }
+
+    @app.get("/api/node/{node_id:path}")
+    def get_node(node_id: str):
+        n = store.get_node(node_id)
+        if not n:
+            raise HTTPException(404, "Node not found")
+        findings = store.get_findings(node_id=node_id)
+        from datetime import date, timedelta
+
+        until = date.today().isoformat()
+        since_5y = (date.today() - timedelta(days=365 * 5)).isoformat()
+
+        def _preview_pubs(lab_id: str, lim: int) -> list[dict]:
+            # Prefer recent (+ undated); fall back to any so preview isn't empty
+            batch = store.get_publications(
+                lab_id=lab_id,
+                since=since_5y,
+                until=until,
+                include_undated=True,
+                limit=lim,
+            )
+            if not batch:
+                batch = store.get_publications(lab_id=lab_id, limit=lim)
+            return batch
+
+        pubs = []
+        if n.type == NodeType.LAB:
+            pubs = _preview_pubs(node_id, 12)
+        elif n.type == NodeType.INDIVIDUAL:
+            for lid in n.data.get("labs") or []:
+                pubs.extend(_preview_pubs(lid, 8))
+        return {
+            "id": n.id,
+            "type": n.type.value,
+            "label": n.label,
+            "data": n.data,
+            "findings": findings,
+            "publications": pubs[:12],
+            "publications_total_hint": len(pubs),
         }
 
     def _lab_payload(n):
@@ -854,6 +979,16 @@ def create_app(store: Store) -> FastAPI:
     @app.get("/api/countries")
     def countries():
         return store.stats()["countries"]
+
+    @app.get("/api/topics")
+    def topics_catalog():
+        from hci_osint.topics import HCI_TAGS, TAG_COLORS, TAG_LABELS_RU
+
+        return {
+            "tags": list(HCI_TAGS),
+            "labels_ru": TAG_LABELS_RU,
+            "colors": TAG_COLORS,
+        }
 
     @app.post("/api/enrich")
     async def enrich(request: Request, background: BackgroundTasks):

@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import re
+import json
 from datetime import date
 from typing import Optional
+from urllib.parse import quote
 
 from hci_osint.enrichers.base import Enricher, register
+from hci_osint.enrichers.openalex_leaders import _oa_params
 from hci_osint.http_client import HttpClient
 from hci_osint.types import Finding, Node, NodeType, Publication, PubType
 from hci_osint.utils import clamp_pub_date, invert_openalex_abstract, since_date
 
 OPENALEX = "https://api.openalex.org"
-MAILTO = "hci-osint@local.research"
 
 
 def _parse_date(s: Optional[str]) -> Optional[date]:
@@ -22,7 +23,11 @@ def _parse_date(s: Optional[str]) -> Optional[date]:
         return None
     try:
         parts = s.split("-")
-        return date(int(parts[0]), int(parts[1]) if len(parts) > 1 else 1, int(parts[2]) if len(parts) > 2 else 1)
+        return date(
+            int(parts[0]),
+            int(parts[1]) if len(parts) > 1 else 1,
+            int(parts[2]) if len(parts) > 2 else 1,
+        )
     except Exception:
         return None
 
@@ -35,7 +40,9 @@ def _pub_id(doi: Optional[str], oa_id: Optional[str], title: str) -> str:
     return "title:" + hashlib.sha1(title.lower().encode()).hexdigest()[:16]
 
 
-def work_to_pub(work: dict, lab_ids: list[str], country: str, source: str, confidence: float) -> Publication:
+def work_to_pub(
+    work: dict, lab_ids: list[str], country: str, source: str, confidence: float
+) -> Publication:
     title = work.get("title") or work.get("display_name") or "(untitled)"
     doi = work.get("doi")
     if doi:
@@ -44,7 +51,6 @@ def work_to_pub(work: dict, lab_ids: list[str], country: str, source: str, confi
         (a.get("author") or {}).get("display_name") or ""
         for a in (work.get("authorships") or [])[:12]
     )
-    venue = ""
     loc = work.get("primary_location") or {}
     source_obj = loc.get("source") or {}
     venue = source_obj.get("display_name") or ""
@@ -79,6 +85,65 @@ def work_to_pub(work: dict, lab_ids: list[str], country: str, source: str, confi
     )
 
 
+def _labs_needing_affiliation(
+    store,
+    labs_all: list[Node],
+    people: list[Node],
+) -> list[Node]:
+    """Labs with no coverage path via matched leaders, or zero pubs in DB."""
+    # labs that already have a matched OpenAlex leader
+    covered_by_author: set[str] = set()
+    for p in people:
+        if p.data.get("openalex_id") and p.data.get("openalex_status") == "matched":
+            for lid in p.data.get("labs") or []:
+                covered_by_author.add(lid)
+    # also LEADS edges → matched people
+    matched_ids = {
+        p.id
+        for p in people
+        if p.data.get("openalex_id") and p.data.get("openalex_status") == "matched"
+    }
+    with store.connect() as conn:
+        if matched_ids:
+            ph = ",".join("?" * len(matched_ids))
+            for r in conn.execute(
+                f"SELECT target FROM edges WHERE type='LEADS' AND source IN ({ph})",
+                list(matched_ids),
+            ):
+                covered_by_author.add(r["target"])
+        # labs that already appear in publications
+        labs_with_pubs: set[str] = set()
+        for r in conn.execute("SELECT lab_ids FROM publications").fetchall():
+            try:
+                for lid in json.loads(r["lab_ids"] or "[]"):
+                    labs_with_pubs.add(lid)
+            except Exception:
+                pass
+
+    out: list[Node] = []
+    for lab in labs_all:
+        leaders = lab.data.get("leaders") or []
+        has_author_path = lab.id in covered_by_author
+        has_pubs = lab.id in labs_with_pubs
+        # Need affiliation if: no matched leader path, OR still zero pubs
+        if not has_author_path or not has_pubs:
+            # skip empty names
+            q = lab.label.split("(")[0].strip()
+            if len(q) >= 5:
+                out.append(lab)
+        elif not leaders and not has_pubs:
+            out.append(lab)
+    # stable unique by id
+    seen: set[str] = set()
+    unique: list[Node] = []
+    for lab in out:
+        if lab.id in seen:
+            continue
+        seen.add(lab.id)
+        unique.append(lab)
+    return unique
+
+
 @register
 class PubOpenAlexEnricher(Enricher):
     name = "pubs_openalex"
@@ -87,12 +152,21 @@ class PubOpenAlexEnricher(Enricher):
 
     async def run(self, nodes: Optional[list[Node]] = None) -> list[Finding]:
         since = self.kwargs.get("since") or since_date(12)
-        findings: list[Finding] = []
         pubs: list[Publication] = []
 
         people = self.select_nodes(nodes, "Individual")
         people = [p for p in people if p.data.get("openalex_id")]
-        labs_all = self.select_nodes(nodes, "Lab") if nodes else self.store.get_nodes(type=NodeType.LAB, limit=100_000)
+        labs_all = (
+            self.select_nodes(nodes, "Lab")
+            if nodes
+            else self.store.get_nodes(type=NodeType.LAB, limit=100_000)
+        )
+
+        oa_q = _oa_params()
+        select = (
+            "id,title,display_name,authorships,publication_date,publication_year,"
+            "doi,primary_location,locations,abstract_inverted_index"
+        )
 
         async with HttpClient(self.store, concurrency=6, per_host=3) as http:
             # --- by author, batch up to 50 ids ---
@@ -104,7 +178,11 @@ class PubOpenAlexEnricher(Enricher):
                 person_by_short[short] = p
 
             total_batches = (len(short_ids) + 49) // 50
-            self.report(f"OpenAlex works for {len(short_ids)} authors since {since}", 0, max(total_batches, 1))
+            self.report(
+                f"OpenAlex works for {len(short_ids)} authors since {since}",
+                0,
+                max(total_batches, 1),
+            )
 
             for bi in range(0, len(short_ids), 50):
                 chunk = short_ids[bi : bi + 50]
@@ -112,26 +190,31 @@ class PubOpenAlexEnricher(Enricher):
                 url = (
                     f"{OPENALEX}/works?filter=author.id:{filt},"
                     f"from_publication_date:{since}"
-                    f"&per_page=200&mailto={MAILTO}"
-                    f"&select=id,title,display_name,authorships,publication_date,publication_year,doi,primary_location,locations,abstract_inverted_index"
+                    f"&per_page=200&{oa_q}"
+                    f"&select={select}"
                 )
-                # paginate a bit
                 cursor = "*"
                 pages = 0
-                while cursor and pages < 5:
+                while cursor and pages < 8:
                     page_url = url + f"&cursor={cursor}"
                     data = await http.get_json(page_url)
+                    if data.get("_error"):
+                        await asyncio.sleep(2)
+                        break
                     results = data.get("results") or []
                     for work in results:
-                        # which of our authors?
                         matched_people = []
                         for a in work.get("authorships") or []:
-                            aid = ((a.get("author") or {}).get("id") or "").rstrip("/").split("/")[-1]
+                            aid = (
+                                ((a.get("author") or {}).get("id") or "")
+                                .rstrip("/")
+                                .split("/")[-1]
+                            )
                             if aid in person_by_short:
                                 matched_people.append(person_by_short[aid])
                         if not matched_people:
                             continue
-                        lab_ids = []
+                        lab_ids: list[str] = []
                         country = ""
                         for mp in matched_people:
                             for lid in mp.data.get("labs") or []:
@@ -151,30 +234,39 @@ class PubOpenAlexEnricher(Enricher):
                     if not results:
                         break
                     pages += 1
-                self.report(f"author batch {bi // 50 + 1}/{total_batches}", bi // 50 + 1, total_batches)
+                self.report(
+                    f"author batch {bi // 50 + 1}/{total_batches}",
+                    bi // 50 + 1,
+                    total_batches,
+                )
 
-            # --- labs without leaders: affiliation search (capped) ---
-            labs_no_leaders = [
-                l for l in labs_all
-                if not (l.data.get("leaders") or [])
-            ]
-            # limit affiliation searches to keep API polite
-            max_aff = int(self.kwargs.get("max_affiliation_labs", 80))
-            labs_no_leaders = labs_no_leaders[:max_aff]
-            self.report(f"Affiliation search for {len(labs_no_leaders)} labs", 0, max(len(labs_no_leaders), 1))
+            # --- affiliation search for labs without coverage ---
+            # Prefer all people (not only those with openalex_id) for coverage check
+            all_people = self.store.get_nodes(type=NodeType.INDIVIDUAL, limit=100_000)
+            aff_labs = _labs_needing_affiliation(self.store, labs_all, all_people)
+            max_aff = int(self.kwargs.get("max_affiliation_labs") or 2000)
+            if max_aff > 0:
+                aff_labs = aff_labs[:max_aff]
+            self.report(
+                f"Affiliation search for {len(aff_labs)} labs",
+                0,
+                max(len(aff_labs), 1),
+            )
 
             async def aff_search(i: int, lab: Node) -> list[Publication]:
                 q = lab.label.split("(")[0].strip()
                 if len(q) < 5:
                     return []
-                from urllib.parse import quote
-
                 url = (
                     f"{OPENALEX}/works?filter=raw_affiliation_strings.search:{quote(q)},"
                     f"from_publication_date:{since}"
-                    f"&per_page=25&mailto={MAILTO}"
+                    f"&per_page=25&{oa_q}"
+                    f"&select={select}"
                 )
                 data = await http.get_json(url)
+                if data.get("_error"):
+                    await asyncio.sleep(1.5)
+                    return []
                 out = []
                 for work in data.get("results") or []:
                     out.append(
@@ -186,41 +278,19 @@ class PubOpenAlexEnricher(Enricher):
                             0.55,
                         )
                     )
-                self.report(f"aff {lab.label[:40]}", i + 1, len(labs_no_leaders))
+                self.report(f"aff {lab.label[:40]}", i + 1, len(aff_labs))
                 return out
 
-            if labs_no_leaders:
-                for start in range(0, len(labs_no_leaders), 10):
-                    chunk = labs_no_leaders[start : start + 10]
+            if aff_labs:
+                for start in range(0, len(aff_labs), 10):
+                    chunk = aff_labs[start : start + 10]
                     results = await asyncio.gather(
                         *[aff_search(start + j, lab) for j, lab in enumerate(chunk)]
                     )
                     for r in results:
                         pubs.extend(r)
-
-        # update lab publication counts
-        counts: dict[str, int] = {}
-        for p in pubs:
-            for lid in p.lab_ids:
-                counts[lid] = counts.get(lid, 0) + 1
-        for lid, c in counts.items():
-            lab = self.store.get_node(lid)
-            if lab:
-                prev = lab.data.get("pub_count_12m") or 0
-                self.store.update_node_data(lid, {"pub_count_12m": prev + c})
+                    await asyncio.sleep(0.3)
 
         self.store.upsert_publications(pubs)
-        findings.append(
-            Finding(
-                node_id="meta",
-                enricher=self.name,
-                kind="pubs_fetched",
-                value=str(len(pubs)),
-                confidence=1.0,
-                source="openalex",
-                data={"since": since, "count": len(pubs)},
-            )
-        )
-        # don't store meta finding on missing node — skip if no node
         self.report(f"OpenAlex publications: {len(pubs)}", len(pubs), len(pubs))
         return []

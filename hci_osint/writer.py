@@ -30,17 +30,35 @@ def write_enriched(
 
     # Map existing headers
     headers = [c.value for c in next(ws.iter_rows(min_row=1, max_row=1))]
+    # Replace/append enrichment columns (idempotent if re-running)
+    from hci_osint.topics import TAG_LABELS_RU
+
+    topic_extra = [
+        "Тема (primary)",
+        "Тема RU",
+        "Теги",
+        "Уверенность темы",
+    ]
     extra = [
         "Статус сайта",
         "Итоговый URL",
         "OpenAlex: совпадение руководителей",
         "Возможный дубль",
         "Публикаций за 12 мес.",
+        *topic_extra,
     ]
+    # If columns already exist from a previous enrich, reuse their indices
+    header_index = {h: i + 1 for i, h in enumerate(headers) if h}
     start_col = len(headers) + 1
-    for i, h in enumerate(extra):
-        cell = ws.cell(1, start_col + i, h)
-        cell.font = Font(bold=True)
+    col_map: dict[str, int] = {}
+    for h in extra:
+        if h in header_index:
+            col_map[h] = header_index[h]
+        else:
+            col_map[h] = start_col
+            cell = ws.cell(1, start_col, h)
+            cell.font = Font(bold=True)
+            start_col += 1
 
     # Index labs by row_num
     labs = {
@@ -65,8 +83,8 @@ def write_enriched(
         if not lab:
             continue
         r = row[0].row
-        ws.cell(r, start_col, lab.data.get("site_status") or "")
-        ws.cell(r, start_col + 1, lab.data.get("final_url") or "")
+        ws.cell(r, col_map["Статус сайта"], lab.data.get("site_status") or "")
+        ws.cell(r, col_map["Итоговый URL"], lab.data.get("final_url") or "")
         # openalex summary
         matched = []
         for p in people_by_lab.get(lab.id, []):
@@ -74,13 +92,30 @@ def write_enriched(
                 conf = p.data.get("openalex_confidence") or 0
                 flag = " ⚠переезд" if p.data.get("possibly_moved") else ""
                 matched.append(f"{p.label} ({conf:.0%}){flag}")
-        ws.cell(r, start_col + 2, "; ".join(matched))
+        ws.cell(r, col_map["OpenAlex: совпадение руководителей"], "; ".join(matched))
         ws.cell(
             r,
-            start_col + 3,
+            col_map["Возможный дубль"],
             "да" if lab.data.get("possible_duplicate") else "",
         )
-        ws.cell(r, start_col + 4, lab.data.get("pub_count_12m") or 0)
+        ws.cell(r, col_map["Публикаций за 12 мес."], lab.data.get("pub_count_12m") or 0)
+
+        primary = lab.data.get("primary_tag") or ""
+        tags = lab.data.get("tags") or []
+        conf = lab.data.get("tag_confidence") or {}
+        conf_s = ""
+        if primary and isinstance(conf, dict):
+            conf_s = str(conf.get(primary, ""))
+        elif isinstance(conf, (int, float)):
+            conf_s = str(conf)
+        ws.cell(r, col_map["Тема (primary)"], primary)
+        ws.cell(r, col_map["Тема RU"], TAG_LABELS_RU.get(primary, primary))
+        ws.cell(
+            r,
+            col_map["Теги"],
+            ", ".join(tags) if isinstance(tags, list) else str(tags or ""),
+        )
+        ws.cell(r, col_map["Уверенность темы"], conf_s)
 
     # Report sheets
     _sheet_sites(wb, store)
@@ -89,6 +124,7 @@ def write_enriched(
     _sheet_dupes(wb, store)
     _sheet_feed(wb, store)
     _sheet_osint(wb, store)
+    _sheet_topics(wb, store)
     _sheet_summary(wb, store)
 
     wb.save(out)
@@ -262,7 +298,60 @@ def _sheet_osint(wb, store: Store):
             )
 
 
+def _sheet_topics(wb, store: Store):
+    from collections import Counter
+
+    from hci_osint.topics import HCI_TAGS, TAG_LABELS_RU, TAG_SYNONYMS
+
+    ws = _ensure_sheet(wb, "Темы")
+    ws.append(
+        [
+            "Тема",
+            "Тема RU",
+            "Лабораторий (primary)",
+            "Синонимы / варианты (фрагмент)",
+        ]
+    )
+    labs = store.get_nodes(type=NodeType.LAB, limit=100_000)
+    counts = Counter(
+        (lab.data.get("primary_tag") or "") for lab in labs if lab.data.get("primary_tag")
+    )
+    for tag in HCI_TAGS:
+        syns = TAG_SYNONYMS.get(tag) or ()
+        ws.append(
+            [
+                tag,
+                TAG_LABELS_RU.get(tag, tag),
+                counts.get(tag, 0),
+                "; ".join(syns[:18]),
+            ]
+        )
+    ws.append([])
+    ws.append(["Без темы", "", sum(1 for lab in labs if not lab.data.get("primary_tag")), ""])
+    ws.append([])
+    ws.append(["Лаборатория", "Страна", "Тема", "Теги", "Уверенность", "Исходный topic"])
+    for lab in sorted(labs, key=lambda n: n.label.lower()):
+        primary = lab.data.get("primary_tag") or ""
+        tags = lab.data.get("tags") or []
+        conf = lab.data.get("tag_confidence") or {}
+        conf_v = conf.get(primary, "") if isinstance(conf, dict) else ""
+        ws.append(
+            [
+                lab.label,
+                lab.data.get("country"),
+                primary,
+                ", ".join(tags) if isinstance(tags, list) else "",
+                conf_v,
+                (lab.data.get("topic") or "")[:400],
+            ]
+        )
+
+
 def _sheet_summary(wb, store: Store):
+    from collections import Counter
+
+    from hci_osint.topics import TAG_LABELS_RU
+
     ws = _ensure_sheet(wb, "Сводка проверки")
     stats = store.stats()
     ws.append(["Метрика", "Значение"])
@@ -282,3 +371,11 @@ def _sheet_summary(wb, store: Store):
     ws.append(["Страна", "Лабораторий"])
     for row in stats["countries"][:40]:
         ws.append([row["country"], row["count"]])
+    ws.append([])
+    ws.append(["Тема (primary)", "RU", "Лабораторий"])
+    labs = store.get_nodes(type=NodeType.LAB, limit=100_000)
+    counts = Counter(
+        (lab.data.get("primary_tag") or "—") for lab in labs
+    )
+    for tag, n in counts.most_common():
+        ws.append([tag, TAG_LABELS_RU.get(tag, ""), n])

@@ -51,9 +51,20 @@
             <option>Лаборатория / группа</option>
             <option>Центр / институт / подразделение</option>
           </select>
+          <div class="topic-switch-row">
+            <span class="topic-switch-label">Темы</span>
+            <button type="button" class="topic-switch" id="topicsToggle" role="switch" aria-checked="false" title="Показать тематическую раскраску и связи SAME_TOPIC">
+              <span class="topic-switch-track"><span class="topic-switch-knob"></span></span>
+              <span class="topic-switch-state" id="topicsToggleState">выкл</span>
+            </button>
+          </div>
+          <div id="topicControls" class="topic-controls" hidden>
+            <label>Тема</label>
+            <select id="topicSelect"><option value="">все</option></select>
+            <label class="check-row"><input type="checkbox" id="colorByTopic" checked /> цвет по primary</label>
+          </div>
           <div class="view-toggle" role="group" aria-label="Вид">
             <button type="button" class="btn ghost view-btn active" data-view="web" id="viewWebBtn" title="Сеть организаций — паутины по городам">Паутина</button>
-            <button type="button" class="btn ghost view-btn" data-view="graph" id="viewGraphBtn" title="Лаборатории + люди + организации">Детали</button>
             <button type="button" class="btn ghost view-btn" data-view="list" id="viewListBtn">Список</button>
           </div>
           <button id="loadGraphBtn" class="btn">Загрузить</button>
@@ -75,7 +86,10 @@
           <div class="btn-row" id="enrichBtns"></div>
           <h4>Находки</h4>
           <div id="nodeFindings" class="list"></div>
-          <h4>Публикации</h4>
+          <div class="btn-row" id="pubsHeadRow">
+            <h4 style="margin:0;flex:1">Публикации</h4>
+            <button type="button" class="btn ghost" id="btnAllPubs" hidden>Все за 5 лет</button>
+          </div>
           <div id="nodePubs" class="list"></div>
         </div>
       </aside>
@@ -130,6 +144,13 @@
       <div class="toolbar">
         <input id="feedQ" type="search" placeholder="поиск по названию / авторам" />
         <select id="feedCountry"><option value="">страна</option></select>
+        <select id="feedYears" title="Период">
+          <option value="1">1 год</option>
+          <option value="2">2 года</option>
+          <option value="3">3 года</option>
+          <option value="5" selected>5 лет</option>
+          <option value="0">все даты</option>
+        </select>
         <select id="feedSource">
           <option value="">источник</option>
           <option>openalex</option>
@@ -147,6 +168,8 @@
         </select>
         <label class="check"><input type="checkbox" id="feedNew" /> только новое</label>
         <button id="feedLoad" class="btn">Обновить</button>
+        <span class="muted" id="feedCoverage"></span>
+        <span class="muted" id="feedCount"></span>
       </div>
       <div id="feedList" class="feed"></div>
       <button id="feedMore" class="btn ghost" hidden>Ещё</button>
@@ -232,6 +255,18 @@
             <li><span class="badge warn">частично</span> человек (OpenAlex и соавторы; мало «личных» доменов)</li>
             <li><span class="badge dead">впереди</span> организация → домены / ASN, IP, carrier для телефонов</li>
           </ul>
+          <p>
+            В карточке узла и в таблице ниже у полей стоит значок <em>?</em> —
+            наведите, чтобы увидеть справку.
+          </p>
+          <details class="osint-glossary">
+            <summary>
+              <span class="gloss-chevron" aria-hidden="true">›</span>
+              Справка: поля, находки, энричеры
+              <span class="gloss-action">раскрыть</span>
+            </summary>
+            <div id="osintGlossary"></div>
+          </details>
         </div>
       </div>
       <div class="table-wrap"><table id="osintTable"><thead>
@@ -252,6 +287,19 @@
     </section>
   </main>
 
-  <script src="/static/app.js?v=colors1"></script>
+  <div id="appModal" class="modal" hidden>
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h3 id="modalTitle">Детали</h3>
+        <button type="button" class="icon-btn" id="modalClose" aria-label="Закрыть">×</button>
+      </div>
+      <div class="muted" id="modalSub"></div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="btn-row" id="modalActions"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=feed5y"></script>
 </body>
 </html>

@@ -39,6 +39,7 @@ class EdgeType(str, Enum):
     HAS_SOCIAL = "HAS_SOCIAL"
     HAS_USERNAME = "HAS_USERNAME"
     BREACHED = "BREACHED"
+    SAME_TOPIC = "SAME_TOPIC"
 
 
 class SiteStatus(str, Enum):

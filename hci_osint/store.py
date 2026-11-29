@@ -442,6 +442,7 @@ class Store:
         only_new: bool = False,
         since: Optional[str] = None,
         until: Optional[str] = None,
+        include_undated: bool = False,
         limit: int = 100,
         offset: int = 0,
     ) -> list[dict]:
@@ -464,13 +465,23 @@ class Store:
             params.append(pub_type)
         if only_new:
             clauses.append("is_new=1")
-        if since:
-            clauses.append("published >= ?")
-            params.append(since)
-        if until:
-            # Keep undated items; drop future / past-horizon dates
-            clauses.append("(published IS NULL OR published <= ?)")
-            params.append(until)
+        # Date window. Undated rows are excluded from the global feed (since alone),
+        # but included for lab/person modals so preview and modal stay in sync.
+        if since or until:
+            dated: list[str] = []
+            if since:
+                dated.append("published >= ?")
+                params.append(since)
+            if until:
+                dated.append("published <= ?")
+                params.append(until)
+            dated_sql = "(" + " AND ".join(dated) + ")" if dated else "0"
+            if include_undated:
+                clauses.append(
+                    f"(published IS NULL OR published = '' OR {dated_sql})"
+                )
+            else:
+                clauses.append(dated_sql)
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
         params.extend([limit, offset])
         with self.connect() as conn:
@@ -615,12 +626,36 @@ class Store:
                     """
                 ).fetchall()
             ]
+            from datetime import date, timedelta
+
+            since_2y = (date.today() - timedelta(days=730)).isoformat()
+            since_5y = (date.today() - timedelta(days=365 * 5)).isoformat()
+            pubs_2y = conn.execute(
+                "SELECT COUNT(*) FROM publications WHERE published IS NOT NULL AND published >= ?",
+                (since_2y,),
+            ).fetchone()[0]
+            pubs_5y = conn.execute(
+                "SELECT COUNT(*) FROM publications WHERE published IS NOT NULL AND published >= ?",
+                (since_5y,),
+            ).fetchone()[0]
+            lab_ids_with_pubs: set[str] = set()
+            for r in conn.execute("SELECT lab_ids FROM publications").fetchall():
+                try:
+                    for lid in json.loads(r["lab_ids"] or "[]"):
+                        lab_ids_with_pubs.add(lid)
+                except Exception:
+                    pass
+            labs_total = by_type.get("Lab", 0)
         return {
             "nodes_by_type": by_type,
             "edges": edge_count,
             "findings": finding_count,
             "publications": pub_count,
             "new_publications": new_pubs,
+            "publications_since_2y": pubs_2y,
+            "publications_since_5y": pubs_5y,
+            "labs_with_publications": len(lab_ids_with_pubs),
+            "labs_total": labs_total,
             "site_status": site_status,
             "countries": countries,
             "last_run": self.get_meta("last_run"),
