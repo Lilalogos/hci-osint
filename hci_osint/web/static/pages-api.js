@@ -1,0 +1,543 @@
+/**
+ * Static stand-in for /api/* so the same UI works on GitHub Pages.
+ * Loaded only by the exported docs/index.html, before app.js.
+ */
+(function () {
+  const ROOT = new URL("../", document.currentScript.src);
+  window.HCI_PAGES = true;
+
+  const cache = {};
+  const inflight = {};
+
+  function loadJson(rel) {
+    if (cache[rel]) return Promise.resolve(cache[rel]);
+    if (inflight[rel]) return inflight[rel];
+    inflight[rel] = fetch(new URL("data/" + rel, ROOT))
+      .then((r) => {
+        if (!r.ok) throw new Error(rel + " HTTP " + r.status);
+        return r.json();
+      })
+      .then((data) => {
+        cache[rel] = data;
+        return data;
+      });
+    return inflight[rel];
+  }
+
+  const manifest = () => loadJson("manifest.json");
+  const meta = () => loadJson("meta.json");
+  const nodesP = () => loadJson("nodes.json");
+  const edgesP = () => loadJson("edges.json");
+  const findingsP = () => loadJson("findings.json");
+  const mapP = () => loadJson("map.json");
+
+  async function pubs() {
+    if (cache.pubs) return cache.pubs;
+    const man = await manifest();
+    const parts = await Promise.all((man.pubs || []).map((name) => loadJson(name)));
+    cache.pubs = parts.flat();
+    return cache.pubs;
+  }
+
+  function jsonResponse(obj, status) {
+    return new Response(JSON.stringify(obj), {
+      status: status || 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  function todayIso() {
+    const d = new Date();
+    const z = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate());
+  }
+
+  function sinceYears(years) {
+    const d = new Date();
+    d.setDate(d.getDate() - 365 * years);
+    const z = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate());
+  }
+
+  function labPayload(n) {
+    const d = n.data || {};
+    const keys = [
+      "country",
+      "city",
+      "level",
+      "site_status",
+      "organization",
+      "website",
+      "topic",
+      "openalex_id",
+      "possibly_moved",
+      "pub_count_12m",
+      "tags",
+      "primary_tag",
+    ];
+    const data = {};
+    keys.forEach((k) => {
+      if (d[k] !== undefined) data[k] = d[k];
+    });
+    return { id: n.id, type: n.type, label: n.label, data };
+  }
+
+  function pubInWindow(p, since, until, includeUndated) {
+    const published = p.published || "";
+    if (!published) return !!includeUndated;
+    if (since && published < since) return false;
+    if (until && published > until) return false;
+    return true;
+  }
+
+  function sortPubs(items) {
+    const dated = items.filter((p) => p.published);
+    const undated = items.filter((p) => !p.published);
+    dated.sort((a, b) => (a.published < b.published ? 1 : a.published > b.published ? -1 : 0));
+    return dated.concat(undated);
+  }
+
+  async function nodeById(id) {
+    const nodes = await nodesP();
+    return nodes.find((n) => n.id === id) || null;
+  }
+
+  async function labIdsFor(node) {
+    if (!node) return [];
+    if (node.type === "Lab") return [node.id];
+    if (node.type !== "Individual") return [];
+    const fromData = (node.data && node.data.labs) || [];
+    if (fromData.length) return fromData.slice();
+    const edges = await edgesP();
+    return edges
+      .filter((e) => e.type === "LEADS" && e.source === node.id)
+      .map((e) => e.target);
+  }
+
+  async function pubsForLabs(labIds, since, until, includeUndated, limit) {
+    const all = await pubs();
+    const want = new Set(labIds);
+    const seen = new Set();
+    const out = [];
+    for (const p of all) {
+      if (seen.has(p.id)) continue;
+      const ids = p.lab_ids || [];
+      if (!ids.some((id) => want.has(id))) continue;
+      if (!pubInWindow(p, since, until, includeUndated)) continue;
+      seen.add(p.id);
+      out.push(p);
+      if (out.length >= limit) break;
+    }
+    return sortPubs(out).slice(0, limit);
+  }
+
+  function filterGraphLevel(graph, level) {
+    if (!level) return graph;
+    const drop = new Set(
+      (graph.nodes || [])
+        .filter((n) => n.type === "Lab" && (n.data || {}).level !== level)
+        .map((n) => n.id)
+    );
+    if (!drop.size) return graph;
+    const nodes = graph.nodes.filter((n) => !drop.has(n.id));
+    const ids = new Set(nodes.map((n) => n.id));
+    const edges = (graph.edges || []).filter((e) => ids.has(e.source) && ids.has(e.target));
+    const linked = new Set();
+    edges.forEach((e) => {
+      linked.add(e.source);
+      linked.add(e.target);
+    });
+    const kept = nodes.filter((n) => n.type === "Lab" || linked.has(n.id));
+    return {
+      ...graph,
+      nodes: kept,
+      edges,
+      total_labs: kept.filter((n) => n.type === "Lab").length,
+    };
+  }
+
+  function fanMap(items) {
+    const buckets = new Map();
+    items.forEach((item) => {
+      const key =
+        (item.data.city || "") +
+        "|" +
+        (item.data.country || "") +
+        "|" +
+        Number(item.lat).toFixed(3) +
+        "|" +
+        Number(item.lon).toFixed(3);
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(item);
+    });
+    const out = [];
+    buckets.forEach((group) => {
+      const n = group.length;
+      group.forEach((item, i) => {
+        let lat = Number(item.lat);
+        let lon = Number(item.lon);
+        if (n > 1) {
+          const angle = (2 * Math.PI * i) / n;
+          const radius = 0.018 + 0.006 * Math.floor(i / 12);
+          lat = lat + radius * Math.cos(angle);
+          lon = lon + (radius * Math.sin(angle)) / Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+        }
+        out.push({
+          ...item,
+          lat,
+          lon,
+          city_count: n,
+          base_lat: item.lat,
+          base_lon: item.lon,
+        });
+      });
+    });
+    return out;
+  }
+
+  async function handle(url, init) {
+    const method = ((init && init.method) || "GET").toUpperCase();
+    const u = new URL(url, location.origin);
+    const path = decodeURIComponent(u.pathname);
+    const q = u.searchParams;
+
+    if (method === "POST" && path === "/api/enrich") {
+      return jsonResponse({
+        job_id: "pages-snapshot",
+        status: "skipped",
+        detail: "Энричеры доступны только на локальном сервере.",
+      });
+    }
+    if (method === "POST" && path === "/api/map/geocode") {
+      return jsonResponse({ status: "skipped" });
+    }
+    if (method !== "GET") return jsonResponse({ detail: "method" }, 405);
+
+    if (path === "/api/stats") return jsonResponse((await meta()).stats);
+    if (path === "/api/topics") return jsonResponse((await meta()).topics);
+    if (path === "/api/countries") return jsonResponse((await meta()).stats.countries || []);
+
+    if (path === "/api/search") {
+      const query = (q.get("q") || "").toLowerCase();
+      const limit = Number(q.get("limit") || 30);
+      const nodes = await nodesP();
+      const items = [];
+      for (const n of nodes) {
+        const org = ((n.data || {}).organization || "").toLowerCase();
+        if (!n.label.toLowerCase().includes(query) && !org.includes(query)) continue;
+        items.push({
+          id: n.id,
+          type: n.type,
+          label: n.label,
+          country: (n.data || {}).country,
+          organization: (n.data || {}).organization,
+        });
+        if (items.length >= limit) break;
+      }
+      return jsonResponse(items);
+    }
+
+    if (path === "/api/labs") {
+      const country = q.get("country") || "";
+      const level = q.get("level") || "";
+      const query = (q.get("q") || "").toLowerCase();
+      const limit = Number(q.get("limit") || 10000);
+      const nodes = await nodesP();
+      let labs = nodes.filter((n) => n.type === "Lab");
+      if (country) labs = labs.filter((n) => (n.data || {}).country === country);
+      if (level) labs = labs.filter((n) => (n.data || {}).level === level);
+      if (query) {
+        labs = labs.filter((n) => {
+          const org = ((n.data || {}).organization || "").toLowerCase();
+          return n.label.toLowerCase().includes(query) || org.includes(query);
+        });
+      }
+      labs = labs.slice(0, limit);
+      return jsonResponse({ total: labs.length, items: labs.map(labPayload) });
+    }
+
+    if (path === "/api/map") {
+      const country = q.get("country") || "";
+      const level = q.get("level") || "";
+      const doc = await mapP();
+      let items = (doc.items || []).slice();
+      if (country) items = items.filter((n) => (n.data || {}).country === country);
+      if (level) items = items.filter((n) => (n.data || {}).level === level);
+      const fanned = fanMap(items);
+      return jsonResponse({
+        total: country || level ? items.length : doc.total || items.length,
+        mapped: fanned.length,
+        missing: country || level ? 0 : doc.missing || 0,
+        unique_cities: new Set(items.map((n) => (n.data.city || "") + "|" + (n.data.country || ""))).size,
+        items: fanned,
+      });
+    }
+
+    if (path === "/api/graph") {
+      const country = q.get("country") || "";
+      const level = q.get("level") || "";
+      const man = await manifest();
+      const file = (country && man.graphs[country]) || man.graphs.all;
+      const graph = await loadJson(file);
+      return jsonResponse(filterGraphLevel(graph, level));
+    }
+
+    if (path === "/api/feed") {
+      const since = q.get("since") || "";
+      const until = q.get("until") || todayIso();
+      const query = (q.get("q") || "").toLowerCase();
+      const country = q.get("country") || "";
+      const labId = q.get("lab_id") || "";
+      const source = q.get("source") || "";
+      const pubType = q.get("pub_type") || "";
+      const onlyNew = q.get("only_new") === "true";
+      const limit = Number(q.get("limit") || 100);
+      const offset = Number(q.get("offset") || 0);
+      const nodes = await nodesP();
+      const labels = new Map(nodes.map((n) => [n.id, n.label]));
+      let items = await pubs();
+      items = items.filter((p) => pubInWindow(p, since, until, false));
+      if (country) items = items.filter((p) => p.country === country);
+      if (labId) items = items.filter((p) => (p.lab_ids || []).includes(labId));
+      if (source) items = items.filter((p) => (p.sources || []).includes(source));
+      if (pubType) items = items.filter((p) => p.pub_type === pubType);
+      if (onlyNew) items = items.filter((p) => p.is_new);
+      if (query) {
+        items = items.filter((p) => {
+          const hay = (p.title + " " + (p.authors || "")).toLowerCase();
+          return hay.includes(query);
+        });
+      }
+      const page = items.slice(offset, offset + limit).map((p) => ({
+        ...p,
+        labs: (p.lab_ids || []).map((id) => ({ id, label: labels.get(id) || id })),
+      }));
+      return jsonResponse({ items: page, offset, limit });
+    }
+
+    if (path === "/api/checks/sites") {
+      const status = q.get("status") || "";
+      const country = q.get("country") || "";
+      const nodes = await nodesP();
+      const rows = [];
+      nodes.forEach((n) => {
+        if (n.type !== "Lab") return;
+        const d = n.data || {};
+        if (!d.website) return;
+        const st = d.site_status || "не проверен";
+        if (status && st !== status) return;
+        if (country && d.country !== country) return;
+        rows.push({
+          id: n.id,
+          label: n.label,
+          country: d.country,
+          website: d.website,
+          site_status: st,
+          final_url: d.final_url,
+          status_code: d.status_code,
+          content_match: d.content_match,
+          site_error: d.site_error,
+        });
+      });
+      return jsonResponse(rows);
+    }
+
+    if (path === "/api/checks/leaders") {
+      const onlyMoved = q.get("only_moved") === "true";
+      const nodes = await nodesP();
+      const rows = [];
+      nodes.forEach((n) => {
+        if (n.type !== "Individual") return;
+        const d = n.data || {};
+        if (onlyMoved && !d.possibly_moved) return;
+        rows.push({
+          id: n.id,
+          label: n.label,
+          openalex_id: d.openalex_id,
+          confidence: d.openalex_confidence,
+          orcid: d.orcid,
+          works_count: d.works_count,
+          cited_by_count: d.cited_by_count,
+          last_affiliation: d.last_affiliation,
+          possibly_moved: d.possibly_moved,
+          labs: d.labs || [],
+          status: d.openalex_status,
+        });
+      });
+      return jsonResponse(rows);
+    }
+
+    if (path === "/api/checks/duplicates" || path === "/api/checks/osint") {
+      const grouped = await findingsP();
+      let rows = [];
+      Object.keys(grouped).forEach((id) => {
+        rows = rows.concat(grouped[id] || []);
+      });
+      if (path.endsWith("/duplicates")) {
+        rows = rows.filter((r) => r.enricher === "dupes");
+        return jsonResponse(rows);
+      }
+      const enrichers = new Set([
+        "osint_contacts",
+        "osint_socials",
+        "osint_gravatar",
+        "osint_whois",
+        "osint_hudsonrock",
+        "osint_breaches",
+      ]);
+      rows = rows.filter((r) => enrichers.has(r.enricher));
+      rows.sort((a, b) => {
+        const ah = (a.kind || "").includes("hit") ? 0 : 1;
+        const bh = (b.kind || "").includes("hit") ? 0 : 1;
+        if (ah !== bh) return ah - bh;
+        return (a.created_at || "") < (b.created_at || "") ? 1 : -1;
+      });
+      return jsonResponse(rows.slice(0, 2000));
+    }
+
+    const pubMatch = path.match(/^\/api\/node\/(.+)\/publications$/);
+    if (pubMatch) {
+      const node = await nodeById(pubMatch[1]);
+      if (!node) return jsonResponse({ detail: "Node not found" }, 404);
+      if (node.type !== "Lab" && node.type !== "Individual") {
+        return jsonResponse({ detail: "Publications only for Lab or Individual" }, 400);
+      }
+      let years = Number(q.get("years") || 5);
+      const limit = Number(q.get("limit") || 500);
+      const offset = Number(q.get("offset") || 0);
+      const query = (q.get("q") || "").toLowerCase();
+      const until = todayIso();
+      const labIds = await labIdsFor(node);
+      const all = await pubs();
+      const want = new Set(labIds);
+
+      function collect(since, includeUndated) {
+        const seen = new Set();
+        const out = [];
+        for (const p of all) {
+          if (seen.has(p.id)) continue;
+          if (!(p.lab_ids || []).some((id) => want.has(id))) continue;
+          if (query) {
+            const hay = (p.title + " " + (p.authors || "")).toLowerCase();
+            if (!hay.includes(query)) continue;
+          }
+          if (since !== null && !pubInWindow(p, since, until, includeUndated)) continue;
+          seen.add(p.id);
+          out.push(p);
+        }
+        return out;
+      }
+
+      let since = years <= 0 ? null : sinceYears(years);
+      let widened = false;
+      let items = collect(since, since !== null);
+      if (since && !items.length) {
+        const allItems = collect(null, true);
+        if (allItems.length) {
+          items = allItems;
+          since = null;
+          years = 0;
+          widened = true;
+        }
+      }
+      items = sortPubs(items);
+      const dated = items.filter((p) => p.published).length;
+      const undated = items.length - dated;
+      return jsonResponse({
+        node_id: node.id,
+        label: node.label,
+        type: node.type,
+        years,
+        since: since || "",
+        until,
+        widened,
+        lab_ids: labIds,
+        total: items.length,
+        dated,
+        undated,
+        offset,
+        limit,
+        items: items.slice(offset, offset + limit),
+      });
+    }
+
+    const neighMatch = path.match(/^\/api\/node\/(.+)\/neighbors$/);
+    if (neighMatch) {
+      const id = neighMatch[1];
+      const node = await nodeById(id);
+      if (!node) return jsonResponse({ detail: "Node not found" }, 404);
+      const edges = await edgesP();
+      const nodes = await nodesP();
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      const rel = edges.filter((e) => e.source === id || e.target === id);
+      const ids = new Set([id]);
+      rel.forEach((e) => {
+        ids.add(e.source);
+        ids.add(e.target);
+      });
+      const slimKeys = [
+        "country",
+        "level",
+        "site_status",
+        "organization",
+        "openalex_id",
+        "possibly_moved",
+        "pub_count_12m",
+      ];
+      return jsonResponse({
+        nodes: [...ids].map((nid) => {
+          const n = byId.get(nid);
+          if (!n) return { id: nid, type: "", label: nid, data: {} };
+          const data = {};
+          slimKeys.forEach((k) => {
+            data[k] = (n.data || {})[k];
+          });
+          return { id: n.id, type: n.type, label: n.label, data };
+        }),
+        edges: rel,
+      });
+    }
+
+    const nodeMatch = path.match(/^\/api\/node\/(.+)$/);
+    if (nodeMatch) {
+      const node = await nodeById(nodeMatch[1]);
+      if (!node) return jsonResponse({ detail: "Node not found" }, 404);
+      const grouped = await findingsP();
+      const findings = grouped[node.id] || [];
+      const since = sinceYears(5);
+      const until = todayIso();
+      const labIds = await labIdsFor(node);
+      let publications = [];
+      if (node.type === "Lab" || node.type === "Individual") {
+        publications = await pubsForLabs(labIds, since, until, true, node.type === "Lab" ? 12 : 40);
+        if (!publications.length) {
+          publications = await pubsForLabs(labIds, null, null, true, node.type === "Lab" ? 12 : 40);
+        }
+        publications = publications.slice(0, 12);
+      }
+      return jsonResponse({
+        id: node.id,
+        type: node.type,
+        label: node.label,
+        data: node.data || {},
+        findings,
+        publications,
+        publications_total_hint: publications.length,
+      });
+    }
+
+    return jsonResponse({ detail: "not found" }, 404);
+  }
+
+  const orig = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    const url = typeof input === "string" ? input : input && input.url;
+    if (url && (url.startsWith("/api/") || url.includes("://") && new URL(url).pathname.startsWith("/api/"))) {
+      const path = url.startsWith("/api/") ? url : new URL(url).pathname + new URL(url).search;
+      return handle(path, init).catch((err) =>
+        jsonResponse({ detail: String(err && err.message ? err.message : err) }, 500)
+      );
+    }
+    return orig(input, init);
+  };
+})();

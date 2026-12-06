@@ -21,6 +21,19 @@ cd ..
 
 Откроется http://127.0.0.1:8765 — вкладки Граф, Лента, Сайты, Руководители, Дубли, Сводка.
 
+## GitHub Pages
+
+Статический снимок того же интерфейса (без энричеров: они ходят в сеть и пишут в базу).
+
+```bash
+.venv/bin/python -m hci_osint export-pages --out docs
+```
+
+В репозитории: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `docs`**.
+Сайт: https://lilalogos.github.io/hci-osint/
+
+Локальная проверка снимка: `python3 -m http.server 8766 -d docs` и открыть http://127.0.0.1:8766/
+
 Снимок данных: [Release data-2026-11-23](https://github.com/Lilalogos/hci-osint/releases/tag/data-2026-11-23) (`hci.db.xz`, `flowsint_graph.json`).
 
 Либо прогон с нуля:

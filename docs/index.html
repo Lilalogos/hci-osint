@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HCI OSINT</title>
+  <link rel="stylesheet" href="static/styles.css?v=fcose3" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+  <script src="https://unpkg.com/layout-base/layout-base.js"></script>
+  <script src="https://unpkg.com/cose-base/cose-base.js"></script>
+  <script src="https://unpkg.com/cytoscape-fcose@2.1.0/cytoscape-fcose.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">HCI OSINT</div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="graph" class="active">Граф</button>
+      <button data-tab="map">Карта</button>
+      <button data-tab="feed">Лента</button>
+      <button data-tab="sites">Сайты</button>
+      <button data-tab="leaders">Руководители</button>
+      <button data-tab="dupes">Дубли</button>
+      <button data-tab="osint">OSINT</button>
+      <button data-tab="summary">Сводка</button>
+    </nav>
+    <div class="header-actions">
+      <a class="btn ghost" href="static/network/index.html" title="Force-граф лабораторий HCI (demo)">Network</a>
+      <span class="data-stamp" id="dataStamp" title="Время последнего обновления данных"></span>
+      <button type="button" class="btn ghost" id="refreshBtn" title="Обновить ленту и статусы сайтов">Обновить</button>
+      <div class="status" id="jobStatus"></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- GRAPH -->
+    <section id="tab-graph" class="tab active">
+      <aside class="sidebar">
+        <div class="panel">
+          <label>Поиск</label>
+          <input id="searchInput" type="search" placeholder="лаборатория, человек, вуз…" />
+          <div id="searchResults" class="list"></div>
+        </div>
+        <div class="panel">
+          <label>Страна</label>
+          <select id="countrySelect"><option value="">все</option></select>
+          <label>Уровень</label>
+          <select id="levelSelect">
+            <option value="">все</option>
+            <option>Лаборатория / группа</option>
+            <option>Центр / институт / подразделение</option>
+          </select>
+          <div class="topic-switch-row">
+            <span class="topic-switch-label">Темы</span>
+            <button type="button" class="topic-switch" id="topicsToggle" role="switch" aria-checked="false" title="Показать тематическую раскраску и связи SAME_TOPIC">
+              <span class="topic-switch-track"><span class="topic-switch-knob"></span></span>
+              <span class="topic-switch-state" id="topicsToggleState">выкл</span>
+            </button>
+          </div>
+          <div id="topicControls" class="topic-controls" hidden>
+            <label>Тема</label>
+            <select id="topicSelect"><option value="">все</option></select>
+            <label class="check-row"><input type="checkbox" id="colorByTopic" checked /> цвет по primary</label>
+          </div>
+          <div class="view-toggle" role="group" aria-label="Вид">
+            <button type="button" class="btn ghost view-btn active" data-view="web" id="viewWebBtn" title="Сеть организаций — паутины по городам">Паутина</button>
+            <button type="button" class="btn ghost view-btn" data-view="list" id="viewListBtn">Список</button>
+          </div>
+          <button id="loadGraphBtn" class="btn">Загрузить</button>
+        </div>
+        <div class="panel" id="edgePanel" hidden>
+          <h3 id="edgeTitle">Связь</h3>
+          <div class="muted" id="edgeKind"></div>
+          <p class="edge-desc" id="edgeDesc"></p>
+          <div id="edgeProps" class="props"></div>
+          <div class="btn-row">
+            <button type="button" class="btn" id="edgeSrcBtn">Источник</button>
+            <button type="button" class="btn" id="edgeTgtBtn">Цель</button>
+          </div>
+        </div>
+        <div class="panel" id="nodePanel" hidden>
+          <h3 id="nodeTitle"></h3>
+          <div class="muted" id="nodeType"></div>
+          <div id="nodeProps" class="props"></div>
+          <div class="btn-row" id="enrichBtns"></div>
+          <h4>Находки</h4>
+          <div id="nodeFindings" class="list"></div>
+          <div class="btn-row" id="pubsHeadRow">
+            <h4 style="margin:0;flex:1">Публикации</h4>
+            <button type="button" class="btn ghost" id="btnAllPubs" hidden>Все за 5 лет</button>
+          </div>
+          <div id="nodePubs" class="list"></div>
+        </div>
+      </aside>
+      <div class="graph-wrap" id="graphView">
+        <div id="cy" class="graph"></div>
+        <aside id="graphLegend" class="graph-legend" aria-label="Легенда графа">
+          <button type="button" class="legend-toggle" id="legendToggle" aria-expanded="true">Легенда</button>
+          <div class="legend-body" id="legendBody"></div>
+        </aside>
+      </div>
+      <div class="list-view" id="listView" hidden>
+        <div class="toolbar list-toolbar">
+          <input id="listQ" type="search" placeholder="фильтр по названию / городу / вузу…" />
+          <span class="muted" id="listCount"></span>
+        </div>
+        <div class="table-wrap">
+          <table id="labsListTable">
+            <thead>
+              <tr>
+                <th>Лаборатория</th>
+                <th>Организация</th>
+                <th>Страна</th>
+                <th>Город</th>
+                <th>Уровень</th>
+                <th>Сайт</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAP -->
+    <section id="tab-map" class="tab">
+      <div class="toolbar">
+        <select id="mapCountry"><option value="">все страны</option></select>
+        <select id="mapLevel">
+          <option value="">все уровни</option>
+          <option>Лаборатория / группа</option>
+          <option>Центр / институт / подразделение</option>
+        </select>
+        <button id="mapLoad" class="btn">Показать на карте</button>
+        <button id="mapGeocode" class="btn ghost" title="Уточнить координаты городов через OpenStreetMap">Уточнить геокодинг</button>
+        <span class="muted" id="mapStatus"></span>
+      </div>
+      <div id="labMap" class="lab-map"></div>
+    </section>
+
+    <!-- FEED -->
+    <section id="tab-feed" class="tab">
+      <div class="toolbar">
+        <input id="feedQ" type="search" placeholder="поиск по названию / авторам" />
+        <select id="feedCountry"><option value="">страна</option></select>
+        <select id="feedYears" title="Период">
+          <option value="1">1 год</option>
+          <option value="2">2 года</option>
+          <option value="3">3 года</option>
+          <option value="5" selected>5 лет</option>
+          <option value="0">все даты</option>
+        </select>
+        <select id="feedSource">
+          <option value="">источник</option>
+          <option>openalex</option>
+          <option>dblp</option>
+          <option>arxiv</option>
+          <option>rss</option>
+          <option>site_crawl</option>
+          <option>openalex_affiliation</option>
+        </select>
+        <select id="feedType">
+          <option value="">тип</option>
+          <option value="статья">статья</option>
+          <option value="препринт">препринт</option>
+          <option value="новость">новость</option>
+        </select>
+        <label class="check"><input type="checkbox" id="feedNew" /> только новое</label>
+        <button id="feedLoad" class="btn">Обновить</button>
+        <span class="muted" id="feedCoverage"></span>
+        <span class="muted" id="feedCount"></span>
+      </div>
+      <div id="feedList" class="feed"></div>
+      <button id="feedMore" class="btn ghost" hidden>Ещё</button>
+    </section>
+
+    <!-- SITES -->
+    <section id="tab-sites" class="tab">
+      <div class="toolbar">
+        <select id="siteStatus">
+          <option value="">статус</option>
+          <option>жив</option>
+          <option>редирект</option>
+          <option>смена домена</option>
+          <option>мёртв</option>
+          <option>ошибка</option>
+          <option>не проверен</option>
+        </select>
+        <select id="siteCountry"><option value="">страна</option></select>
+        <button id="sitesLoad" class="btn">Показать</button>
+      </div>
+      <div class="table-wrap"><table id="sitesTable"><thead>
+        <tr><th>Лаборатория</th><th>Страна</th><th>Статус</th><th>URL</th><th>Итоговый</th><th>Код</th></tr>
+      </thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- LEADERS -->
+    <section id="tab-leaders" class="tab">
+      <div class="toolbar">
+        <label class="check"><input type="checkbox" id="leadersMoved" /> только возможный переезд</label>
+        <button id="leadersLoad" class="btn">Показать</button>
+      </div>
+      <div class="table-wrap"><table id="leadersTable"><thead>
+        <tr><th>Имя</th><th>OpenAlex</th><th>Увер.</th><th>Работ</th><th>Аффилиация</th><th>Переезд</th></tr>
+      </thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- DUPES -->
+    <section id="tab-dupes" class="tab">
+      <div class="toolbar"><button id="dupesLoad" class="btn">Показать</button></div>
+      <div class="table-wrap"><table id="dupesTable"><thead>
+        <tr><th>Узел</th><th>Тип</th><th>Значение</th><th>Увер.</th></tr>
+      </thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- OSINT -->
+    <section id="tab-osint" class="tab">
+      <div class="toolbar">
+        <button id="osintLoad" class="btn">Показать находки</button>
+        <button class="btn" data-enrich-all="osint_contacts">Контакты с сайтов</button>
+        <button class="btn" data-enrich-all="osint_socials">Соцсети</button>
+        <button class="btn" data-enrich-all="osint_whois">WHOIS</button>
+        <button class="btn" data-enrich-all="osint_hudsonrock">Hudson Rock</button>
+        <button class="btn" data-enrich-all="osint_breaches">HIBP/Dehashed</button>
+        <button class="btn" data-enrich-all="osint_gravatar">Gravatar</button>
+      </div>
+      <div class="osint-guide" id="osintGuide">
+        <h3>Как Flowsint соотносится с нашим OSINT</h3>
+        <div class="osint-prose">
+          <p>
+            Flowsint мыслит расследование как граф сущностей: сайт, домен, почта, телефон,
+            человек, организация, IP. К каждой сущности прилагается набор <em>обогатителей</em> —
+            небольших модулей, которые тянут связанные факты из открытых источников и
+            дорисовывают рёбра на схеме.
+          </p>
+          <p>
+            В HCI OSINT мы идём тем же путём, но под задачу каталога лабораторий.
+            Уже закрыт «человеческий» контур вокруг контактов: с сайтов снимаются адреса
+            и телефоны, для почты доступны Gravatar, Hudson Rock и проверка утечек
+            (HIBP / Dehashed), для ников — пробы соцсетей и при желании Maigret или Sherlock.
+            Для доменов есть WHOIS; жив ли сайт лаборатории — отдельная проверка.
+            Руководителей мы сопоставляем с OpenAlex и связываем соавторов.
+          </p>
+          <p>
+            Пока слабее проработан «сетевой» контур Flowsint: DNS и SSL, поддомены,
+            технологический профиль сайта, трекеры, оператор телефона, а также выход
+            от организации к её доменам и ASN. Крипто-модули нам не нужны.
+            Имеет смысл наращивать дальше именно инфраструктурный слой домена и сайта —
+            он лучше всего стыкуется с уже собранными лабораториями и их веб-адресами.
+          </p>
+          <ul class="osint-status-list">
+            <li><span class="badge alive">готово</span> почта, соцсети / username, утечки, Gravatar, Hudson Rock</li>
+            <li><span class="badge warn">частично</span> сайт и домен (статус, WHOIS, контакты с HTML; без DNS/SSL/tech)</li>
+            <li><span class="badge warn">частично</span> человек (OpenAlex и соавторы; мало «личных» доменов)</li>
+            <li><span class="badge dead">впереди</span> организация → домены / ASN, IP, carrier для телефонов</li>
+          </ul>
+          <p>
+            В карточке узла и в таблице ниже у полей стоит значок <em>?</em> —
+            наведите, чтобы увидеть справку.
+          </p>
+          <details class="osint-glossary">
+            <summary>
+              <span class="gloss-chevron" aria-hidden="true">›</span>
+              Справка: поля, находки, энричеры
+              <span class="gloss-action">раскрыть</span>
+            </summary>
+            <div id="osintGlossary"></div>
+          </details>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="osintTable"><thead>
+        <tr><th>Узел</th><th>Энричер</th><th>Тип</th><th>Значение</th><th>Увер.</th></tr>
+      </thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- SUMMARY -->
+    <section id="tab-summary" class="tab">
+      <div id="summaryCards" class="cards"></div>
+      <div class="toolbar">
+        <button class="btn" data-enrich-all="links">Проверить сайты</button>
+        <button class="btn" data-enrich-all="openalex">OpenAlex</button>
+        <button class="btn" data-enrich-all="pubs_openalex">Публикации OA</button>
+        <button class="btn" data-enrich-all="dupes">Дубли</button>
+      </div>
+      <pre id="summaryJson" class="code"></pre>
+    </section>
+  </main>
+
+  <div id="appModal" class="modal" hidden>
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h3 id="modalTitle">Детали</h3>
+        <button type="button" class="icon-btn" id="modalClose" aria-label="Закрыть">×</button>
+      </div>
+      <div class="muted" id="modalSub"></div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="btn-row" id="modalActions"></div>
+    </div>
+  </div>
+
+  <script src="static/pages-api.js"></script>
+  <script src="static/app.js?v=feed5y"></script>
+</body>
+</html>

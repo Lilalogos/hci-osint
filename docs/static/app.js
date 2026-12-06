@@ -1,0 +1,2066 @@
+/* HCI OSINT frontend */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const COLORS = {
+  Lab: "#3b82f6",
+  Organization: "#8b5cf6",
+  Individual: "#22c55e",
+  Website: "#e6c07b",
+  Domain: "#f07178",
+  Location: "#7fd99a",
+  Document: "#94a3b8",
+  Email: "#fb923c",
+  Phone: "#f472b6",
+  SocialAccount: "#38bdf8",
+  Username: "#c084fc",
+};
+
+const TYPE_LABELS = {
+  Lab: "Лаборатория",
+  Organization: "Организация",
+  Individual: "Человек",
+  Website: "Сайт",
+  Domain: "Домен",
+  Location: "Локация",
+  Document: "Документ",
+  Email: "Email",
+  Phone: "Телефон",
+  SocialAccount: "Соцсеть",
+  Username: "Username",
+};
+
+/** Hover help for node fields, findings, enrichers (shared with OSINT glossary). */
+const NODE_TYPE_HELP = {
+  Lab: "Лаборатория / группа / центр HCI из каталога Excel.",
+  Organization: "Вуз, институт или организация, к которой относится лаборатория.",
+  Individual: "Человек (обычно руководитель / PI), связанный с лабораторией ребром LEADS.",
+  Website: "Веб-страница лаборатории.",
+  Domain: "Домен сайта (например uni.edu) — для WHOIS и OSINT.",
+  Email: "Адрес почты, найденный на сайте или через OSINT.",
+  Phone: "Телефон, найденный на сайте лаборатории.",
+  SocialAccount: "Профиль в соцсети, привязанный к username / человеку.",
+  Username: "Ник для проверки в соцсетях и утечках.",
+  Location: "Город или страна как узел географии.",
+  Document: "Публикация или документ в графе.",
+};
+
+const FIELD_HELP = {
+  тема: "HCI-тема лаборатории (primary_tag) из словаря тем + OpenAlex. Доп. теги через «·».",
+  organization: "Название вуза / организации из исходного каталога.",
+  country: "Страна лаборатории (как в Excel).",
+  city: "Город лаборатории.",
+  level: "Уровень: лаборатория/группа или центр/институт.",
+  topic: "Свободное описание тематики из Excel (сырой текст, не тег).",
+  website: "URL сайта лаборатории из каталога.",
+  site_status: "Результат проверки сайта: жив / мёртв / редирект / ошибка / смена домена.",
+  final_url: "Куда реально ведёт сайт после редиректов.",
+  openalex_id: "ID автора в OpenAlex — академический профиль учёного.",
+  orcid: "ORCID исследователя, если найден через OpenAlex.",
+  works_count: "Число работ, связанных с этим узлом в нашей БД / OpenAlex.",
+  last_affiliation: "Последняя аффилиация человека по данным OpenAlex.",
+  possibly_moved: "true, если аффилиация OpenAlex не совпадает с вузом лаборатории (возможный переезд).",
+  pub_count_12m: "Сколько публикаций лаборатории за последние 12 месяцев попало в ленту.",
+  content_match: "Насколько контент финального URL похож на ожидания (проверка сайта).",
+  tags: "Список HCI-тегов лаборатории (до 3).",
+  primary_tag: "Главная HCI-тема лаборатории.",
+  tag_confidence: "Уверенность tagger’а по каждому тегу (0–1).",
+};
+
+const FINDING_HELP = {
+  openalex_match:
+    "Сопоставление человека с автором OpenAlex. Ссылка = успех; not_found = в этом прогоне не нашли (старые записи могут остаться).",
+  affiliation_drift:
+    "Аффилиация в OpenAlex расходится с организацией лаборатории — возможный переезд.",
+  social_account:
+    "Найденный профиль в соцсети по username. Уверенность часто ~60%: эвристика, проверяйте вручную.",
+  social_link: "Ссылка на соцсеть, вытащенная с HTML сайта лаборатории.",
+  email: "Email, извлечённый со страниц сайта лаборатории.",
+  phone: "Телефон, извлечённый со страниц сайта.",
+  gravatar: "Найден аватар/профиль Gravatar по хешу email.",
+  whois: "WHOIS-данные домена (регистратор, даты, контакты registrant).",
+  whois_error: "WHOIS не удалось получить (сеть, rate-limit, приватность).",
+  hudsonrock_hit:
+    "Совпадение в Hudson Rock (stealer-логи): email/username/домен светился в инфе. Красный hit в таблице OSINT.",
+  hudsonrock_clean: "В Hudson Rock совпадений нет — «чисто» для этого идентификатора.",
+  breach_hit:
+    "Email/username найден в утечках (HIBP и/или Dehashed). Красный hit — сигнал риска, не приговор.",
+  breach_clean: "В HIBP/Dehashed совпадений нет (нужны API-ключи).",
+  shared_leader:
+    "Один человек указан руководителем нескольких лабораторий (возможные дубли или сеть групп).",
+  fuzzy_name: "Похожие названия лабораторий — кандидат в дубликаты.",
+  coauthor: "Связь соавторства по публикациям OpenAlex.",
+  site_status: "Зафиксирован статус проверки сайта.",
+  pubs_fetched: "Сколько публикаций скачано энричером.",
+  lab_tags: "Лаборатории проставлены HCI-теги (словарь тем + OpenAlex).",
+};
+
+const ENRICHER_HELP = {
+  openalex: "Ищет человека в OpenAlex по имени и аффилиации.",
+  coauthors: "Строит рёбра COAUTHOR между людьми/лабами по совместным работам.",
+  pubs_openalex: "Тянет публикации лаборатории/автора из OpenAlex.",
+  osint_socials: "Пробует username в соцсетях (и опционально Maigret/Sherlock).",
+  osint_contacts: "Парсит email/телефон/соцссылки с HTML сайтов лаб.",
+  osint_whois: "WHOIS по доменам.",
+  osint_hudsonrock: "Проверка email/username/домена в stealer-логах Hudson Rock.",
+  osint_breaches: "Проверка утечек через HIBP / Dehashed (нужны ключи).",
+  osint_gravatar: "Ищет Gravatar по email.",
+  links: "Проверяет, жив ли сайт лаборатории.",
+  dupes: "Ищет дубли и общих руководителей.",
+  topics: "Размечает лаборатории HCI-темами и рёбрами SAME_TOPIC.",
+};
+
+const OSINT_COLUMN_HELP = {
+  Узел: "ID узла графа, к которому относится находка. Клик открывает карточку.",
+  Энричер: "Модуль, который сделал находку (osint_*, openalex, dupes…).",
+  Тип: "Вид находки. Красный badge = hit (утечка/stealer); зелёный = clean; без цвета = обычный факт.",
+  Значение: "Что именно нашли: URL, email, краткое описание hit’а.",
+  "Увер.": "Уверенность энричера 0–100%. Для соцсетей часто эвристика (~60%).",
+};
+
+function helpTip(text) {
+  if (!text) return "";
+  const tip = escapeHtml(text);
+  return `<button type="button" class="help-hint" data-tip="${tip}" aria-label="Справка" tabindex="0" onclick="event.preventDefault()">?</button>`;
+}
+
+function helpLabel(key, label) {
+  const tip = FIELD_HELP[key] || FINDING_HELP[key] || ENRICHER_HELP[key] || "";
+  return `${escapeHtml(label || key)}${helpTip(tip)}`;
+}
+
+const DEFAULT_VISIBLE_TYPES = new Set(["Lab", "Organization", "Individual"]);
+
+/** Edge types that form the community graph (shown by default). */
+const COMMUNITY_EDGE_TYPES = new Set([
+  "PART_OF",
+  "LEADS",
+  "COAUTHOR",
+  "POSSIBLE_DUPLICATE",
+  "SAME_CITY",
+  "SAME_DOMAIN",
+  "SHARED_LEADER",
+  "SIMILAR_NAME",
+  "SAME_TOPIC",
+]);
+
+/** HCI topic taxonomy (filled from /api/topics). */
+let TOPIC_COLORS = {};
+let TOPIC_LABELS = {};
+let TOPIC_TAGS = [];
+/** Master themes layer: OFF by default. */
+let topicsEnabled = false;
+let colorByTopic = true;
+
+/** web = паутина, list = таблица */
+let graphViewMode = "web";
+
+const EDGE_INFO = {
+  PART_OF: {
+    title: "Входит в организацию",
+    desc: "Лаборатория или подразделение относится к вузу / институту / организации.",
+  },
+  LEADS: {
+    title: "Руководит",
+    desc: "Человек указан как руководитель (директор, head, PI) этой лаборатории.",
+  },
+  HAS_WEBSITE: {
+    title: "Есть сайт",
+    desc: "У лаборатории есть веб-страница; стрелка ведёт к узлу сайта.",
+  },
+  ON_DOMAIN: {
+    title: "На домене",
+    desc: "Сайт размещён на этом домене (например, uni.edu).",
+  },
+  LOCATED_IN: {
+    title: "Расположена в",
+    desc: "Связь с городом или страной (география лаборатории).",
+  },
+  IN_CITY: {
+    title: "В городе",
+    desc: "Лаборатория или организация находится в указанном городе.",
+  },
+  IN_COUNTRY: {
+    title: "В стране",
+    desc: "Лаборатория или организация относится к указанной стране.",
+  },
+  COAUTHOR: {
+    title: "Соавторы",
+    desc: "Два руководителя / лаборатории вместе фигурируют в недавних публикациях (OpenAlex).",
+  },
+  POSSIBLE_DUPLICATE: {
+    title: "Возможный дубликат",
+    desc: "Похожие названия лабораторий или общие руководители — стоит проверить вручную.",
+  },
+  SAME_CITY: {
+    title: "Один город",
+    desc: "Организации связаны через лаборатории в одном городе — географический кластер.",
+  },
+  SAME_DOMAIN: {
+    title: "Общий домен",
+    desc: "Лаборатории организаций сидят на одном веб-домене.",
+  },
+  SHARED_LEADER: {
+    title: "Общий руководитель",
+    desc: "Один человек руководит лабораториями в разных организациях.",
+  },
+  SIMILAR_NAME: {
+    title: "Похожие названия",
+    desc: "Названия организаций похожи (возможные дубликаты или родственные структуры).",
+  },
+  SAME_TOPIC: {
+    title: "Общая тема",
+    desc: "Лаборатории пересекаются по HCI-тегам (словарь тем + OpenAlex concepts).",
+  },
+  AUTHORED: {
+    title: "Авторство",
+    desc: "Связь человека с публикацией / работой.",
+  },
+  HAS_EMAIL: {
+    title: "Email",
+    desc: "Найденный адрес электронной почты, связанный с узлом.",
+  },
+  HAS_PHONE: {
+    title: "Телефон",
+    desc: "Найденный телефонный номер, связанный с узлом.",
+  },
+  HAS_SOCIAL: {
+    title: "Соцсеть",
+    desc: "Аккаунт в социальной сети или на профессиональной платформе.",
+  },
+  HAS_USERNAME: {
+    title: "Username",
+    desc: "Обнаруженный ник / username, связанный с узлом.",
+  },
+  BREACHED: {
+    title: "Утечка / breach",
+    desc: "Связь с находкой об утечке данных (OSINT).",
+  },
+};
+
+let cy = null;
+let feedOffset = 0;
+const FEED_PAGE = 200;
+let labsListCache = [];
+let labMap = null;
+let labMapLayer = null;
+// По умолчанию показываем только лаборатории и организации
+const hiddenTypes = new Set(
+  Object.keys(TYPE_LABELS).filter((t) => !DEFAULT_VISIBLE_TYPES.has(t))
+);
+
+// ---- tabs ----
+$$("#tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    $$("#tabs button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    $$(".tab").forEach((t) => t.classList.remove("active"));
+    $(`#tab-${btn.dataset.tab}`).classList.add("active");
+    if (btn.dataset.tab === "summary") loadSummary();
+    if (btn.dataset.tab === "feed" && !$("#feedList").children.length) loadFeed(true);
+    if (btn.dataset.tab === "osint") loadOsint();
+    if (btn.dataset.tab === "map") {
+      // Recreate/refresh after tab becomes visible (Leaflet needs non-zero size)
+      setTimeout(() => {
+        loadMap();
+        setTimeout(() => labMap && labMap.invalidateSize(), 120);
+      }, 40);
+    }
+    location.hash = btn.dataset.tab;
+  });
+});
+if (location.hash) {
+  const t = location.hash.slice(1);
+  const btn = $(`#tabs button[data-tab="${t}"]`);
+  if (btn) btn.click();
+}
+
+// ---- cytoscape ----
+function initCy() {
+  cy = cytoscape({
+    container: $("#cy"),
+    style: [
+      {
+        selector: "node",
+        style: {
+          label: "",
+          "background-color": "data(color)",
+          color: "#e2e8f0",
+          "font-size": 10,
+          "font-weight": 500,
+          "text-wrap": "wrap",
+          "text-max-width": 120,
+          "text-valign": "bottom",
+          "text-margin-y": 8,
+          "text-outline-width": 3,
+          "text-outline-color": "#0f172a",
+          "text-opacity": 0,
+          width: 20,
+          height: 20,
+          "border-width": 2,
+          "border-color": "rgba(196, 181, 253, 0.55)",
+          "overlay-padding": 6,
+          "overlay-opacity": 0,
+        },
+      },
+      {
+        selector: 'node[type = "Lab"]',
+        style: {
+          shape: "ellipse",
+          width: 18,
+          height: 18,
+          "background-color": "#3b82f6",
+          "border-color": "#93c5fd",
+        },
+      },
+      {
+        selector: 'node[type = "Organization"]',
+        style: {
+          shape: "round-rectangle",
+          width: 28,
+          height: 28,
+          "font-size": 11,
+          "font-weight": 700,
+          "background-color": "#8b5cf6",
+          "border-width": 2.5,
+          "border-color": "#ddd6fe",
+        },
+      },
+      {
+        selector: 'node[type = "Individual"]',
+        style: {
+          shape: "ellipse",
+          width: 12,
+          height: 12,
+          "font-size": 8,
+          "background-color": "#22c55e",
+          "border-color": "#86efac",
+        },
+      },
+      {
+        selector: "node:selected",
+        style: {
+          "border-width": 3,
+          "border-color": "#ffffff",
+          "z-index": 20,
+        },
+      },
+      {
+        selector: "node.dimmed",
+        style: { opacity: 0.15 },
+      },
+      {
+        selector: "node.highlight",
+        style: {
+          opacity: 1,
+          "border-width": 3,
+          "border-color": "#f5f3ff",
+          "z-index": 15,
+        },
+      },
+      {
+        selector: "edge",
+        style: {
+          width: 1.2,
+          "line-color": "#64748b",
+          "target-arrow-color": "#64748b",
+          "target-arrow-shape": "none",
+          "curve-style": "bezier",
+          "control-point-step-size": 40,
+          label: "",
+          events: "yes",
+          opacity: 0.35,
+        },
+      },
+      {
+        selector: 'edge[type = "PART_OF"]',
+        style: {
+          width: 1.6,
+          "line-color": "#a78bfa",
+          "target-arrow-shape": "triangle",
+          "target-arrow-color": "#a78bfa",
+          "arrow-scale": 0.7,
+          opacity: 0.45,
+        },
+      },
+      {
+        selector: 'edge[type = "LEADS"]',
+        style: {
+          width: 1.2,
+          "line-color": "#c4b5fd",
+          "target-arrow-shape": "triangle",
+          "target-arrow-color": "#c4b5fd",
+          "arrow-scale": 0.65,
+          opacity: 0.4,
+        },
+      },
+      {
+        selector: "edge:selected, edge.highlight",
+        style: {
+          width: 2.8,
+          "line-color": "#e9d5ff",
+          "target-arrow-color": "#e9d5ff",
+          opacity: 0.95,
+          "z-index": 999,
+        },
+      },
+      {
+        selector: "edge.dimmed",
+        style: { opacity: 0.05 },
+      },
+      {
+        selector: 'edge[type = "COAUTHOR"]',
+        style: {
+          "line-color": "#f0abfc",
+          width: 2,
+          opacity: 0.5,
+        },
+      },
+      {
+        selector: 'edge[type = "POSSIBLE_DUPLICATE"]',
+        style: {
+          "line-color": "#fb7185",
+          width: 1.2,
+          "line-style": "dashed",
+          opacity: 0.35,
+        },
+      },
+      {
+        selector: 'edge[type = "SAME_CITY"]',
+        style: {
+          "line-color": "#475569",
+          width: 1,
+          opacity: 0.22,
+        },
+      },
+      {
+        selector: 'edge[type = "SAME_DOMAIN"]',
+        style: {
+          "line-color": "#818cf8",
+          width: 1.5,
+          opacity: 0.4,
+        },
+      },
+      {
+        selector: 'edge[type = "SHARED_LEADER"]',
+        style: {
+          "line-color": "#e879f9",
+          width: 2,
+          opacity: 0.5,
+        },
+      },
+      {
+        selector: 'edge[type = "SIMILAR_NAME"]',
+        style: {
+          "line-color": "#6366f1",
+          width: 1,
+          "line-style": "dashed",
+          opacity: 0.25,
+        },
+      },
+      {
+        selector: 'edge[type = "SAME_TOPIC"]',
+        style: {
+          "line-color": "#fbbf24",
+          width: 1.4,
+          opacity: 0.4,
+        },
+      },
+    ],
+    layout: { name: "preset", fit: true },
+    wheelSensitivity: 0.25,
+    minZoom: 0.15,
+    maxZoom: 3.5,
+  });
+
+  cy.on("tap", "node", (evt) => {
+    evt.stopPropagation();
+    const node = evt.target;
+    hideEdgePanel();
+    highlightNeighborhood(node);
+    showNode(node.id());
+  });
+  cy.on("dbltap", "node", (evt) => {
+    expandNode(evt.target.id());
+  });
+  cy.on("tap", "edge", (evt) => {
+    evt.stopPropagation();
+    showEdge(evt.target);
+  });
+  cy.on("tap", (evt) => {
+    if (evt.target === cy) {
+      cy.$("edge:selected").unselect();
+      clearNeighborhoodHighlight();
+      hideEdgePanel();
+    }
+  });
+  cy.on("mouseover", "node", (evt) => {
+    const node = evt.target;
+    node.style("label", "data(label)");
+    node.style("text-opacity", 1);
+    node.style("z-index", 999);
+  });
+  cy.on("mouseout", "node", () => {
+    updateLabelDensity();
+  });
+  cy.on("zoom pan", () => updateLabelDensity());
+  buildLegend();
+}
+
+function highlightNeighborhood(node) {
+  if (!cy) return;
+  const hood = node.closedNeighborhood();
+  cy.batch(() => {
+    cy.elements().addClass("dimmed").removeClass("highlight");
+    hood.removeClass("dimmed").addClass("highlight");
+    node.connectedEdges().addClass("highlight");
+  });
+}
+
+function clearNeighborhoodHighlight() {
+  if (!cy) return;
+  cy.elements().removeClass("dimmed highlight");
+}
+
+function buildLegend() {
+  const body = $("#legendBody");
+  if (!body) return;
+  body.innerHTML = "";
+  const types = ["Lab", "Organization", "Individual"];
+  types.forEach((type) => {
+    const color = COLORS[type];
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "legend-item" + (hiddenTypes.has(type) ? " off" : "");
+    btn.dataset.type = type;
+    btn.innerHTML = `<span class="legend-dot" style="background:${color}"></span><span>${TYPE_LABELS[type] || type}</span>`;
+    btn.onclick = () => toggleLegendType(type, btn);
+    body.appendChild(btn);
+  });
+  if (topicsEnabled && TOPIC_TAGS.length) {
+    const sep = document.createElement("div");
+    sep.className = "legend-hint";
+    sep.textContent = "Темы — клик: только эта тема:";
+    body.appendChild(sep);
+    const activeTopic = ($("#topicSelect")?.value || "").trim();
+    const present = new Set();
+    if (cy) {
+      cy.nodes('[type = "Lab"]').forEach((n) => {
+        const t = n.data("primary_tag");
+        if (t) present.add(t);
+        const tags = n.data("tags") || [];
+        if (Array.isArray(tags)) tags.forEach((x) => present.add(x));
+      });
+    }
+    TOPIC_TAGS.filter((t) => present.has(t) || present.size === 0).forEach((tag) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className =
+        "legend-item legend-topic" + (activeTopic === tag ? " active" : "") +
+        (activeTopic && activeTopic !== tag ? " off" : "");
+      btn.dataset.topic = tag;
+      btn.title =
+        activeTopic === tag
+          ? "Сбросить фильтр темы"
+          : `Оставить только «${TOPIC_LABELS[tag] || tag}»`;
+      btn.innerHTML = `<span class="legend-dot" style="background:${
+        TOPIC_COLORS[tag] || "#94a3b8"
+      }"></span><span>${TOPIC_LABELS[tag] || tag}</span>`;
+      btn.onclick = () => selectTopicFromLegend(tag);
+      body.appendChild(btn);
+    });
+  }
+  const hint = document.createElement("div");
+  hint.className = "legend-hint";
+  hint.textContent = topicsEnabled
+    ? "Клик по теме в легенде фильтрует граф. Повторный клик — сброс."
+    : "Круг = лаб / человек · квадрат = организация. Включите «Темы» для раскраски.";
+  body.appendChild(hint);
+  const toggle = $("#legendToggle");
+  if (toggle) {
+    toggle.onclick = () => {
+      const box = $("#graphLegend");
+      box.classList.toggle("collapsed");
+      toggle.setAttribute("aria-expanded", String(!box.classList.contains("collapsed")));
+    };
+  }
+}
+
+function toggleLegendType(type, btn) {
+  if (hiddenTypes.has(type)) {
+    hiddenTypes.delete(type);
+    btn.classList.remove("off");
+  } else {
+    hiddenTypes.add(type);
+    btn.classList.add("off");
+  }
+  applyLegendFilter();
+  // Relayout visible subset so the graph doesn't stay as a broken sausage
+  if (cy && cy.nodes(":visible").length > 0) {
+    applyLayout();
+  }
+}
+
+function applyLegendFilter() {
+  if (!cy) return;
+  const topicFilter =
+    topicsEnabled ? ($("#topicSelect")?.value || "").trim() : "";
+  cy.batch(() => {
+    cy.nodes().forEach((n) => {
+      const t = n.data("type");
+      let show = !hiddenTypes.has(t);
+      if (show && topicFilter && t === "Lab") {
+        const tags = n.data("tags") || [];
+        const primary = n.data("primary_tag");
+        const hit =
+          primary === topicFilter ||
+          (Array.isArray(tags) && tags.includes(topicFilter));
+        show = hit;
+      }
+      if (show && topicFilter && (t === "Organization" || t === "Individual")) {
+        show = true;
+      }
+      n.style("display", show ? "element" : "none");
+    });
+    if (topicFilter) {
+      cy.nodes().forEach((n) => {
+        const t = n.data("type");
+        if (t !== "Organization" && t !== "Individual") return;
+        if (n.style("display") === "none") return;
+        const hasVisibleLab = n.connectedEdges().some((e) => {
+          const other = e.source().id() === n.id() ? e.target() : e.source();
+          return (
+            other.data("type") === "Lab" && other.style("display") !== "none"
+          );
+        });
+        if (!hasVisibleLab) n.style("display", "none");
+      });
+    }
+    cy.edges().forEach((e) => {
+      const src = e.source();
+      const tgt = e.target();
+      const endsHidden =
+        src.style("display") === "none" || tgt.style("display") === "none";
+      const et = e.data("type");
+      const isCommunity = COMMUNITY_EDGE_TYPES.has(et);
+      // SAME_TOPIC only when themes layer is on
+      const topicEdgeOk = et !== "SAME_TOPIC" || topicsEnabled;
+      e.style(
+        "display",
+        !endsHidden && isCommunity && topicEdgeOk ? "element" : "none"
+      );
+    });
+  });
+  applyTopicColors();
+}
+
+function applyTopicColors() {
+  if (!cy) return;
+  const on =
+    topicsEnabled &&
+    colorByTopic &&
+    ($("#colorByTopic")?.checked !== false);
+  cy.batch(() => {
+    cy.nodes('[type = "Lab"]').forEach((lab) => {
+      if (on) {
+        const tag = lab.data("primary_tag");
+        const c = (tag && TOPIC_COLORS[tag]) || COLORS.Lab || "#3b82f6";
+        lab.style("background-color", c);
+        lab.style("border-color", c);
+      } else {
+        lab.style("background-color", COLORS.Lab || "#3b82f6");
+        lab.style("border-color", "#93c5fd");
+      }
+    });
+  });
+}
+
+function selectTopicFromLegend(tag) {
+  if (!topicsEnabled) return;
+  const sel = $("#topicSelect");
+  const cur = (sel?.value || "").trim();
+  const next = cur === tag ? "" : tag;
+  if (sel) sel.value = next;
+  applyLegendFilter();
+  buildLegend();
+  if (cy && cy.nodes(":visible").length) applyLayout();
+  const st = $("#jobStatus");
+  if (st && next) {
+    st.textContent = `тема: ${TOPIC_LABELS[next] || next}`;
+  }
+}
+
+function setTopicsEnabled(on) {
+  topicsEnabled = !!on;
+  const btn = $("#topicsToggle");
+  const state = $("#topicsToggleState");
+  const controls = $("#topicControls");
+  if (btn) btn.setAttribute("aria-checked", String(topicsEnabled));
+  if (state) state.textContent = topicsEnabled ? "вкл" : "выкл";
+  if (controls) controls.hidden = !topicsEnabled;
+  if (!topicsEnabled && $("#topicSelect")) {
+    $("#topicSelect").value = "";
+  }
+  applyLegendFilter();
+  buildLegend();
+  if (cy && cy.nodes(":visible").length) applyLayout();
+}
+
+function hideEdgePanel() {
+  const p = $("#edgePanel");
+  if (p) p.hidden = true;
+}
+
+function showEdge(edge) {
+  const panel = $("#edgePanel");
+  if (!panel) return;
+  const type = edge.data("type") || "";
+  const info = EDGE_INFO[type] || {
+    title: type || "Связь",
+    desc: "Тип связи в графе OSINT.",
+  };
+  const src = edge.source();
+  const tgt = edge.target();
+  const srcLabel = src.data("full") || src.data("label") || src.id();
+  const tgtLabel = tgt.data("full") || tgt.data("label") || tgt.id();
+  const rawLabel = edge.data("rawLabel") || edge.data("label") || "";
+
+  $("#nodePanel").hidden = true;
+  panel.hidden = false;
+  $("#edgeTitle").textContent = info.title;
+  $("#edgeKind").textContent = type;
+  $("#edgeDesc").textContent = info.desc;
+
+  const props = $("#edgeProps");
+  props.innerHTML = "";
+  const rows = [
+    ["От", `${TYPE_LABELS[src.data("type")] || src.data("type") || ""} · ${srcLabel}`],
+    ["К", `${TYPE_LABELS[tgt.data("type")] || tgt.data("type") || ""} · ${tgtLabel}`],
+  ];
+  if (rawLabel) rows.push(["Подпись", rawLabel]);
+  for (const [k, v] of rows) {
+    const row = document.createElement("div");
+    row.innerHTML = `<b>${k}</b><span></span>`;
+    row.querySelector("span").textContent = v;
+    props.appendChild(row);
+  }
+
+  const srcBtn = $("#edgeSrcBtn");
+  const tgtBtn = $("#edgeTgtBtn");
+  srcBtn.textContent = (TYPE_LABELS[src.data("type")] || "Источник").slice(0, 18);
+  tgtBtn.textContent = (TYPE_LABELS[tgt.data("type")] || "Цель").slice(0, 18);
+  srcBtn.onclick = () => {
+    if (hiddenTypes.has(src.data("type"))) {
+      // временно показать тип, чтобы открыть узел
+      const btn = $(`#legendBody .legend-item[data-type="${src.data("type")}"]`);
+      if (btn && hiddenTypes.has(src.data("type"))) toggleLegendType(src.data("type"), btn);
+    }
+    src.select();
+    showNode(src.id());
+  };
+  tgtBtn.onclick = () => {
+    if (hiddenTypes.has(tgt.data("type"))) {
+      const btn = $(`#legendBody .legend-item[data-type="${tgt.data("type")}"]`);
+      if (btn && hiddenTypes.has(tgt.data("type"))) toggleLegendType(tgt.data("type"), btn);
+    }
+    tgt.select();
+    showNode(tgt.id());
+  };
+
+  cy.$("edge:selected").unselect();
+  edge.select();
+}
+
+function toElements(payload) {
+  const nodes = (payload.nodes || []).map((n) => ({
+    data: {
+      id: n.id,
+      label: n.label.length > 40 ? n.label.slice(0, 38) + "…" : n.label,
+      full: n.label,
+      type: n.type,
+      color: COLORS[n.type] || "#94a3b8",
+      ...n.data,
+    },
+  }));
+  const edges = (payload.edges || []).map((e) => ({
+    data: {
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      rawLabel: e.label || "",
+      label: "",
+      type: e.type,
+      weight: e.data?.weight || 1,
+      edgeData: e.data || {},
+    },
+  }));
+  return [...nodes, ...edges];
+}
+
+function updateLabelDensity() {
+  if (!cy) return;
+  const zoom = cy.zoom();
+  const orgs = cy.nodes(':visible[type = "Organization"]');
+  const labs = cy.nodes(':visible[type = "Lab"]');
+  const people = cy.nodes(':visible[type = "Individual"]');
+  const showOrgLabels = zoom >= 0.55 || orgs.length <= 40;
+  const showLabLabels = zoom >= 1.0 && labs.length <= 80;
+  const showPeopleLabels = zoom >= 1.35 && people.length <= 50;
+  cy.batch(() => {
+    orgs.forEach((node) => {
+      const big = Number(node.data("lab_count") || 0) >= 5 || node.degree() >= 8;
+      const show = showOrgLabels || (zoom >= 0.4 && big);
+      node.style("label", show ? "data(label)" : "");
+      node.style("text-opacity", show ? 1 : 0);
+    });
+    labs.forEach((node) => {
+      node.style("label", showLabLabels ? "data(label)" : "");
+      node.style("text-opacity", showLabLabels ? 1 : 0);
+    });
+    people.forEach((node) => {
+      node.style("label", showPeopleLabels ? "data(label)" : "");
+      node.style("text-opacity", showPeopleLabels ? 1 : 0);
+    });
+  });
+}
+
+/** Weak geographic/name bridges stretch the graph into chains — keep visible, skip in physics. */
+const LAYOUT_EDGE_TYPES = new Set([
+  "PART_OF",
+  "LEADS",
+  "COAUTHOR",
+  "POSSIBLE_DUPLICATE",
+  "SHARED_LEADER",
+  "SAME_DOMAIN",
+  "SAME_TOPIC",
+]);
+
+/**
+ * Compact force-directed layout (tight springs + strong gravity).
+ * Physics runs on structural edges only → org hubs, not city mega-chains.
+ */
+function layoutCommunityForce() {
+  const nodes = cy.nodes(":visible");
+  const allEdges = cy.edges(":visible").filter((e) =>
+    COMMUNITY_EDGE_TYPES.has(e.data("type"))
+  );
+  const layoutEdges = allEdges.filter((e) => LAYOUT_EDGE_TYPES.has(e.data("type")));
+  const n = nodes.length;
+  if (!n) return;
+
+  cy.batch(() => {
+    nodes.filter('[type = "Organization"]').forEach((org) => {
+      const labsN = Number(org.data("lab_count") || 0);
+      const deg = org.connectedEdges('[type = "PART_OF"]').length || org.degree();
+      const size = Math.min(42, 22 + Math.sqrt(Math.max(labsN || deg, 1)) * 4.5);
+      org.style("width", size);
+      org.style("height", size);
+    });
+    nodes.filter('[type = "Lab"]').forEach((lab) => {
+      const deg = Math.max(1, lab.degree());
+      const size = Math.min(28, 14 + Math.sqrt(deg) * 3);
+      lab.style("width", size);
+      lab.style("height", size);
+    });
+    allEdges.forEach((e) => {
+      const w = Number(e.data("edgeData")?.weight || e.data("weight") || 1);
+      const t = e.data("type");
+      let base = 1.1;
+      if (t === "PART_OF" || t === "LEADS") base = 1.3;
+      else if (t === "COAUTHOR" || t === "SHARED_LEADER") base = 1.8;
+      else if (t === "SAME_TOPIC") base = 1.5;
+      e.style("width", Math.min(3.5, base * Math.sqrt(Math.max(w, 1))));
+    });
+  });
+
+  const physics = nodes.union(layoutEdges.length ? layoutEdges : allEdges);
+  physics
+    .layout({
+      name: "fcose",
+      quality: n > 1200 ? "default" : "proof",
+      randomize: true,
+      animate: n < 500,
+      animationDuration: 1500,
+      animationEasing: "ease-out",
+      nodeRepulsion: () => 8000,
+      idealEdgeLength: () => 80,
+      edgeElasticity: () => 0.7,
+      nestingFactor: 0.1,
+      gravity: 0.4,
+      gravityRange: 3.8,
+      gravityCompound: 1.0,
+      gravityRangeCompound: 1.5,
+      numIter: 3000,
+      tile: true,
+      tilingPaddingVertical: 15,
+      tilingPaddingHorizontal: 15,
+      packComponents: true,
+      initialEnergyOnIncremental: 0.3,
+      nodeDimensionsIncludeLabels: false,
+      fit: true,
+      padding: 40,
+    })
+    .run();
+}
+
+function applyLayout() {
+  if (!cy) return;
+  updateLabelDensity();
+  try {
+    layoutCommunityForce();
+  } catch (err) {
+    console.warn("fcose community layout failed", err);
+    try {
+      cy.elements(":visible").layout({ name: "cose", animate: false, fit: true }).run();
+    } catch {
+      cy.layout({ name: "grid", fit: true, padding: 30 }).run();
+    }
+  }
+  updateLabelDensity();
+  try {
+    cy.fit(cy.elements(":visible"), 40);
+  } catch {}
+}
+
+function setGraphViewMode(mode) {
+  const prev = graphViewMode;
+  graphViewMode = mode === "list" ? "list" : "web";
+  $$(".view-btn").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === graphViewMode)
+  );
+  const gw = $("#graphView");
+  const lv = $("#listView");
+  const showGraph = graphViewMode === "web";
+  if (gw) gw.hidden = !showGraph;
+  if (lv) lv.hidden = graphViewMode !== "list";
+  if (showGraph && cy) {
+    setTimeout(() => {
+      cy.resize();
+      cy.fit(undefined, 40);
+    }, 50);
+  }
+  if (graphViewMode === "list") renderLabsList(labsListCache);
+  else if (prev === "list") buildLegend();
+}
+
+async function loadGraph() {
+  const country = $("#countrySelect").value;
+  const level = $("#levelSelect").value;
+  const params = new URLSearchParams({
+    limit: "10000",
+    scope: "core",
+    projection: "web",
+  });
+  if (country) params.set("country", country);
+  if (level) params.set("level", level);
+  const btn = $("#loadGraphBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Загрузка…";
+  }
+  try {
+    const [data, listData] = await Promise.all([
+      fetch(`/api/graph?${params}`).then((r) => r.json()),
+      fetch(
+        `/api/labs?${new URLSearchParams({
+          limit: "10000",
+          ...(country ? { country } : {}),
+          ...(level ? { level } : {}),
+        })}`
+      ).then((r) => r.json()),
+    ]);
+    labsListCache = listData.items || [];
+    const labCount = data.total_labs ?? 0;
+    const orgCount = (data.nodes || []).filter((n) => n.type === "Organization").length;
+    const peopleCount = (data.nodes || []).filter((n) => n.type === "Individual").length;
+    const byType = {};
+    (data.edges || []).forEach((e) => {
+      byType[e.type] = (byType[e.type] || 0) + 1;
+    });
+    cy.elements().remove();
+    cy.add(toElements(data));
+    buildLegend();
+    applyLegendFilter();
+    applyLayout();
+    renderLabsList(labsListCache);
+    const st = $("#jobStatus");
+    if (st) {
+      st.textContent = `паутина · орг: ${orgCount} · лаб: ${labCount} · люди: ${peopleCount} · рёбер: ${(data.edges || []).length} · темы: ${byType.SAME_TOPIC || 0} · город-мостов: ${byType.SAME_CITY || 0}`;
+    }
+    applyTopicColors();
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Загрузить";
+    }
+  }
+}
+
+function renderLabsList(items) {
+  const tb = $("#labsListTable tbody");
+  const countEl = $("#listCount");
+  if (!tb) return;
+  const q = ($("#listQ")?.value || "").trim().toLowerCase();
+  let rows = items || [];
+  const topicFilter = topicsEnabled
+    ? ($("#topicSelect")?.value || "").trim()
+    : "";
+  if (topicFilter) {
+    rows = rows.filter((n) => {
+      const tags = n.data?.tags || [];
+      return (
+        n.data?.primary_tag === topicFilter ||
+        (Array.isArray(tags) && tags.includes(topicFilter))
+      );
+    });
+  }
+  if (q) {
+    rows = rows.filter((n) => {
+      const hay = [
+        n.label,
+        n.data?.organization,
+        n.data?.country,
+        n.data?.city,
+        n.data?.level,
+        ...(n.data?.tags || []),
+        n.data?.primary_tag,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+  tb.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  rows.forEach((n) => {
+    const tr = document.createElement("tr");
+    const site = n.data?.website
+      ? `<a href="${escapeHtml(n.data.website)}" target="_blank" rel="noopener">сайт</a>`
+      : "";
+    const status = n.data?.site_status
+      ? ` <span class="badge">${escapeHtml(n.data.site_status)}</span>`
+      : "";
+    tr.innerHTML = `
+      <td><a href="#" data-id="${n.id}">${escapeHtml(n.label)}</a>${status}</td>
+      <td>${escapeHtml(n.data?.organization || "")}</td>
+      <td>${escapeHtml(n.data?.country || "")}</td>
+      <td>${escapeHtml(n.data?.city || "")}</td>
+      <td>${escapeHtml(n.data?.level || "")}</td>
+      <td>${site}</td>`;
+    tr.querySelector("a[data-id]").onclick = (e) => {
+      e.preventDefault();
+      focusNode(n.id);
+    };
+    frag.appendChild(tr);
+  });
+  tb.appendChild(frag);
+  if (countEl) countEl.textContent = `показано ${rows.length} из ${(items || []).length}`;
+}
+
+async function expandNode(id) {
+  const data = await fetch(`/api/node/${encodeURIComponent(id)}/neighbors?depth=1`).then((r) => r.json());
+  cy.add(toElements(data));
+  applyLayout();
+}
+
+async function focusNode(id) {
+  // switch to graph tab
+  $(`#tabs button[data-tab="graph"]`).click();
+  const data = await fetch(`/api/node/${encodeURIComponent(id)}/neighbors?depth=1`).then((r) => r.json());
+  if (!cy.getElementById(id).length) {
+    cy.add(toElements(data));
+  } else {
+    cy.add(toElements(data));
+  }
+  applyLayout();
+  const el = cy.getElementById(id);
+  if (el.length) {
+    cy.animate({ center: { eles: el }, zoom: 1.4 }, { duration: 300 });
+    el.select();
+  }
+  showNode(id);
+}
+
+async function showNode(id) {
+  const n = await fetch(`/api/node/${encodeURIComponent(id)}`).then((r) => r.json());
+  hideEdgePanel();
+  $("#nodePanel").hidden = false;
+  $("#nodeTitle").textContent = n.label;
+  const typeHelp = NODE_TYPE_HELP[n.type] || "Тип узла в графе OSINT.";
+  $("#nodeType").innerHTML = `${escapeHtml(n.type)}${helpTip(typeHelp)}`;
+  const props = $("#nodeProps");
+  props.innerHTML = "";
+  if (n.data?.primary_tag) {
+    const row = document.createElement("div");
+    const label = TOPIC_LABELS[n.data.primary_tag] || n.data.primary_tag;
+    const color = TOPIC_COLORS[n.data.primary_tag] || "#94a3b8";
+    const extras = (n.data.tags || [])
+      .filter((t) => t !== n.data.primary_tag)
+      .map((t) => TOPIC_LABELS[t] || t)
+      .join(", ");
+    row.innerHTML = `<b>${helpLabel("тема", "тема")}</b><span><span class="legend-dot" style="background:${color};display:inline-block;vertical-align:middle;margin-right:6px"></span>${escapeHtml(label)}${extras ? " · " + escapeHtml(extras) : ""}</span>`;
+    props.appendChild(row);
+  }
+  const keys = [
+    "organization", "country", "city", "level", "topic", "website", "site_status",
+    "final_url", "openalex_id", "orcid", "works_count", "last_affiliation",
+    "possibly_moved", "pub_count_12m", "content_match",
+  ];
+  for (const k of keys) {
+    const v = n.data[k];
+    if (v === undefined || v === null || v === "") continue;
+    const row = document.createElement("div");
+    row.innerHTML = `<b>${helpLabel(k, k)}</b><span></span>`;
+    const span = row.querySelector("span");
+    if (typeof v === "string" && v.startsWith("http")) {
+      span.innerHTML = `<a href="${v}" target="_blank" rel="noopener">${escapeHtml(v)}</a>`;
+    } else {
+      span.textContent = typeof v === "object" ? JSON.stringify(v) : String(v);
+    }
+    props.appendChild(row);
+  }
+
+  const btns = $("#enrichBtns");
+  btns.innerHTML = "";
+  const actions = [];
+  if (n.type === "Lab" || n.type === "Website") actions.push(["links", "Проверить сайт"]);
+  if (n.type === "Individual" || n.type === "Lab") actions.push(["openalex", "OpenAlex"]);
+  if (n.type === "Individual") actions.push(["coauthors", "Соавторы"], ["pubs_openalex", "Публикации"], ["osint_socials", "Соцсети"]);
+  if (n.type === "Lab") actions.push(["pubs_feeds", "RSS"], ["pubs_crawl", "Crawl"], ["osint_contacts", "Контакты"]);
+  if (n.type === "Domain") actions.push(["osint_whois", "WHOIS"], ["osint_hudsonrock", "HudsonRock"]);
+  if (n.type === "Email" || n.type === "Username") actions.push(["osint_hudsonrock", "HudsonRock"], ["osint_breaches", "Breaches"], ["osint_gravatar", "Gravatar"]);
+  for (const [en, label] of actions) {
+    const wrap = document.createElement("span");
+    wrap.className = "enrich-btn-wrap";
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = label;
+    b.onclick = () => runEnrich(en, id);
+    wrap.appendChild(b);
+    if (ENRICHER_HELP[en]) {
+      const tip = document.createElement("span");
+      tip.innerHTML = helpTip(ENRICHER_HELP[en]);
+      wrap.appendChild(tip.firstElementChild);
+    }
+    btns.appendChild(wrap);
+  }
+
+  const findingsHead = $("#nodeFindings")?.previousElementSibling;
+  if (findingsHead && findingsHead.tagName === "H4") {
+    findingsHead.innerHTML = `Находки${helpTip(
+      "Клик по находке открывает карточку доказательств. Записи накапливаются."
+    )}`;
+  }
+  const pubsHead = $("#pubsHeadRow h4");
+  if (pubsHead) {
+    pubsHead.innerHTML = `Публикации${helpTip(
+      "Превью. Кнопка «Все за 5 лет» — полный список с ссылками."
+    )}`;
+  }
+  const allPubsBtn = $("#btnAllPubs");
+  if (allPubsBtn) {
+    const canPubs = n.type === "Lab" || n.type === "Individual";
+    allPubsBtn.hidden = !canPubs;
+    allPubsBtn.onclick = () => openPublicationsModal(n.id, n.label, 5);
+  }
+
+  const findings = $("#nodeFindings");
+  findings.innerHTML = "";
+  (n.findings || []).slice(0, 30).forEach((f) => {
+    const d = document.createElement("div");
+    d.className = "item clickable";
+    d.title = "Открыть детали находки";
+    const kindTip = FINDING_HELP[f.kind] || "Тип находки энричера.";
+    d.innerHTML = `<strong>${escapeHtml(f.kind)}</strong>${helpTip(kindTip)} — ${escapeHtml(
+      f.value
+    )}<small>${escapeHtml(f.enricher)} · ${Math.round((f.confidence || 0) * 100)}%</small>`;
+    d.onclick = (e) => {
+      if (e.target.closest(".help-hint")) return;
+      openFindingModal(f, n.label);
+    };
+    findings.appendChild(d);
+  });
+
+  const pubs = $("#nodePubs");
+  pubs.innerHTML = "";
+  (n.publications || []).forEach((p) => {
+    const d = document.createElement("div");
+    d.className = "item";
+    const link = p.url
+      ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>`
+      : escapeHtml(p.title);
+    d.innerHTML = `${link}<small>${escapeHtml(p.published || "")} · ${escapeHtml(
+      p.venue || ""
+    )}</small>`;
+    pubs.appendChild(d);
+  });
+  if (!(n.publications || []).length) {
+    pubs.innerHTML = `<div class="muted" style="font-size:0.8rem">Нет публикаций в превью. ${
+      n.type === "Lab" || n.type === "Individual"
+        ? "Попробуйте «Все за 5 лет» или энричер публикаций."
+        : ""
+    }</div>`;
+  }
+}
+
+/** ---- Modal: finding evidence / publications ---- */
+function closeModal() {
+  const m = $("#appModal");
+  if (m) m.hidden = true;
+}
+
+function openModal(title, sub, bodyHtml, actionsHtml = "") {
+  const m = $("#appModal");
+  if (!m) return;
+  $("#modalTitle").textContent = title;
+  $("#modalSub").innerHTML = sub || "";
+  $("#modalBody").innerHTML = bodyHtml;
+  $("#modalActions").innerHTML = actionsHtml || "";
+  m.hidden = false;
+}
+
+function collectEvidenceLinks(f) {
+  const links = [];
+  const push = (href, label) => {
+    if (!href || typeof href !== "string") return;
+    const h = href.trim();
+    if (!/^https?:\/\//i.test(h) && !h.startsWith("openalex.org")) return;
+    const url = h.startsWith("http") ? h : `https://${h}`;
+    if (links.some((x) => x.href === url)) return;
+    links.push({ href: url, label: label || url });
+  };
+  push(f.value, "Значение");
+  push(f.source, "Источник");
+  const d = f.data || {};
+  for (const [k, v] of Object.entries(d)) {
+    if (typeof v === "string") push(v, k);
+    if (k === "orcid" && v) push(String(v), "ORCID");
+  }
+  if (f.kind === "openalex_match" && f.value && f.value.startsWith("http")) {
+    push(f.value, "OpenAlex");
+  }
+  if (f.kind === "social_account" || f.kind === "social_link") push(f.value, "Профиль");
+  if (f.kind === "gravatar" && f.value) push(f.value, "Gravatar");
+  return links;
+}
+
+function renderFindingBody(f) {
+  const help = FINDING_HELP[f.kind] || "Находка энричера.";
+  const badge =
+    f.kind && f.kind.includes("hit")
+      ? "dead"
+      : f.kind && f.kind.includes("clean")
+        ? "alive"
+        : "";
+  const links = collectEvidenceLinks(f);
+  const d = f.data || {};
+  let extra = "";
+
+  if (Array.isArray(d.stealers) && d.stealers.length) {
+    extra += `<div class="modal-section"><h4>Stealer-логи (Hudson Rock)</h4>
+      <table class="modal-table"><thead><tr>
+        <th>Family</th><th>OS</th><th>Дата</th><th>IP</th><th>Host</th>
+      </tr></thead><tbody>
+      ${d.stealers
+        .slice(0, 25)
+        .map(
+          (s) => `<tr>
+          <td>${escapeHtml(s.stealer_family || "—")}</td>
+          <td>${escapeHtml(s.os || "—")}</td>
+          <td>${escapeHtml(s.date_compromised || "—")}</td>
+          <td>${escapeHtml(s.ip || "—")}</td>
+          <td>${escapeHtml(s.computer_name || "—")}</td>
+        </tr>`
+        )
+        .join("")}
+      </tbody></table></div>`;
+  }
+  if (Array.isArray(d.hibp) && d.hibp.length) {
+    extra += `<div class="modal-section"><h4>Утечки HIBP</h4><ul>${d.hibp
+      .slice(0, 30)
+      .map((b) => {
+        if (typeof b === "string") return `<li>${escapeHtml(b)}</li>`;
+        const name = b.Name || b.name || JSON.stringify(b);
+        const date = b.BreachDate || b.breach_date || "";
+        return `<li><strong>${escapeHtml(name)}</strong>${
+          date ? ` · ${escapeHtml(date)}` : ""
+        }</li>`;
+      })
+      .join("")}</ul></div>`;
+  }
+  if (d.dehashed) {
+    extra += `<div class="modal-section"><h4>Dehashed</h4><pre class="code" style="margin:0;max-height:180px">${escapeHtml(
+      JSON.stringify(d.dehashed, null, 2).slice(0, 2000)
+    )}</pre></div>`;
+  }
+
+  const kvKeys = [
+    "display_name",
+    "works_count",
+    "cited_by_count",
+    "orcid",
+    "last_affiliation",
+    "possibly_moved",
+    "org_queried",
+    "expected_org",
+    "score",
+    "query",
+    "org",
+    "total",
+  ];
+  const kvRows = kvKeys
+    .filter((k) => d[k] !== undefined && d[k] !== null && d[k] !== "")
+    .map(
+      (k) =>
+        `<b>${escapeHtml(k)}</b><span>${escapeHtml(
+          typeof d[k] === "object" ? JSON.stringify(d[k]) : String(d[k])
+        )}</span>`
+    )
+    .join("");
+
+  const known = new Set([
+    ...kvKeys,
+    "stealers",
+    "hibp",
+    "dehashed",
+    "dehashed_error",
+  ]);
+  const rest = Object.keys(d).filter((k) => !known.has(k));
+  let restHtml = "";
+  if (rest.length) {
+    const slim = {};
+    rest.forEach((k) => {
+      slim[k] = d[k];
+    });
+    restHtml = `<div class="modal-section"><h4>Прочие данные</h4>
+      <pre class="code" style="margin:0;max-height:200px">${escapeHtml(
+        JSON.stringify(slim, null, 2).slice(0, 4000)
+      )}</pre></div>`;
+  }
+
+  return `
+    <div class="modal-meta">
+      <span class="badge ${badge}">${escapeHtml(f.kind)}</span>
+      <span class="badge">${escapeHtml(f.enricher || "")}</span>
+      <span class="badge">${Math.round((f.confidence || 0) * 100)}%</span>
+      ${f.created_at ? `<span class="badge">${escapeHtml(String(f.created_at).slice(0, 19))}</span>` : ""}
+    </div>
+    <p style="margin:0 0 0.6rem">${escapeHtml(help)}</p>
+    <div class="modal-kv">
+      <b>value</b><span>${
+        /^https?:\/\//i.test(f.value || "")
+          ? `<a href="${escapeHtml(f.value)}" target="_blank" rel="noopener">${escapeHtml(
+              f.value
+            )}</a>`
+          : escapeHtml(f.value || "—")
+      }</span>
+      ${
+        f.source
+          ? `<b>source</b><span>${
+              /^https?:\/\//i.test(f.source)
+                ? `<a href="${escapeHtml(f.source)}" target="_blank" rel="noopener">${escapeHtml(
+                    f.source
+                  )}</a>`
+                : escapeHtml(f.source)
+            }</span>`
+          : ""
+      }
+      ${kvRows}
+    </div>
+    ${
+      links.length
+        ? `<div class="modal-section"><h4>Ссылки доказательств</h4>
+      <div class="modal-links">${links
+        .map(
+          (l) =>
+            `<a href="${escapeHtml(l.href)}" target="_blank" rel="noopener">${escapeHtml(
+              l.label
+            )}</a>`
+        )
+        .join("")}</div></div>`
+        : ""
+    }
+    ${extra}
+    ${restHtml}
+  `;
+}
+
+function openFindingModal(f, nodeLabel = "") {
+  const actions = collectEvidenceLinks(f)
+    .slice(0, 3)
+    .map(
+      (l) =>
+        `<a class="btn" href="${escapeHtml(l.href)}" target="_blank" rel="noopener">${escapeHtml(
+          l.label.length > 28 ? l.label.slice(0, 26) + "…" : l.label
+        )}</a>`
+    )
+    .join("");
+  openModal(
+    f.kind || "Находка",
+    nodeLabel ? `узел: ${escapeHtml(nodeLabel)}` : "",
+    renderFindingBody(f),
+    actions
+  );
+}
+
+async function openPublicationsModal(nodeId, label, years = 5) {
+  openModal(
+    "Публикации",
+    `${escapeHtml(label || nodeId)} · загрузка…`,
+    `<div class="modal-empty">Загрузка…</div>`,
+    ""
+  );
+  const render = async (y) => {
+    const data = await fetch(
+      `/api/node/${encodeURIComponent(nodeId)}/publications?years=${y}&limit=1000`
+    ).then((r) => r.json());
+    if (data.detail) {
+      $("#modalBody").innerHTML = `<div class="modal-empty">${escapeHtml(
+        String(data.detail)
+      )}</div>`;
+      return;
+    }
+    const activeY = Number(data.years ?? y);
+    const undatedHint =
+      data.undated > 0 ? ` · без даты: ${data.undated}` : "";
+    const rangeHint = data.since
+      ? `${escapeHtml(data.since)} → ${escapeHtml(data.until)}`
+      : `все годы → ${escapeHtml(data.until || "")}`;
+    const widenedHint = data.widened
+      ? " · показаны все (за выбранный период пусто)"
+      : "";
+    $("#modalSub").innerHTML = `${escapeHtml(data.label || label)} · ${
+      data.total
+    } шт.${undatedHint}${widenedHint} · ${rangeHint}`;
+    const yearBtns = [1, 2, 3, 5]
+      .map(
+        (n) =>
+          `<button type="button" class="btn ghost${
+            n === activeY ? " active" : ""
+          }" data-years="${n}">${n} г.</button>`
+      )
+      .join("");
+    const allBtn = `<button type="button" class="btn ghost${
+      activeY === 0 ? " active" : ""
+    }" data-years="0">Все</button>`;
+    const toolbar = `<div class="modal-toolbar">
+      ${yearBtns}${allBtn}
+      <span class="muted" style="font-size:0.78rem;margin-left:auto">клик по заголовку → источник</span>
+    </div>`;
+    const items = data.items || [];
+    const list = items.length
+      ? items
+          .map((p) => {
+            const title = p.url
+              ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener">${escapeHtml(
+                  p.title || "—"
+                )}</a>`
+              : escapeHtml(p.title || "—");
+            const doi = p.doi
+              ? ` · <a href="https://doi.org/${escapeHtml(
+                  p.doi
+                )}" target="_blank" rel="noopener">doi</a>`
+              : "";
+            return `<div class="pub-modal-item">${title}
+              <div class="meta">${escapeHtml(p.published || "без даты")} · ${escapeHtml(
+                p.venue || p.pub_type || ""
+              )}${doi}
+              ${p.authors ? `<br>${escapeHtml(String(p.authors).slice(0, 180))}` : ""}
+              </div></div>`;
+          })
+          .join("")
+      : `<div class="modal-empty">Нет публикаций за выбранный период. Запустите энричеры публикаций.</div>`;
+    $("#modalBody").innerHTML = toolbar + list;
+    $$("#modalBody [data-years]").forEach((b) => {
+      b.onclick = () => render(Number(b.dataset.years));
+    });
+  };
+  try {
+    await render(years);
+  } catch (e) {
+    $("#modalBody").innerHTML = `<div class="modal-empty">Ошибка загрузки</div>`;
+  }
+}
+
+function escapeHtml(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderOsintGlossary() {
+  const host = $("#osintGlossary");
+  if (!host) return;
+  const section = (title, entries) => {
+    const items = Object.entries(entries)
+      .map(
+        ([k, v]) =>
+          `<li><code>${escapeHtml(k)}</code><span class="gloss-desc">${escapeHtml(v)}</span></li>`
+      )
+      .join("");
+    return `<h4>${escapeHtml(title)}</h4><ul class="osint-glossary-list">${items}</ul>`;
+  };
+  host.innerHTML =
+    section("Типы узлов", NODE_TYPE_HELP) +
+    section("Поля карточки", FIELD_HELP) +
+    section("Типы находок", FINDING_HELP) +
+    section("Энричеры", ENRICHER_HELP) +
+    section("Колонки таблицы OSINT", OSINT_COLUMN_HELP);
+}
+
+// ---- search ----
+let searchTimer;
+$("#searchInput").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(async () => {
+    const q = $("#searchInput").value.trim();
+    const box = $("#searchResults");
+    box.innerHTML = "";
+    if (q.length < 2) return;
+    const items = await fetch(`/api/search?q=${encodeURIComponent(q)}`).then((r) => r.json());
+    items.forEach((it) => {
+      const d = document.createElement("div");
+      d.className = "item";
+      d.innerHTML = `${escapeHtml(it.label)}<small>${it.type}${it.country ? " · " + it.country : ""}</small>`;
+      d.onclick = () => focusNode(it.id);
+      box.appendChild(d);
+    });
+  }, 250);
+});
+
+$("#loadGraphBtn").onclick = loadGraph;
+
+// ---- topics + countries ----
+async function loadTopics() {
+  try {
+    const data = await fetch("/api/topics").then((r) => r.json());
+    TOPIC_TAGS = data.tags || [];
+    TOPIC_LABELS = data.labels_ru || {};
+    TOPIC_COLORS = data.colors || {};
+    const sel = $("#topicSelect");
+    if (sel) {
+      TOPIC_TAGS.forEach((tag) => {
+        const o = document.createElement("option");
+        o.value = tag;
+        o.textContent = TOPIC_LABELS[tag] || tag;
+        sel.appendChild(o);
+      });
+      sel.onchange = () => {
+        applyLegendFilter();
+        buildLegend();
+        if (cy && cy.nodes(":visible").length) applyLayout();
+      };
+    }
+    const cb = $("#colorByTopic");
+    if (cb) {
+      cb.onchange = () => {
+        colorByTopic = cb.checked;
+        applyTopicColors();
+        buildLegend();
+      };
+    }
+    const toggle = $("#topicsToggle");
+    if (toggle) {
+      toggle.onclick = () => setTopicsEnabled(!topicsEnabled);
+    }
+    setTopicsEnabled(false);
+  } catch (e) {
+    console.warn("topics catalog", e);
+  }
+}
+
+async function loadCountries() {
+  const countries = await fetch("/api/countries").then((r) => r.json());
+  for (const sel of ["#countrySelect", "#feedCountry", "#siteCountry", "#mapCountry"]) {
+    const el = $(sel);
+    if (!el) continue;
+    countries.forEach((c) => {
+      const o = document.createElement("option");
+      o.value = c.country;
+      o.textContent = `${c.country} (${c.count})`;
+      el.appendChild(o);
+    });
+  }
+}
+
+// ---- map ----
+function ensureMap() {
+  const st = $("#mapStatus");
+  if (typeof L === "undefined") {
+    if (st) st.textContent = "Leaflet не загрузился (CDN). Обновите страницу.";
+    return null;
+  }
+  const el = $("#labMap");
+  if (!el) return null;
+  if (labMap) {
+    setTimeout(() => labMap.invalidateSize(), 50);
+    return labMap;
+  }
+  // Init only when container has size (tab visible)
+  if (el.clientHeight < 40) {
+    el.style.minHeight = "70vh";
+  }
+  labMap = L.map(el, { worldCopyJump: true, preferCanvas: true }).setView([20, 10], 2);
+  // OSM tiles — no API key (Carto dark_all now requires a key)
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 18,
+  }).addTo(labMap);
+  labMapLayer = L.layerGroup().addTo(labMap);
+  setTimeout(() => labMap.invalidateSize(), 100);
+  return labMap;
+}
+
+async function loadMap() {
+  const st = $("#mapStatus");
+  // Wait a tick so #tab-map is visible and has height
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
+  ensureMap();
+  if (!labMap) {
+    if (st) st.textContent = "карта не инициализирована";
+    return;
+  }
+  labMap.invalidateSize();
+  const country = $("#mapCountry")?.value || "";
+  const level = $("#mapLevel")?.value || "";
+  const params = new URLSearchParams({ limit: "10000" });
+  if (country) params.set("country", country);
+  if (level) params.set("level", level);
+  if (st) st.textContent = "загрузка…";
+  let data;
+  try {
+    const res = await fetch(`/api/map?${params}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = await res.json();
+  } catch (err) {
+    if (st) st.textContent = `ошибка API карты: ${err.message || err}`;
+    return;
+  }
+  labMapLayer.clearLayers();
+  const bounds = [];
+  (data.items || []).forEach((lab) => {
+    if (lab.lat == null || lab.lon == null) return;
+    const m = L.circleMarker([lab.lat, lab.lon], {
+      radius: 5,
+      color: "#1d4ed8",
+      fillColor: "#38bdf8",
+      fillOpacity: 0.8,
+      weight: 1,
+    });
+    const site = lab.data?.website
+      ? `<br/><a href="${lab.data.website}" target="_blank" rel="noopener">сайт</a>`
+      : "";
+    m.bindPopup(
+      `<strong>${escapeHtml(lab.label)}</strong><br/>` +
+        `${escapeHtml(lab.data?.organization || "")}<br/>` +
+        `${escapeHtml(lab.data?.city || "")}, ${escapeHtml(lab.data?.country || "")}` +
+        site +
+        `<br/><button type="button" class="map-open" data-id="${lab.id}">Открыть в графе</button>`
+    );
+    m.on("popupopen", (e) => {
+      const root = e.popup.getElement();
+      const btn = root && root.querySelector(".map-open");
+      if (btn) btn.onclick = () => focusNode(lab.id);
+    });
+    labMapLayer.addLayer(m);
+    bounds.push([lab.lat, lab.lon]);
+  });
+  if (bounds.length) {
+    try {
+      labMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 6 });
+    } catch {}
+  }
+  labMap.invalidateSize();
+  if (st) {
+    st.textContent =
+      `на карте ${data.mapped} из ${data.total}` +
+      (data.unique_cities != null ? ` · городов: ${data.unique_cities}` : "") +
+      (data.missing ? ` · без координат: ${data.missing}` : "") +
+      " · точки в одном городе разведены";
+  }
+}
+
+async function startGeocode() {
+  const st = $("#mapStatus");
+  if (window.HCI_PAGES) {
+    if (st) st.textContent = "Координаты уже в снимке. Уточнение геокодинга — только на локальном сервере.";
+    return;
+  }
+  if (st) st.textContent = "геокодинг городов (OSM)… это займёт несколько минут";
+  await fetch("/api/map/geocode", { method: "POST" });
+}
+
+// ---- feed ----
+function feedSinceIso() {
+  const years = Number($("#feedYears")?.value ?? 5);
+  if (!years) return "";
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - years);
+  return d.toISOString().slice(0, 10);
+}
+
+async function refreshFeedCoverage() {
+  const el = $("#feedCoverage");
+  if (!el) return;
+  try {
+    const s = await fetch("/api/stats").then((r) => r.json());
+    const labs = s.labs_with_publications ?? "—";
+    const total = s.labs_total ?? s.nodes_by_type?.Lab ?? "—";
+    const p5 = s.publications_since_5y ?? s.publications_since_2y ?? "—";
+    el.textContent = `покрытие: ${labs}/${total} лаб · за 5 лет: ${p5} пуб. · всего: ${s.publications ?? "—"}`;
+  } catch {
+    el.textContent = "";
+  }
+}
+
+async function loadFeed(reset = false) {
+  if (reset) {
+    feedOffset = 0;
+    $("#feedList").innerHTML = "";
+    refreshFeedCoverage();
+  }
+  const params = new URLSearchParams({
+    limit: String(FEED_PAGE),
+    offset: String(feedOffset),
+  });
+  const q = $("#feedQ").value.trim();
+  if (q) params.set("q", q);
+  if ($("#feedCountry").value) params.set("country", $("#feedCountry").value);
+  if ($("#feedSource").value) params.set("source", $("#feedSource").value);
+  if ($("#feedType").value) params.set("pub_type", $("#feedType").value);
+  if ($("#feedNew").checked) params.set("only_new", "true");
+  const since = feedSinceIso();
+  if (since) params.set("since", since);
+
+  const data = await fetch(`/api/feed?${params}`).then((r) => r.json());
+  const list = $("#feedList");
+  data.items.forEach((p) => {
+    const card = document.createElement("article");
+    card.className = "feed-card";
+    const labs = (p.labs || [])
+      .map((l) => `<button data-lab="${l.id}">${escapeHtml(l.label)}</button>`)
+      .join("");
+    const badgeNew = p.is_new ? '<span class="badge new">новое</span>' : "";
+    const abstract = p.abstract || (p.data && (p.data.abstract || p.data.summary)) || "";
+    card.innerHTML = `
+      <div class="meta">
+        <span>${p.published || "—"}</span>
+        <span class="badge">${escapeHtml(p.pub_type)}</span>
+        <span>${escapeHtml((p.sources || []).join(", "))}</span>
+        <span>${escapeHtml(p.country || "")}</span>
+        ${badgeNew}
+      </div>
+      <h3>${p.url ? `<a href="${p.url}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>` : escapeHtml(p.title)}</h3>
+      <div class="muted">${escapeHtml(p.authors || "")}</div>
+      <div class="muted">${escapeHtml(p.venue || "")}${p.doi ? " · DOI " + escapeHtml(p.doi) : ""}</div>
+      ${abstract ? `<p class="abstract">${escapeHtml(abstract)}</p>` : ""}
+      <div class="labs">${labs}</div>
+    `;
+    card.querySelectorAll("button[data-lab]").forEach((b) => {
+      b.onclick = () => focusNode(b.dataset.lab);
+    });
+    list.appendChild(card);
+  });
+  feedOffset += data.items.length;
+  $("#feedMore").hidden = data.items.length < FEED_PAGE;
+  const countEl = $("#feedCount");
+  if (countEl) {
+    const y = $("#feedYears")?.value;
+    const period = y === "0" ? "все даты" : `${y} г.`;
+    countEl.textContent = `показано ${feedOffset}${data.items.length >= FEED_PAGE ? "+" : ""} · ${period}`;
+  }
+}
+$("#feedLoad").onclick = () => loadFeed(true);
+$("#feedMore").onclick = () => loadFeed(false);
+$("#feedYears") && ($("#feedYears").onchange = () => loadFeed(true));
+
+// ---- tables ----
+async function loadSites() {
+  const params = new URLSearchParams({ limit: "10000" });
+  if ($("#siteStatus").value) params.set("status", $("#siteStatus").value);
+  if ($("#siteCountry").value) params.set("country", $("#siteCountry").value);
+  const rows = await fetch(`/api/checks/sites?${params}`).then((r) => r.json());
+  const tb = $("#sitesTable tbody");
+  tb.innerHTML = "";
+  rows.forEach((r) => {
+    const tr = document.createElement("tr");
+    const badge =
+      r.site_status === "жив"
+        ? "alive"
+        : r.site_status === "мёртв" || r.site_status === "ошибка"
+        ? "dead"
+        : "warn";
+    tr.innerHTML = `
+      <td><a href="#" data-id="${r.id}">${escapeHtml(r.label)}</a></td>
+      <td>${escapeHtml(r.country || "")}</td>
+      <td><span class="badge ${badge}">${escapeHtml(r.site_status)}</span></td>
+      <td><a href="${r.website}" target="_blank">${escapeHtml(r.website || "")}</a></td>
+      <td>${escapeHtml(r.final_url || "")}</td>
+      <td>${r.status_code ?? ""}</td>`;
+    tr.querySelector("a[data-id]").onclick = (e) => {
+      e.preventDefault();
+      focusNode(r.id);
+    };
+    tb.appendChild(tr);
+  });
+}
+$("#sitesLoad").onclick = loadSites;
+
+async function loadLeaders() {
+  const params = new URLSearchParams({ limit: "10000" });
+  if ($("#leadersMoved").checked) params.set("only_moved", "true");
+  const rows = await fetch(`/api/checks/leaders?${params}`).then((r) => r.json());
+  const tb = $("#leadersTable tbody");
+  tb.innerHTML = "";
+  rows.forEach((r) => {
+    const tr = document.createElement("tr");
+    const oa = r.openalex_id
+      ? `<a href="${r.openalex_id}" target="_blank">${r.openalex_id.split("/").pop()}</a>`
+      : r.status || "—";
+    tr.innerHTML = `
+      <td><a href="#" data-id="${r.id}">${escapeHtml(r.label)}</a></td>
+      <td>${oa}</td>
+      <td>${r.confidence != null ? Math.round(r.confidence * 100) + "%" : ""}</td>
+      <td>${r.works_count ?? ""}</td>
+      <td>${escapeHtml(r.last_affiliation || "")}</td>
+      <td>${r.possibly_moved ? "⚠" : ""}</td>`;
+    tr.querySelector("a[data-id]").onclick = (e) => {
+      e.preventDefault();
+      focusNode(r.id);
+    };
+    tb.appendChild(tr);
+  });
+}
+$("#leadersLoad").onclick = loadLeaders;
+
+async function loadOsint() {
+  const rows = await fetch("/api/checks/osint").then((r) => r.json());
+  const tb = $("#osintTable tbody");
+  const thead = $("#osintTable thead tr");
+  if (thead && !thead.dataset.helped) {
+    thead.dataset.helped = "1";
+    thead.innerHTML = Object.entries(OSINT_COLUMN_HELP)
+      .map(([col, tip]) => `<th>${escapeHtml(col)}${helpTip(tip)}</th>`)
+      .join("");
+  }
+  tb.innerHTML = "";
+  rows.forEach((r) => {
+    const tr = document.createElement("tr");
+    tr.style.cursor = "pointer";
+    tr.title = "Открыть детали находки";
+    const badge =
+      r.kind && r.kind.includes("hit")
+        ? "dead"
+        : r.kind && r.kind.includes("clean")
+          ? "alive"
+          : "";
+    const kindTip = FINDING_HELP[r.kind] || "Тип находки OSINT.";
+    const enTip = ENRICHER_HELP[r.enricher] || "Энричер, создавший запись.";
+    tr.innerHTML = `
+      <td><a href="#" data-id="${escapeHtml(r.node_id)}">${escapeHtml(r.node_id)}</a></td>
+      <td>${escapeHtml(r.enricher)}${helpTip(enTip)}</td>
+      <td><span class="badge ${badge}">${escapeHtml(r.kind)}</span>${helpTip(kindTip)}</td>
+      <td>${escapeHtml(r.value)}</td>
+      <td>${Math.round((r.confidence || 0) * 100)}%${helpTip(
+        "Уверенность энричера 0–100%."
+      )}</td>`;
+    tr.querySelector("a").onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      focusNode(r.node_id);
+    };
+    tr.onclick = (e) => {
+      if (e.target.closest(".help-hint") || e.target.closest("a")) return;
+      openFindingModal(r, r.node_id);
+    };
+    tb.appendChild(tr);
+  });
+}
+$("#osintLoad").onclick = loadOsint;
+
+$("#modalClose") && ($("#modalClose").onclick = closeModal);
+$("#modalBackdrop") && ($("#modalBackdrop").onclick = closeModal);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeModal();
+});
+
+async function loadDupes() {
+  const rows = await fetch("/api/checks/duplicates").then((r) => r.json());
+  const tb = $("#dupesTable tbody");
+  tb.innerHTML = "";
+  rows.forEach((r) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><a href="#" data-id="${r.node_id}">${escapeHtml(r.node_id)}</a></td>
+      <td>${escapeHtml(r.kind)}</td>
+      <td>${escapeHtml(r.value)}</td>
+      <td>${Math.round((r.confidence || 0) * 100)}%</td>`;
+    tr.querySelector("a").onclick = (e) => {
+      e.preventDefault();
+      focusNode(r.node_id);
+    };
+    tb.appendChild(tr);
+  });
+}
+$("#dupesLoad").onclick = loadDupes;
+
+function formatStamp(iso) {
+  if (!iso) return "";
+  try {
+    const d = new Date(iso.endsWith("Z") ? iso : iso + "Z");
+    if (Number.isNaN(d.getTime())) return iso.slice(0, 16);
+    return d.toLocaleString("ru-RU", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso.slice(0, 16);
+  }
+}
+
+function updateDataStamp(s) {
+  const el = $("#dataStamp");
+  if (!el) return;
+  const stamp = s.last_feed || s.last_run;
+  el.textContent = stamp ? `данные: ${formatStamp(stamp)}` : "";
+}
+
+async function loadSummary() {
+  const s = await fetch("/api/stats").then((r) => r.json());
+  updateDataStamp(s);
+  const cards = $("#summaryCards");
+  if (!cards) return s;
+  cards.innerHTML = "";
+  const items = [
+    ["Лаборатории", s.nodes_by_type?.Lab || 0],
+    ["Люди", s.nodes_by_type?.Individual || 0],
+    ["Организации", s.nodes_by_type?.Organization || 0],
+    ["Рёбра", s.edges],
+    ["Публикации", s.publications],
+    ["Пуб. за 5 лет", s.publications_since_5y ?? s.publications_since_2y ?? "—"],
+    ["Лаб с пуб.", `${s.labs_with_publications ?? "—"}/${s.labs_total ?? s.nodes_by_type?.Lab ?? "—"}`],
+    ["Новые", s.new_publications],
+  ];
+  items.forEach(([l, n]) => {
+    const d = document.createElement("div");
+    d.className = "card";
+    d.innerHTML = `<div class="n">${n}</div><div class="l">${l}</div>`;
+    cards.appendChild(d);
+  });
+  const json = $("#summaryJson");
+  if (json) json.textContent = JSON.stringify(s, null, 2);
+  return s;
+}
+
+async function refreshData() {
+  const btn = $("#refreshBtn");
+  if (btn) btn.disabled = true;
+  $("#jobStatus").textContent = "Обновление ленты и сайтов…";
+  try {
+    await runEnrich("refresh", null);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function reloadActiveTab() {
+  const active = $("#tabs button.active");
+  const tab = active?.dataset?.tab;
+  if (tab === "feed") loadFeed(true);
+  else if (tab === "sites") loadSites();
+  else if (tab === "leaders") loadLeaders();
+  else if (tab === "dupes") loadDupes();
+  else if (tab === "osint") loadOsint();
+  else if (tab === "graph") loadGraph();
+  else if (tab === "map") loadMap();
+  loadSummary();
+}
+
+$$("[data-enrich-all]").forEach((btn) => {
+  btn.onclick = () => runEnrich(btn.dataset.enrichAll, null);
+});
+
+async function runEnrich(enricher, nodeId) {
+  if (window.HCI_PAGES) {
+    $("#jobStatus").textContent = "Энричеры в снимке GitHub Pages не запускаются — только просмотр.";
+    return;
+  }
+  $("#jobStatus").textContent = `Запуск ${enricher}…`;
+  const body = { enricher };
+  if (nodeId) body.node_id = nodeId;
+  const res = await fetch("/api/enrich", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then((r) => r.json());
+  $("#jobStatus").textContent = `job ${res.job_id}`;
+}
+
+// ---- SSE ----
+function connectEvents() {
+  if (window.HCI_PAGES) return;
+  const es = new EventSource("/api/events");
+  es.onmessage = (ev) => {
+    try {
+      const data = JSON.parse(ev.data);
+      if (data.type === "progress") {
+        $("#jobStatus").textContent = `${data.done}/${data.total} ${data.message}`;
+      } else if (data.type === "job") {
+        $("#jobStatus").textContent = `${data.job_id}: ${data.status}`;
+        if (data.status === "done" && data.node_id) {
+          showNode(data.node_id);
+          expandNode(data.node_id);
+        }
+        if (data.status === "done") {
+          loadSummary();
+          if (data.refresh) reloadActiveTab();
+        }
+      }
+    } catch {}
+  };
+  es.onerror = () => {
+    es.close();
+    setTimeout(connectEvents, 3000);
+  };
+}
+
+// boot
+initCy();
+$("#refreshBtn") && ($("#refreshBtn").onclick = refreshData);
+$$(".view-btn").forEach((b) => {
+  b.onclick = () => setGraphViewMode(b.dataset.view);
+});
+$("#listQ") &&
+  $("#listQ").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => renderLabsList(labsListCache), 150);
+  });
+$("#mapLoad") && ($("#mapLoad").onclick = loadMap);
+$("#mapGeocode") &&
+  ($("#mapGeocode").onclick = async () => {
+    await startGeocode();
+    // refresh map after a while; geocode runs in background
+    setTimeout(loadMap, 5000);
+  });
+setGraphViewMode("web");
+
+renderOsintGlossary();
+Promise.all([loadCountries(), loadTopics()]).then(() => {
+  fetch("/api/stats")
+    .then((r) => r.json())
+    .then((s) => {
+      updateDataStamp(s);
+      // Default: USA cobweb — dense city clusters; «все» тоже работает в режиме Паутина
+      if ((s.nodes_by_type?.Lab || 0) > 0) {
+        const usa = [...$("#countrySelect").options].find((o) => o.value === "США");
+        $("#countrySelect").value = usa ? "США" : "";
+        loadGraph();
+      }
+      loadSummary();
+    });
+});
+connectEvents();

@@ -1684,6 +1684,10 @@ async function loadMap() {
 
 async function startGeocode() {
   const st = $("#mapStatus");
+  if (window.HCI_PAGES) {
+    if (st) st.textContent = "Координаты уже в снимке. Уточнение геокодинга — только на локальном сервере.";
+    return;
+  }
   if (st) st.textContent = "геокодинг городов (OSM)… это займёт несколько минут";
   await fetch("/api/map/geocode", { method: "POST" });
 }
@@ -1981,6 +1985,10 @@ $$("[data-enrich-all]").forEach((btn) => {
 });
 
 async function runEnrich(enricher, nodeId) {
+  if (window.HCI_PAGES) {
+    $("#jobStatus").textContent = "Энричеры в снимке GitHub Pages не запускаются — только просмотр.";
+    return;
+  }
   $("#jobStatus").textContent = `Запуск ${enricher}…`;
   const body = { enricher };
   if (nodeId) body.node_id = nodeId;
@@ -1994,6 +2002,7 @@ async function runEnrich(enricher, nodeId) {
 
 // ---- SSE ----
 function connectEvents() {
+  if (window.HCI_PAGES) return;
   const es = new EventSource("/api/events");
   es.onmessage = (ev) => {
     try {

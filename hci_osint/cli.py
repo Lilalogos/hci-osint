@@ -177,6 +177,16 @@ def cmd_xlsx(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export_pages(args: argparse.Namespace) -> int:
+    from hci_osint.export.pages import export_pages
+
+    store = Store(args.db)
+    out = Path(args.out)
+    result = export_pages(store, out)
+    print("Wrote", result["out"], f"({result['bytes'] / 1e6:.1f} MB JSON)")
+    return 0
+
+
 def cmd_export_flowsint(args: argparse.Namespace) -> int:
     from hci_osint.export.flowsint import export_json
 
@@ -259,6 +269,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--input", default=str(DEFAULT_XLSX))
     sp.add_argument("--out", default=None)
     sp.set_defaults(func=cmd_xlsx)
+
+    sp = sub.add_parser("export-pages", help="Build a static site for GitHub Pages (docs/)")
+    sp.add_argument("--out", default="docs")
+    sp.set_defaults(func=cmd_export_pages)
 
     sp = sub.add_parser("export-flowsint", help="Export graph JSON for Flowsint")
     sp.add_argument("--out", default="data/flowsint_graph.json")
