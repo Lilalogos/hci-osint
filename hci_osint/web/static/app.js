@@ -239,6 +239,7 @@ const EDGE_INFO = {
 };
 
 let cy = null;
+let photoById = {};
 let feedOffset = 0;
 const FEED_PAGE = 200;
 let labsListCache = [];
@@ -334,6 +335,19 @@ function initCy() {
           height: 12,
           "font-size": 8,
           "background-color": "#22c55e",
+          "border-color": "#86efac",
+        },
+      },
+      {
+        selector: "node[photo]",
+        style: {
+          width: 28,
+          height: 28,
+          "background-image": "data(photo)",
+          "background-fit": "cover",
+          "background-clip": "node",
+          "background-image-crossorigin": "anonymous",
+          "border-width": 2,
           "border-color": "#86efac",
         },
       },
@@ -780,6 +794,7 @@ function toElements(payload) {
       type: n.type,
       color: COLORS[n.type] || "#94a3b8",
       ...n.data,
+      photo: (n.data && n.data.photo) || photoById[n.id] || "",
     },
   }));
   const edges = (payload.edges || []).map((e) => ({
@@ -1090,6 +1105,19 @@ async function showNode(id) {
   $("#nodeType").innerHTML = `${escapeHtml(n.type)}${helpTip(typeHelp)}`;
   const props = $("#nodeProps");
   props.innerHTML = "";
+  const photoUrl = (n.data && n.data.photo) || photoById[n.id] || "";
+  const panel = $("#nodePanel");
+  const oldAvatar = panel && panel.querySelector(".node-avatar");
+  if (oldAvatar) oldAvatar.remove();
+  if (photoUrl && props) {
+    const img = document.createElement("img");
+    img.className = "node-avatar";
+    img.alt = n.label || "";
+    img.src = photoUrl;
+    img.referrerPolicy = "no-referrer";
+    img.onerror = () => img.remove();
+    props.before(img);
+  }
   if (n.data?.primary_tag) {
     const row = document.createElement("div");
     const label = TOPIC_LABELS[n.data.primary_tag] || n.data.primary_tag;
@@ -1867,8 +1895,12 @@ function renderLeaders() {
     const oa = r.openalex_id
       ? `<a href="${r.openalex_id}" target="_blank">${r.openalex_id.split("/").pop()}</a>`
       : r.status || "—";
+    const photo = r.photo || photoById[r.id] || "";
+    const face = photo
+      ? `<img class="avatar" alt="" src="${escapeHtml(photo)}" referrerpolicy="no-referrer" onerror="this.remove()" />`
+      : "";
     tr.innerHTML = `
-      <td><a href="#" data-id="${r.id}">${escapeHtml(r.label)}</a></td>
+      <td><span class="who">${face}<a href="#" data-id="${r.id}">${escapeHtml(r.label)}</a></span></td>
       <td>${oa}</td>
       <td>${r.confidence != null ? Math.round(r.confidence * 100) + "%" : ""}</td>
       <td>${r.works_count ?? ""}</td>
@@ -1922,6 +1954,26 @@ $$("[data-leaders]").forEach((b) => {
     else loadLeaders();
   };
 });
+
+async function loadPhotos() {
+  try {
+    const data = await fetch("/api/photos").then((r) => r.json());
+    photoById = data && !Array.isArray(data) ? data : {};
+  } catch {
+    photoById = {};
+  }
+  if (cy) {
+    cy.batch(() => {
+      cy.nodes('[type = "Individual"]').forEach((n) => {
+        const url = photoById[n.id()];
+        if (url) n.data("photo", url);
+      });
+    });
+  }
+  if (leadersCache) renderLeaders();
+}
+
+loadPhotos();
 loadLeaders();
 
 async function loadOsint() {

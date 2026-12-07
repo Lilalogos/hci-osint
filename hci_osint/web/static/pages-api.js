@@ -213,6 +213,13 @@
     }
     if (method !== "GET") return jsonResponse({ detail: "method" }, 405);
 
+    if (path === "/api/photos") {
+      try {
+        return jsonResponse(await loadJson("photos.json"));
+      } catch {
+        return jsonResponse({});
+      }
+    }
     if (path === "/api/stats") return jsonResponse((await meta()).stats);
     if (path === "/api/topics") return jsonResponse((await meta()).topics);
     if (path === "/api/countries") return jsonResponse((await meta()).stats.countries || []);

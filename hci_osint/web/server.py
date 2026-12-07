@@ -544,6 +544,15 @@ def create_app(store: Store) -> FastAPI:
     def stats():
         return store.stats()
 
+    @app.get("/api/photos")
+    def photos():
+        out = {}
+        for n in store.get_nodes(type=NodeType.INDIVIDUAL, limit=100_000):
+            url = n.data.get("photo")
+            if url:
+                out[n.id] = url
+        return out
+
     @app.get("/api/search")
     def search(q: str = Query("", min_length=1), limit: int = 30):
         nodes = store.get_nodes(q=q, limit=limit)
@@ -1077,6 +1086,7 @@ def create_app(store: Store) -> FastAPI:
                     "cited_by_count": p.data.get("cited_by_count"),
                     "last_affiliation": p.data.get("last_affiliation"),
                     "possibly_moved": p.data.get("possibly_moved"),
+                    "photo": p.data.get("photo") or "",
                     "labs": p.data.get("labs") or [],
                     "status": p.data.get("openalex_status"),
                 }

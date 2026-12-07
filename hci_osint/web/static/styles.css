@@ -110,6 +110,19 @@ main { flex: 1; min-height: 0; }
   background: var(--accent); color: #041018;
 }
 .feed-mode-btn:not(.active) { background: transparent; color: var(--muted); }
+.leaders-sub {
+  margin: 0; padding: 0.35rem 0.9rem 0.15rem; color: var(--muted); font-size: 0.82rem; line-height: 1.4;
+}
+.avatar {
+  width: 28px; height: 28px; border-radius: 50%; object-fit: cover;
+  vertical-align: middle; margin-right: 0.45rem; background: #1e293b;
+  border: 1px solid var(--border);
+}
+.who { display: flex; align-items: center; }
+.node-avatar {
+  width: 72px; height: 72px; border-radius: 50%; object-fit: cover;
+  display: block; margin: 0.2rem 0 0.6rem; border: 2px solid var(--border); background: #1e293b;
+}
 .view-toggle .view-btn {
   flex: 1; margin-top: 0; font-size: 0.78rem; padding: 0.35rem 0.4rem;
   opacity: 0.7;

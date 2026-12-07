@@ -177,6 +177,15 @@ def cmd_xlsx(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_photos(args: argparse.Namespace) -> int:
+    from hci_osint.enrichers.leader_photos import collect_leader_photos
+
+    store = Store(args.db)
+    stats = asyncio.run(collect_leader_photos(store, progress=_progress))
+    print(stats)
+    return 0
+
+
 def cmd_export_pages(args: argparse.Namespace) -> int:
     from hci_osint.export.pages import export_pages
 
@@ -269,6 +278,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--input", default=str(DEFAULT_XLSX))
     sp.add_argument("--out", default=None)
     sp.set_defaults(func=cmd_xlsx)
+
+    sp = sub.add_parser("photos", help="Fetch public leader portraits (Wikidata, Wikipedia, Gravatar)")
+    sp.set_defaults(func=cmd_photos)
 
     sp = sub.add_parser("export-pages", help="Build a static site for GitHub Pages (docs/)")
     sp.add_argument("--out", default="docs")
