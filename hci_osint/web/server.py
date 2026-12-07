@@ -547,10 +547,11 @@ def create_app(store: Store) -> FastAPI:
     @app.get("/api/photos")
     def photos():
         out = {}
-        for n in store.get_nodes(type=NodeType.INDIVIDUAL, limit=100_000):
-            url = n.data.get("photo")
-            if url:
-                out[n.id] = url
+        for kind in (NodeType.INDIVIDUAL, NodeType.ORGANIZATION, NodeType.LAB):
+            for n in store.get_nodes(type=kind, limit=100_000):
+                url = n.data.get("photo")
+                if url:
+                    out[n.id] = url
         return out
 
     @app.get("/api/search")

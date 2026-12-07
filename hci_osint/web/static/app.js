@@ -359,6 +359,16 @@ function initCy() {
         },
       },
       {
+        selector: 'node[photo != ""][type != "Individual"]',
+        style: {
+          "background-fit": "contain",
+          "background-color": "#f8fafc",
+          "border-color": "#e2e8f0",
+          width: 32,
+          height: 32,
+        },
+      },
+      {
         selector: "node:selected",
         style: {
           "border-width": 3,
@@ -1115,7 +1125,7 @@ async function showNode(id) {
   if (oldAvatar) oldAvatar.remove();
   if (photoUrl && props) {
     const img = document.createElement("img");
-    img.className = "node-avatar";
+    img.className = n.type === "Individual" ? "node-avatar" : "node-avatar logo";
     img.alt = n.label || "";
     img.src = photoUrl;
     img.referrerPolicy = "no-referrer";
@@ -1971,7 +1981,7 @@ async function loadPhotos() {
   }
   if (cy) {
     cy.batch(() => {
-      cy.nodes('[type = "Individual"]').forEach((n) => {
+      cy.nodes().forEach((n) => {
         const url = photoById[n.id()];
         if (url) n.data("photo", url);
       });
