@@ -2243,6 +2243,7 @@ function bookIsbn(book) {
 }
 
 function coverUrl(book) {
+  if (book.cover) return book.cover;
   const isbn = bookIsbn(book);
   if (!isbn) return "";
   return `https://books.google.com/books/content?vid=ISBN${isbn}&printsec=frontcover&img=1&zoom=2`;
@@ -2298,8 +2299,10 @@ function volumeHtml(book) {
 function bindShelfCovers(list) {
   list.querySelectorAll(".volume-face img").forEach((img) => {
     const accept = () => {
-      const missing = img.naturalWidth >= 500 || img.naturalWidth < 40;
-      if (!missing) img.closest(".volume")?.classList.add("has-photo");
+      const src = img.getAttribute("src") || "";
+      const stored = src.includes("/photos/covers/");
+      const placeholder = img.naturalWidth === 575 && img.naturalHeight === 750;
+      if ((stored || !placeholder) && img.naturalWidth > 40) img.closest(".volume")?.classList.add("has-photo");
       else img.remove();
     };
     img.onerror = () => img.remove();
