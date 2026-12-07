@@ -255,6 +255,7 @@ $$("#tabs button").forEach((btn) => {
   btn.addEventListener("click", () => {
     $$("#tabs button").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
+    btn.scrollIntoView({ inline: "nearest", block: "nearest" });
     $$(".tab").forEach((t) => t.classList.remove("active"));
     $(`#tab-${btn.dataset.tab}`).classList.add("active");
     if (btn.dataset.tab === "graph" && cy) {
@@ -2215,6 +2216,99 @@ function renderShelfNav() {
   paint($("#shelfPopular"), topicLibrary.popular || []);
 }
 
+const SHELF_CLOTH = [
+  { cloth: "#1e3a5f", ink: "#f4efe4", edge: "#12243b" },
+  { cloth: "#6e2b2b", ink: "#f6efe6", edge: "#451919" },
+  { cloth: "#1f4d3a", ink: "#f3efe4", edge: "#123226" },
+  { cloth: "#5c3d0e", ink: "#fff6e4", edge: "#3b2708" },
+  { cloth: "#2c2416", ink: "#f3ead7", edge: "#18140c" },
+  { cloth: "#3d2a4a", ink: "#f6f0ea", edge: "#241833" },
+  { cloth: "#14343a", ink: "#e7f4f2", edge: "#0c2226" },
+  { cloth: "#f3ead7", ink: "#2a2118", edge: "#d4c4a8" },
+];
+
+function shelfHash(value) {
+  let hash = 0;
+  const text = value || "";
+  for (let i = 0; i < text.length; i += 1) hash = (hash * 33 + text.charCodeAt(i)) >>> 0;
+  return hash;
+}
+
+function bookIsbn(book) {
+  const raw = `${book.url || ""} ${book.id || ""}`;
+  const match = raw.match(/97[89][-\d]{10,}/);
+  if (!match) return "";
+  const digits = match[0].replace(/\D/g, "");
+  return digits.length >= 13 ? digits.slice(0, 13) : "";
+}
+
+function coverUrl(book) {
+  const isbn = bookIsbn(book);
+  if (!isbn) return "";
+  return `https://books.google.com/books/content?vid=ISBN${isbn}&printsec=frontcover&img=1&zoom=2`;
+}
+
+function shelfColumns() {
+  const el = document.querySelector(".shelf-main");
+  const width = el ? el.clientWidth : 0;
+  if (width < 200) return shelfPerRow || 6;
+  return Math.max(3, Math.floor((width - 28) / 126));
+}
+
+let shelfPerRow = 0;
+
+function shelfCaption(book) {
+  const el = $("#shelfCaption");
+  if (!el) return;
+  if (!book) {
+    el.textContent = "Наведите на книгу — здесь появятся авторы и лаборатория.";
+    return;
+  }
+  const labs = (book.labs || [])
+    .map((lab) => `<a href="#" data-node="${lab.id}">${escapeHtml(lab.label)}</a>`)
+    .join(", ");
+  const people = (book.people || [])
+    .map((person) => `<a href="#" data-node="${person.id}">${escapeHtml(person.label)}</a>`)
+    .join(", ");
+  const kind = book.kind === "book" ? "книга" : "глава";
+  el.innerHTML = `${escapeHtml(book.title)} · ${escapeHtml(book.year ? String(book.year) : "без года")} · ${kind}${people ? " · " + people : ""}${labs ? " · " + labs : ""}`;
+  el.querySelectorAll("[data-node]").forEach((link) => {
+    link.onclick = (event) => {
+      event.preventDefault();
+      if (link.dataset.node) focusNode(link.dataset.node);
+    };
+  });
+}
+
+function volumeHtml(book) {
+  const cloth = SHELF_CLOTH[shelfHash(book.id) % SHELF_CLOTH.length];
+  const tall = book.kind === "book";
+  const height = tall ? 156 + (shelfHash(book.title) % 3) * 12 : 142;
+  const width = tall ? 112 : 86;
+  const author = (book.authors || "").split(",")[0].trim();
+  const cover = coverUrl(book);
+  const photo = cover
+    ? `<img alt="" src="${escapeHtml(cover)}" referrerpolicy="no-referrer" />`
+    : "";
+  const tag = book.url ? "a" : "button";
+  const href = book.url ? ` href="${escapeHtml(book.url)}" target="_blank" rel="noopener"` : ` type="button"`;
+  return `<${tag} class="volume" data-bid="${escapeHtml(book.id)}"${href} style="--cloth:${cloth.cloth};--ink:${cloth.ink};--edge:${cloth.edge};--w:${width}px;--h:${height}px"><span class="volume-spine"></span><span class="volume-face">${photo}<span class="volume-title">${escapeHtml(book.title)}</span><span class="volume-by">${escapeHtml(author)}</span></span></${tag}>`;
+}
+
+function bindShelfCovers(list) {
+  list.querySelectorAll(".volume-face img").forEach((img) => {
+    const accept = () => {
+      const missing = img.naturalWidth >= 500 || img.naturalWidth < 40;
+      if (!missing) img.closest(".volume")?.classList.add("has-photo");
+      else img.remove();
+    };
+    img.onerror = () => img.remove();
+    const ready = () => (img.decode ? img.decode().then(accept).catch(() => img.remove()) : accept());
+    if (img.complete) ready();
+    else img.onload = ready;
+  });
+}
+
 function renderShelf() {
   renderShelfNav();
   const list = $("#shelfList");
@@ -2231,31 +2325,46 @@ function renderShelf() {
       : `${rows.length} ${kind}`;
   }
   const slice = rows.slice(0, shelfShown);
-  list.innerHTML = slice
-    .map((book) => {
-      const title = book.url
-        ? `<a href="${escapeHtml(book.url)}" target="_blank" rel="noopener">${escapeHtml(book.title)}</a>`
-        : escapeHtml(book.title);
-      const badge = book.kind === "book" ? "книга" : "глава";
-      const labs = (book.labs || [])
-        .map((lab) => `<a href="#" data-node="${lab.id}">${escapeHtml(lab.label)}</a>`)
-        .join(" · ");
-      const people = (book.people || [])
-        .map((person) => `<a href="#" data-node="${person.id}">${escapeHtml(person.label)}</a>`)
-        .join(", ");
-      return `<article class="shelf-book"><div class="shelf-year">${escapeHtml(book.year ? String(book.year) : "—")}</div><div><div>${title} <span class="badge">${badge}</span></div><div class="who">${escapeHtml(book.authors || "")}</div><div class="where">${escapeHtml(book.venue || "")}${book.venue && (labs || people) ? " · " : ""}${people}${people && labs ? " · " : ""}${labs}</div></div></article>`;
-    })
-    .join("");
   if (!slice.length) {
     list.innerHTML = `<p class="muted">По этому фильтру книг нет.</p>`;
+    shelfCaption(null);
+  } else {
+    const per = shelfColumns();
+    shelfPerRow = per;
+    const planks = [];
+    for (let i = 0; i < slice.length; i += per) planks.push(slice.slice(i, i + per));
+    list.innerHTML = planks
+      .map(
+        (plank) =>
+          `<div class="plank">${plank.map(volumeHtml).join("")}<div class="board" aria-hidden="true"></div></div>`
+      )
+      .join("");
+    bindShelfCovers(list);
   }
-  list.querySelectorAll("[data-node]").forEach((link) => {
-    link.onclick = (event) => {
-      event.preventDefault();
-      if (link.dataset.node) focusNode(link.dataset.node);
-    };
-  });
   if (more) more.hidden = rows.length <= shelfShown;
+  if (!list.dataset.bound) {
+    list.dataset.bound = "1";
+    list.addEventListener("mouseover", (event) => {
+      const volume = event.target.closest(".volume");
+      if (!volume) return;
+      const book = (shelfBooks?.books || []).find((item) => item.id === volume.dataset.bid);
+      if (book) shelfCaption(book);
+    });
+    list.addEventListener("focusin", (event) => {
+      const volume = event.target.closest(".volume");
+      if (!volume) return;
+      const book = (shelfBooks?.books || []).find((item) => item.id === volume.dataset.bid);
+      if (book) shelfCaption(book);
+    });
+    const watch = list.parentElement;
+    if (watch && !watch.dataset.shelfWatch) {
+      watch.dataset.shelfWatch = "1";
+      new ResizeObserver(() => {
+        const next = shelfColumns();
+        if (next !== shelfPerRow && shelfBooks) renderShelf();
+      }).observe(watch);
+    }
+  }
 }
 
 async function loadShelf() {

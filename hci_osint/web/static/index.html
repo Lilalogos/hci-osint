@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HCI OSINT</title>
-  <link rel="stylesheet" href="/static/styles.css?v=fcose3" />
+  <link rel="stylesheet" href="/static/styles.css?v=shelf4" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/layout-base/layout-base.js"></script>
@@ -151,7 +151,8 @@
           </div>
           <span class="muted" id="shelfCount"></span>
         </div>
-        <div id="shelfList" class="shelf-list"></div>
+        <p class="shelf-caption" id="shelfCaption">Наведите на книгу — здесь появятся авторы и лаборатория.</p>
+        <div id="shelfList" class="bookcase"></div>
         <button type="button" class="btn ghost" id="shelfMore" hidden>Ещё</button>
       </div>
       <aside class="topic-nav shelf-nav">
@@ -346,6 +347,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=shelf2"></script>
+  <script src="/static/app.js?v=shelf4"></script>
 </body>
 </html>
