@@ -925,7 +925,7 @@ function applyLayout() {
 function setGraphViewMode(mode) {
   const prev = graphViewMode;
   graphViewMode = mode === "list" ? "list" : "web";
-  $$(".view-btn").forEach((b) =>
+  $$("[data-view].view-btn").forEach((b) =>
     b.classList.toggle("active", b.dataset.view === graphViewMode)
   );
   const gw = $("#graphView");
@@ -1801,10 +1801,19 @@ $("#feedMore").onclick = () => loadFeed(false);
 $("#feedYears") && ($("#feedYears").onchange = () => loadFeed(true));
 $("#feedSource") && ($("#feedSource").onchange = () => loadFeed(true));
 $("#feedType") && ($("#feedType").onchange = () => loadFeed(true));
+function setFeedMode(mode) {
+  feedMode = mode === "publications" ? "publications" : "updates";
+  $$("[data-feed-mode]").forEach((b) => {
+    const on = b.dataset.feedMode === feedMode;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
 $$("[data-feed-mode]").forEach((b) => {
   b.onclick = () => {
-    feedMode = b.dataset.feedMode || "updates";
-    $$("[data-feed-mode]").forEach((x) => x.classList.toggle("active", x === b));
+    const next = b.dataset.feedMode || "updates";
+    if (next === feedMode) return;
+    setFeedMode(next);
     loadFeed(true);
   };
 });
@@ -2064,7 +2073,7 @@ function connectEvents() {
 // boot
 initCy();
 $("#refreshBtn") && ($("#refreshBtn").onclick = refreshData);
-$$(".view-btn").forEach((b) => {
+$$("[data-view].view-btn").forEach((b) => {
   b.onclick = () => setGraphViewMode(b.dataset.view);
 });
 $("#listQ") &&

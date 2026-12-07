@@ -323,6 +323,8 @@
         return aggregators.some((h) => host === h || host.endsWith("." + h));
       };
       if (!source || source === "site") {
+        const cacheKey = [since, until, query, country, labId, pubType, onlyNew].join("|");
+        if (!cache.siteFeed || cache.siteFeed.key !== cacheKey) {
         const updates = [];
         const papers = [];
         items.forEach((p) => {
@@ -347,6 +349,10 @@
         const undated = papers.filter((p) => !p.published);
         dated.sort((a, b) => (a.published < b.published ? 1 : -1));
         const papersSorted = dated.concat(undated);
+        cache.siteFeed = { key: cacheKey, updates, papers: papersSorted };
+        }
+        const updates = cache.siteFeed.updates;
+        const papersSorted = cache.siteFeed.papers;
         const chosen = bucket === "publications" ? papersSorted : updates;
         const page = withLabs(chosen.slice(offset, offset + limit));
         return jsonResponse({

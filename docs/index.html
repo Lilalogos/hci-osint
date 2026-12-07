@@ -158,9 +158,9 @@
           <option>arxiv</option>
           <option>openalex_affiliation</option>
         </select>
-        <div class="view-toggle feed-mode" id="feedModeToggle" role="group" aria-label="Что показывать">
-          <button type="button" class="btn ghost view-btn active" data-feed-mode="updates" title="Новости и посты, снятые со страниц лабораторий">Обновления</button>
-          <button type="button" class="btn ghost view-btn" data-feed-mode="publications" title="Статьи, найденные на страницах лабораторий">Публикации</button>
+        <div class="feed-mode" id="feedModeToggle" role="group" aria-label="Что показывать">
+          <button type="button" class="feed-mode-btn active" data-feed-mode="updates" aria-pressed="true" title="Новости и посты со страниц лабораторий">Обновления</button>
+          <button type="button" class="feed-mode-btn" data-feed-mode="publications" aria-pressed="false" title="Статьи, найденные на страницах лабораторий">Публикации</button>
         </div>
         <select id="feedType" hidden>
           <option value="">тип</option>

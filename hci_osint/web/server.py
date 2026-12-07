@@ -907,6 +907,8 @@ def create_app(store: Store) -> FastAPI:
             it["labs"] = labels
         return items
 
+    _site_pool_cache: dict[str, Any] = {}
+
     def _site_pools(
         q: Optional[str],
         country: Optional[str],
@@ -917,6 +919,20 @@ def create_app(store: Store) -> FastAPI:
         pub_type: Optional[str],
     ) -> tuple[list[dict], list[dict]]:
         """Publications and updates found on lab websites, without RSS aggregators."""
+        cache_key = "|".join(
+            [
+                q or "",
+                country or "",
+                lab_id or "",
+                "1" if only_new else "0",
+                since or "",
+                until,
+                pub_type or "",
+            ]
+        )
+        hit = _site_pool_cache.get(cache_key)
+        if hit:
+            return hit
         raw = store.get_publications(
             q=q,
             country=country,
@@ -953,7 +969,11 @@ def create_app(store: Store) -> FastAPI:
         dated = [p for p in papers if p.get("published")]
         undated = [p for p in papers if not p.get("published")]
         dated.sort(key=lambda p: p.get("published") or "", reverse=True)
-        return updates, dated + undated
+        papers_sorted = dated + undated
+        if len(_site_pool_cache) > 8:
+            _site_pool_cache.clear()
+        _site_pool_cache[cache_key] = (updates, papers_sorted)
+        return updates, papers_sorted
 
     @app.get("/api/feed")
     def feed(
