@@ -257,6 +257,12 @@ $$("#tabs button").forEach((btn) => {
     btn.classList.add("active");
     $$(".tab").forEach((t) => t.classList.remove("active"));
     $(`#tab-${btn.dataset.tab}`).classList.add("active");
+    if (btn.dataset.tab === "graph" && cy) {
+      setTimeout(() => {
+        cy.resize();
+        cy.fit(cy.elements(":visible"), 40);
+      }, 40);
+    }
     if (btn.dataset.tab === "summary") loadSummary();
     if (btn.dataset.tab === "feed" && !$("#feedList").children.length) loadFeed(true);
     if (btn.dataset.tab === "osint") loadOsint();
@@ -339,7 +345,7 @@ function initCy() {
         },
       },
       {
-        selector: "node[photo]",
+        selector: 'node[photo != ""]',
         style: {
           width: 28,
           height: 28,
@@ -786,17 +792,20 @@ function showEdge(edge) {
 }
 
 function toElements(payload) {
-  const nodes = (payload.nodes || []).map((n) => ({
-    data: {
+  const nodes = (payload.nodes || []).map((n) => {
+    const photo = (n.data && n.data.photo) || photoById[n.id] || "";
+    const data = {
       id: n.id,
       label: n.label.length > 40 ? n.label.slice(0, 38) + "…" : n.label,
       full: n.label,
       type: n.type,
       color: COLORS[n.type] || "#94a3b8",
       ...n.data,
-      photo: (n.data && n.data.photo) || photoById[n.id] || "",
-    },
-  }));
+    };
+    if (photo) data.photo = photo;
+    else delete data.photo;
+    return { data };
+  });
   const edges = (payload.edges || []).map((e) => ({
     data: {
       id: e.id,
@@ -968,11 +977,8 @@ async function loadGraph() {
   });
   if (country) params.set("country", country);
   if (level) params.set("level", level);
-  const btn = $("#loadGraphBtn");
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Загрузка…";
-  }
+  const st = $("#jobStatus");
+  if (st) st.textContent = "Загрузка графа…";
   try {
     const [data, listData] = await Promise.all([
       fetch(`/api/graph?${params}`).then((r) => r.json()),
@@ -998,16 +1004,13 @@ async function loadGraph() {
     applyLegendFilter();
     applyLayout();
     renderLabsList(labsListCache);
-    const st = $("#jobStatus");
     if (st) {
       st.textContent = `паутина · орг: ${orgCount} · лаб: ${labCount} · люди: ${peopleCount} · рёбер: ${(data.edges || []).length} · темы: ${byType.SAME_TOPIC || 0} · город-мостов: ${byType.SAME_CITY || 0}`;
     }
     applyTopicColors();
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = "Загрузить";
-    }
+  } catch (err) {
+    if (st) st.textContent = "Не удалось загрузить граф";
+    console.warn("loadGraph", err);
   }
 }
 
@@ -1558,7 +1561,8 @@ $("#searchInput").addEventListener("input", () => {
   }, 250);
 });
 
-$("#loadGraphBtn").onclick = loadGraph;
+$("#countrySelect").onchange = () => loadGraph();
+$("#levelSelect").onchange = () => loadGraph();
 
 // ---- topics + countries ----
 async function loadTopics() {
@@ -2191,17 +2195,15 @@ setGraphViewMode("web");
 
 renderOsintGlossary();
 Promise.all([loadCountries(), loadTopics()]).then(() => {
+  const usa = [...$("#countrySelect").options].find((o) => o.value === "США");
+  if (usa) $("#countrySelect").value = "США";
+  loadGraph();
   fetch("/api/stats")
     .then((r) => r.json())
     .then((s) => {
       updateDataStamp(s);
-      // Default: USA cobweb — dense city clusters; «все» тоже работает в режиме Паутина
-      if ((s.nodes_by_type?.Lab || 0) > 0) {
-        const usa = [...$("#countrySelect").options].find((o) => o.value === "США");
-        $("#countrySelect").value = usa ? "США" : "";
-        loadGraph();
-      }
       loadSummary();
-    });
+    })
+    .catch(() => {});
 });
 connectEvents();
