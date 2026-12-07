@@ -264,6 +264,7 @@ $$("#tabs button").forEach((btn) => {
       }, 40);
     }
     if (btn.dataset.tab === "topics") loadTopicLibrary();
+    if (btn.dataset.tab === "shelf") loadShelf();
     if (btn.dataset.tab === "summary") loadSummary();
     if (btn.dataset.tab === "feed" && !$("#feedList").children.length) loadFeed(true);
     if (btn.dataset.tab === "osint") loadOsint();
@@ -280,7 +281,9 @@ $$("#tabs button").forEach((btn) => {
 if (location.hash) {
   const t = location.hash.slice(1);
   const btn = $(`#tabs button[data-tab="${t}"]`);
-  if (btn) btn.click();
+  // Wait until the rest of the script has initialized. A click here would
+  // call loaders that are declared further down.
+  if (btn) setTimeout(() => btn.click(), 0);
 }
 
 // ---- cytoscape ----
@@ -2135,6 +2138,180 @@ $("#topicQ") &&
     searchTimer = setTimeout(renderTopicNav, 120);
   });
 
+let shelfBooks = null;
+let shelfLoading = null;
+let shelfTopic = "";
+let shelfKind = "all";
+let shelfShown = 80;
+const SHELF_PAGE = 80;
+
+function shelfMatchesTopic(book, item) {
+  if (!item) return true;
+  if (item.kind === "section") return (book.tags || []).includes(item.key);
+  const name = (item.name || "").toLowerCase();
+  return (book.topics || []).some((topic) => topic.toLowerCase() === name);
+}
+
+function shelfFiltered() {
+  const q = ($("#shelfQ")?.value || "").trim().toLowerCase();
+  const item = shelfTopic ? findTopic(shelfTopic) : null;
+  return (shelfBooks?.books || []).filter((book) => {
+    if (shelfKind !== "all" && book.kind !== shelfKind) return false;
+    if (!shelfMatchesTopic(book, item)) return false;
+    if (!q) return true;
+    const hay = [
+      book.title,
+      book.authors,
+      book.venue,
+      ...(book.labs || []).map((lab) => `${lab.label} ${lab.organization}`),
+      ...(book.people || []).map((person) => person.label),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+let shelfCounts = null;
+
+function shelfTopicCount(item) {
+  if (!topicLibrary || !shelfBooks) return 0;
+  if (!shelfCounts) {
+    shelfCounts = {};
+    const books = shelfBooks.books || [];
+    for (const topic of [...(topicLibrary.sections || []), ...(topicLibrary.popular || [])]) {
+      let n = 0;
+      for (const book of books) if (shelfMatchesTopic(book, topic)) n += 1;
+      shelfCounts[topic.id] = n;
+    }
+  }
+  return shelfCounts[item.id] || 0;
+}
+
+function renderShelfNav() {
+  if (!topicLibrary) return;
+  const q = ($("#shelfTopicQ")?.value || "").trim().toLowerCase();
+  const paint = (el, items) => {
+    if (!el) return;
+    el.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    items.forEach((item) => {
+      if (q && !topicHay(item).includes(q)) return;
+      const count = shelfBooks ? shelfTopicCount(item) : 0;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "topic-link" + (item.id === shelfTopic ? " active" : "");
+      btn.innerHTML = `<span class="topic-num">${item.n}</span><span>${escapeHtml(item.name)}</span><span class="topic-meta">${count}</span>`;
+      btn.onclick = () => {
+        shelfTopic = item.id === shelfTopic ? "" : item.id;
+        shelfShown = SHELF_PAGE;
+        renderShelf();
+      };
+      frag.appendChild(btn);
+    });
+    el.appendChild(frag);
+  };
+  paint($("#shelfSections"), topicLibrary.sections || []);
+  paint($("#shelfPopular"), topicLibrary.popular || []);
+}
+
+function renderShelf() {
+  renderShelfNav();
+  const list = $("#shelfList");
+  const countEl = $("#shelfCount");
+  const more = $("#shelfMore");
+  if (!list) return;
+  const rows = shelfFiltered();
+  const topic = shelfTopic ? findTopic(shelfTopic) : null;
+  if (countEl) {
+    const kind =
+      shelfKind === "book" ? "книг" : shelfKind === "chapter" ? "глав" : "изданий";
+    countEl.textContent = topic
+      ? `${rows.length} ${kind} · ${topic.name}`
+      : `${rows.length} ${kind}`;
+  }
+  const slice = rows.slice(0, shelfShown);
+  list.innerHTML = slice
+    .map((book) => {
+      const title = book.url
+        ? `<a href="${escapeHtml(book.url)}" target="_blank" rel="noopener">${escapeHtml(book.title)}</a>`
+        : escapeHtml(book.title);
+      const badge = book.kind === "book" ? "книга" : "глава";
+      const labs = (book.labs || [])
+        .map((lab) => `<a href="#" data-node="${lab.id}">${escapeHtml(lab.label)}</a>`)
+        .join(" · ");
+      const people = (book.people || [])
+        .map((person) => `<a href="#" data-node="${person.id}">${escapeHtml(person.label)}</a>`)
+        .join(", ");
+      return `<article class="shelf-book"><div class="shelf-year">${escapeHtml(book.year ? String(book.year) : "—")}</div><div><div>${title} <span class="badge">${badge}</span></div><div class="who">${escapeHtml(book.authors || "")}</div><div class="where">${escapeHtml(book.venue || "")}${book.venue && (labs || people) ? " · " : ""}${people}${people && labs ? " · " : ""}${labs}</div></div></article>`;
+    })
+    .join("");
+  if (!slice.length) {
+    list.innerHTML = `<p class="muted">По этому фильтру книг нет.</p>`;
+  }
+  list.querySelectorAll("[data-node]").forEach((link) => {
+    link.onclick = (event) => {
+      event.preventDefault();
+      if (link.dataset.node) focusNode(link.dataset.node);
+    };
+  });
+  if (more) more.hidden = rows.length <= shelfShown;
+}
+
+async function loadShelf() {
+  if (!topicLibrary) await loadTopicLibrary();
+  if (!shelfBooks) {
+    if (!shelfLoading) {
+      const list = $("#shelfList");
+      if (list) list.innerHTML = `<p class="muted">Собираем полку…</p>`;
+      shelfLoading = fetch("/api/books")
+        .then((r) => r.json())
+        .then((data) => {
+          shelfBooks = data && Array.isArray(data.books) ? data : { books: [] };
+          return shelfBooks;
+        })
+        .catch(() => {
+          shelfLoading = null;
+          shelfBooks = { books: [] };
+          return shelfBooks;
+        });
+    }
+    await shelfLoading;
+  }
+  renderShelf();
+}
+
+$("#shelfQ") &&
+  $("#shelfQ").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      shelfShown = SHELF_PAGE;
+      renderShelf();
+    }, 120);
+  });
+$("#shelfTopicQ") &&
+  $("#shelfTopicQ").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderShelfNav, 120);
+  });
+$$("[data-shelf-kind]").forEach((btn) => {
+  btn.onclick = () => {
+    shelfKind = btn.dataset.shelfKind || "all";
+    shelfShown = SHELF_PAGE;
+    $$("[data-shelf-kind]").forEach((other) => {
+      const on = other === btn;
+      other.classList.toggle("active", on);
+      other.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    renderShelf();
+  };
+});
+$("#shelfMore") &&
+  ($("#shelfMore").onclick = () => {
+    shelfShown += SHELF_PAGE;
+    renderShelf();
+  });
+
 async function loadOsint() {
   const rows = await fetch("/api/checks/osint").then((r) => r.json());
   const tb = $("#osintTable tbody");
@@ -2277,6 +2454,7 @@ function reloadActiveTab() {
   else if (tab === "osint") loadOsint();
   else if (tab === "graph") loadGraph();
   else if (tab === "map") loadMap();
+  else if (tab === "shelf") loadShelf();
   loadSummary();
 }
 

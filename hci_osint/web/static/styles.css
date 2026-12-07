@@ -42,7 +42,19 @@ main { flex: 1; min-height: 0; }
 .tab { display: none; height: 100%; }
 .tab.active { display: flex; }
 
-#tab-graph.active, #tab-topics.active { flex-direction: row; }
+#tab-graph.active, #tab-topics.active, #tab-shelf.active { flex-direction: row; }
+.shelf-nav { border-right: 0; border-left: 1px solid var(--border); }
+.shelf-toolbar { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-bottom: 0.6rem; }
+.shelf-list { display: flex; flex-direction: column; gap: 0.35rem; }
+.shelf-book {
+  display: grid; grid-template-columns: 3.2rem 1fr; gap: 0.55rem;
+  padding: 0.45rem 0.2rem; border-bottom: 1px solid var(--border);
+}
+.shelf-year { color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 0.1rem; }
+.shelf-book a { color: var(--text); }
+.shelf-book .who { color: var(--muted); font-size: 0.82rem; margin-top: 0.15rem; }
+.shelf-book .where { color: var(--muted); font-size: 0.78rem; margin-top: 0.12rem; }
+.shelf-book .where a { color: var(--accent); }
 .topic-nav {
   width: 340px; min-width: 260px; border-right: 1px solid var(--border);
   overflow: auto; background: var(--panel); padding: 0.75rem 0.85rem 1.2rem;

@@ -1142,6 +1142,12 @@ def create_app(store: Store) -> FastAPI:
             app.state.topic_library = load_topic_library(store)
         return app.state.topic_library
 
+    @app.get("/api/books")
+    def books():
+        from hci_osint.enrichers.books_openalex import load_books
+
+        return load_books()
+
     @app.post("/api/enrich")
     async def enrich(request: Request, background: BackgroundTasks):
         body = await request.json()

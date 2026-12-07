@@ -186,6 +186,15 @@ def cmd_photos(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_books(args: argparse.Namespace) -> int:
+    from hci_osint.enrichers.books_openalex import collect_books
+
+    store = Store(args.db)
+    stats = asyncio.run(collect_books(store, progress=_progress))
+    print(stats)
+    return 0
+
+
 def cmd_export_pages(args: argparse.Namespace) -> int:
     from hci_osint.export.pages import export_pages
 
@@ -281,6 +290,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("photos", help="Fetch public leader portraits (Wikidata, Wikipedia, Gravatar)")
     sp.set_defaults(func=cmd_photos)
+
+    sp = sub.add_parser("books", help="Collect OpenAlex books and chapters onto the shelf")
+    sp.set_defaults(func=cmd_books)
 
     sp = sub.add_parser("export-pages", help="Build a static site for GitHub Pages (docs/)")
     sp.add_argument("--out", default="docs")

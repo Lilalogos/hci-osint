@@ -229,6 +229,13 @@
         return jsonResponse({ sections: [], popular: [] });
       }
     }
+    if (path === "/api/books") {
+      try {
+        return jsonResponse(await loadJson("books.json"));
+      } catch {
+        return jsonResponse({ count: 0, books_n: 0, chapters_n: 0, books: [] });
+      }
+    }
     if (path === "/api/countries") return jsonResponse((await meta()).stats.countries || []);
 
     if (path === "/api/search") {

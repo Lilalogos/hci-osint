@@ -18,6 +18,7 @@
     <nav class="tabs" id="tabs">
       <button data-tab="graph" class="active">Граф</button>
       <button data-tab="topics">Темы</button>
+      <button data-tab="shelf">Полка</button>
       <button data-tab="map">Карта</button>
       <button data-tab="feed">Лента</button>
       <button data-tab="sites">Сайты</button>
@@ -136,6 +137,31 @@
       <div class="topic-main" id="topicMain">
         <p class="muted">Загрузка тем…</p>
       </div>
+    </section>
+
+    <!-- SHELF -->
+    <section id="tab-shelf" class="tab">
+      <div class="topic-main shelf-main">
+        <div class="toolbar shelf-toolbar">
+          <input id="shelfQ" type="search" placeholder="название, автор, лаборатория…" />
+          <div class="feed-mode" id="shelfKind" role="group" aria-label="Вид издания">
+            <button type="button" class="feed-mode-btn active" data-shelf-kind="all" aria-pressed="true">Все</button>
+            <button type="button" class="feed-mode-btn" data-shelf-kind="book" aria-pressed="false">Книги</button>
+            <button type="button" class="feed-mode-btn" data-shelf-kind="chapter" aria-pressed="false">Главы</button>
+          </div>
+          <span class="muted" id="shelfCount"></span>
+        </div>
+        <div id="shelfList" class="shelf-list"></div>
+        <button type="button" class="btn ghost" id="shelfMore" hidden>Ещё</button>
+      </div>
+      <aside class="topic-nav shelf-nav">
+        <input id="shelfTopicQ" type="search" placeholder="найти тему…" />
+        <h3>Разделы библиотеки</h3>
+        <p class="topic-note">Тот же фильтр, что в «Темах». Число справа — сколько книг попадает в тему.</p>
+        <div id="shelfSections" class="topic-list"></div>
+        <h3>100 популярных тем</h3>
+        <div id="shelfPopular" class="topic-list"></div>
+      </aside>
     </section>
 
     <!-- MAP -->
@@ -321,6 +347,6 @@
   </div>
 
   <script src="static/pages-api.js"></script>
-  <script src="static/app.js?v=logos1"></script>
+  <script src="static/app.js?v=shelf2"></script>
 </body>
 </html>
