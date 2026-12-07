@@ -290,29 +290,81 @@
       const labId = q.get("lab_id") || "";
       const source = q.get("source") || "";
       const pubType = q.get("pub_type") || "";
+      const bucket = q.get("bucket") || "";
       const onlyNew = q.get("only_new") === "true";
       const limit = Number(q.get("limit") || 100);
       const offset = Number(q.get("offset") || 0);
       const nodes = await nodesP();
       const labels = new Map(nodes.map((n) => [n.id, n.label]));
+      const withLabs = (list) =>
+        list.map((p) => ({
+          ...p,
+          labs: (p.lab_ids || []).map((id) => ({ id, label: labels.get(id) || id })),
+        }));
       let items = await pubs();
-      items = items.filter((p) => pubInWindow(p, since, until, false));
       if (country) items = items.filter((p) => p.country === country);
       if (labId) items = items.filter((p) => (p.lab_ids || []).includes(labId));
-      if (source) items = items.filter((p) => (p.sources || []).includes(source));
-      if (pubType) items = items.filter((p) => p.pub_type === pubType);
       if (onlyNew) items = items.filter((p) => p.is_new);
       if (query) {
-        items = items.filter((p) => {
-          const hay = (p.title + " " + (p.authors || "")).toLowerCase();
-          return hay.includes(query);
+        items = items.filter((p) =>
+          (p.title + " " + (p.authors || "")).toLowerCase().includes(query)
+        );
+      }
+      const aggregators = ["habr.com", "medium.com", "vc.ru", "dzen.ru", "news.ycombinator.com", "reddit.com"];
+      const hostOf = (url) => {
+        try {
+          return new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+        } catch {
+          return "";
+        }
+      };
+      const isAggregator = (url) => {
+        const host = hostOf(url);
+        return aggregators.some((h) => host === h || host.endsWith("." + h));
+      };
+      if (!source || source === "site") {
+        const updates = [];
+        const papers = [];
+        items.forEach((p) => {
+          if (!(p.sources || []).includes("site_crawl")) return;
+          if (isAggregator(p.url || "")) return;
+          const title = (p.title || "").trim();
+          if (title.startsWith("DOI ") || title.startsWith("arXiv ")) return;
+          const published = p.published || "";
+          const kind = p.pub_type || "";
+          if (pubType && kind !== pubType) return;
+          if (published && published > until) return;
+          const isPaper = kind === "статья" || kind === "препринт";
+          if (isPaper) {
+            if (published && since && published < since) return;
+            papers.push(p);
+          } else if (published && (!since || published >= since)) {
+            updates.push(p);
+          }
+        });
+        updates.sort((a, b) => (a.published < b.published ? 1 : -1));
+        const dated = papers.filter((p) => p.published);
+        const undated = papers.filter((p) => !p.published);
+        dated.sort((a, b) => (a.published < b.published ? 1 : -1));
+        const papersSorted = dated.concat(undated);
+        const chosen = bucket === "publications" ? papersSorted : updates;
+        const page = withLabs(chosen.slice(offset, offset + limit));
+        return jsonResponse({
+          items: page,
+          offset,
+          limit,
+          total: chosen.length,
+          updates_total: updates.length,
+          publications_total: papersSorted.length,
+          channel: "site",
+          bucket: bucket === "publications" ? "publications" : "updates",
         });
       }
-      const page = items.slice(offset, offset + limit).map((p) => ({
-        ...p,
-        labs: (p.lab_ids || []).map((id) => ({ id, label: labels.get(id) || id })),
-      }));
-      return jsonResponse({ items: page, offset, limit });
+      items = items.filter((p) => pubInWindow(p, since, until, false));
+      if (source) items = items.filter((p) => (p.sources || []).includes(source));
+      if (pubType) items = items.filter((p) => p.pub_type === pubType);
+      const page = withLabs(items.slice(offset, offset + limit));
+      return jsonResponse({ items: page, offset, limit, channel: "source" });
     }
 
     if (path === "/api/checks/sites") {

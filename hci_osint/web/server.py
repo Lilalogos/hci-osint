@@ -16,6 +16,41 @@ from hci_osint.types import NodeType
 
 STATIC = Path(__file__).parent / "static"
 
+# Feeds discovered on the university root (Habr, Medium, campus-wide RSS) are not
+# the lab's own site. The feed shows crawl hits from the lab page instead.
+_AGGREGATOR_HOSTS = {
+    "habr.com",
+    "medium.com",
+    "vc.ru",
+    "dzen.ru",
+    "news.ycombinator.com",
+    "reddit.com",
+    "telegraph.ph",
+}
+
+
+def _url_host(url: str) -> str:
+    from urllib.parse import urlparse
+
+    host = (urlparse(url or "").netloc or "").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    return host
+
+
+def _is_aggregator(url: str) -> bool:
+    host = _url_host(url)
+    if not host:
+        return False
+    if host in _AGGREGATOR_HOSTS:
+        return True
+    return any(host == h or host.endswith("." + h) for h in _AGGREGATOR_HOSTS)
+
+
+def _placeholder_title(title: str) -> bool:
+    t = (title or "").strip()
+    return t.startswith("DOI ") or t.startswith("arXiv ")
+
 # simple in-process event bus for enricher progress
 _subscribers: list[asyncio.Queue] = []
 _jobs: dict[str, dict] = {}
@@ -860,6 +895,66 @@ def create_app(store: Store) -> FastAPI:
 
         return _community_graph(store, labs, scope=scope, projection=projection)
 
+    def _with_labs(items: list[dict]) -> list[dict]:
+        lab_cache: dict[str, str] = {}
+        for it in items:
+            labels = []
+            for lid in it.get("lab_ids") or []:
+                if lid not in lab_cache:
+                    n = store.get_node(lid)
+                    lab_cache[lid] = n.label if n else lid
+                labels.append({"id": lid, "label": lab_cache[lid]})
+            it["labs"] = labels
+        return items
+
+    def _site_pools(
+        q: Optional[str],
+        country: Optional[str],
+        lab_id: Optional[str],
+        only_new: bool,
+        since: Optional[str],
+        until: str,
+        pub_type: Optional[str],
+    ) -> tuple[list[dict], list[dict]]:
+        """Publications and updates found on lab websites, without RSS aggregators."""
+        raw = store.get_publications(
+            q=q,
+            country=country,
+            lab_id=lab_id,
+            source="site_crawl",
+            only_new=only_new,
+            limit=100_000,
+        )
+        updates: list[dict] = []
+        papers: list[dict] = []
+        for it in raw:
+            if _is_aggregator(it.get("url") or ""):
+                continue
+            if _placeholder_title(it.get("title") or ""):
+                continue
+            published = it.get("published") or ""
+            kind = it.get("pub_type") or ""
+            is_paper = kind in ("статья", "препринт")
+            if pub_type and kind != pub_type:
+                continue
+            if published and published > until:
+                continue
+            if is_paper:
+                if published and since and published < since:
+                    continue
+                papers.append(it)
+            else:
+                if not published:
+                    continue
+                if since and published < since:
+                    continue
+                updates.append(it)
+        updates.sort(key=lambda p: p.get("published") or "", reverse=True)
+        dated = [p for p in papers if p.get("published")]
+        undated = [p for p in papers if not p.get("published")]
+        dated.sort(key=lambda p: p.get("published") or "", reverse=True)
+        return updates, dated + undated
+
     @app.get("/api/feed")
     def feed(
         q: Optional[str] = None,
@@ -867,6 +962,7 @@ def create_app(store: Store) -> FastAPI:
         lab_id: Optional[str] = None,
         source: Optional[str] = None,
         pub_type: Optional[str] = None,
+        bucket: Optional[str] = None,
         only_new: bool = False,
         since: Optional[str] = None,
         until: Optional[str] = None,
@@ -877,6 +973,28 @@ def create_app(store: Store) -> FastAPI:
 
         # Hide crawl artifacts with future years (e.g. 2027-01-01 from event titles)
         until = until or _date.today().isoformat()
+        # Default feed is the lab's own site: papers and news crawled there.
+        # RSS (Habr and campus-wide feeds) stays out unless a bibliographic source is chosen.
+        if not source or source == "site":
+            updates, papers = _site_pools(
+                q, country, lab_id, only_new, since, until, pub_type
+            )
+            chosen = papers if bucket == "publications" else updates
+            if bucket not in ("updates", "publications"):
+                chosen = updates
+                bucket = "updates"
+            page = chosen[offset : offset + limit]
+            return {
+                "items": _with_labs(page),
+                "offset": offset,
+                "limit": limit,
+                "total": len(chosen),
+                "updates_total": len(updates),
+                "publications_total": len(papers),
+                "channel": "site",
+                "bucket": bucket,
+            }
+
         items = store.get_publications(
             q=q,
             country=country,
@@ -889,17 +1007,12 @@ def create_app(store: Store) -> FastAPI:
             limit=limit,
             offset=offset,
         )
-        # attach lab labels
-        lab_cache = {}
-        for it in items:
-            labels = []
-            for lid in it.get("lab_ids") or []:
-                if lid not in lab_cache:
-                    n = store.get_node(lid)
-                    lab_cache[lid] = n.label if n else lid
-                labels.append({"id": lid, "label": lab_cache[lid]})
-            it["labs"] = labels
-        return {"items": items, "offset": offset, "limit": limit}
+        return {
+            "items": _with_labs(items),
+            "offset": offset,
+            "limit": limit,
+            "channel": "source",
+        }
 
     @app.get("/api/checks/sites")
     def checks_sites(status: Optional[str] = None, country: Optional[str] = None, limit: int = 10000):

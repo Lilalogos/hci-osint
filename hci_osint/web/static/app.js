@@ -1715,14 +1715,47 @@ async function refreshFeedCoverage() {
   }
 }
 
+function renderFeedCard(p) {
+  const card = document.createElement("article");
+  card.className = "feed-card";
+  const labs = (p.labs || [])
+    .map((l) => `<button data-lab="${l.id}">${escapeHtml(l.label)}</button>`)
+    .join("");
+  const badgeNew = p.is_new ? '<span class="badge new">новое</span>' : "";
+  const abstract = p.abstract || (p.data && (p.data.abstract || p.data.summary)) || "";
+  card.innerHTML = `
+    <div class="meta">
+      <span>${p.published || "без даты"}</span>
+      <span class="badge">${escapeHtml(p.pub_type)}</span>
+      <span>${escapeHtml(p.country || "")}</span>
+      ${badgeNew}
+    </div>
+    <h3>${p.url ? `<a href="${p.url}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>` : escapeHtml(p.title)}</h3>
+    <div class="muted">${escapeHtml(p.authors || "")}</div>
+    <div class="muted">${escapeHtml(p.venue || "")}${p.doi ? " · DOI " + escapeHtml(p.doi) : ""}</div>
+    ${abstract ? `<p class="abstract">${escapeHtml(abstract)}</p>` : ""}
+    <div class="labs">${labs}</div>
+  `;
+  card.querySelectorAll("button[data-lab]").forEach((b) => {
+    b.onclick = () => focusNode(b.dataset.lab);
+  });
+  return card;
+}
+
+function appendFeedCards(host, items) {
+  items.forEach((p) => host.appendChild(renderFeedCard(p)));
+}
+
 async function loadFeed(reset = false) {
   if (reset) {
     feedOffset = 0;
     $("#feedList").innerHTML = "";
     refreshFeedCoverage();
   }
+  const siteMode = !$("#feedSource").value;
+  const pageSize = siteMode ? 40 : FEED_PAGE;
   const params = new URLSearchParams({
-    limit: String(FEED_PAGE),
+    limit: String(pageSize),
     offset: String(feedOffset),
   });
   const q = $("#feedQ").value.trim();
@@ -1734,42 +1767,54 @@ async function loadFeed(reset = false) {
   const since = feedSinceIso();
   if (since) params.set("since", since);
 
-  const data = await fetch(`/api/feed?${params}`).then((r) => r.json());
   const list = $("#feedList");
-  data.items.forEach((p) => {
-    const card = document.createElement("article");
-    card.className = "feed-card";
-    const labs = (p.labs || [])
-      .map((l) => `<button data-lab="${l.id}">${escapeHtml(l.label)}</button>`)
-      .join("");
-    const badgeNew = p.is_new ? '<span class="badge new">новое</span>' : "";
-    const abstract = p.abstract || (p.data && (p.data.abstract || p.data.summary)) || "";
-    card.innerHTML = `
-      <div class="meta">
-        <span>${p.published || "—"}</span>
-        <span class="badge">${escapeHtml(p.pub_type)}</span>
-        <span>${escapeHtml((p.sources || []).join(", "))}</span>
-        <span>${escapeHtml(p.country || "")}</span>
-        ${badgeNew}
-      </div>
-      <h3>${p.url ? `<a href="${p.url}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>` : escapeHtml(p.title)}</h3>
-      <div class="muted">${escapeHtml(p.authors || "")}</div>
-      <div class="muted">${escapeHtml(p.venue || "")}${p.doi ? " · DOI " + escapeHtml(p.doi) : ""}</div>
-      ${abstract ? `<p class="abstract">${escapeHtml(abstract)}</p>` : ""}
-      <div class="labs">${labs}</div>
-    `;
-    card.querySelectorAll("button[data-lab]").forEach((b) => {
-      b.onclick = () => focusNode(b.dataset.lab);
-    });
-    list.appendChild(card);
-  });
-  feedOffset += data.items.length;
-  $("#feedMore").hidden = data.items.length < FEED_PAGE;
+  if (!siteMode) {
+    const data = await fetch(`/api/feed?${params}`).then((r) => r.json());
+    appendFeedCards(list, data.items || []);
+    feedOffset += (data.items || []).length;
+    $("#feedMore").hidden = (data.items || []).length < pageSize;
+    const countEl = $("#feedCount");
+    if (countEl) countEl.textContent = `показано ${feedOffset}`;
+    return;
+  }
+
+  const wantUpdates = !$("#feedType").value || $("#feedType").value === "новость";
+  const wantPapers =
+    !$("#feedType").value ||
+    $("#feedType").value === "статья" ||
+    $("#feedType").value === "препринт";
+  if (reset) {
+    list.innerHTML = `
+      <h3 class="feed-section" id="feedUpdatesHead">Обновления на сайтах лабораторий</h3>
+      <div id="feedUpdates"></div>
+      <h3 class="feed-section" id="feedPubsHead">Публикации со страниц лабораторий</h3>
+      <div id="feedPubs"></div>`;
+  }
+  const [updates, papers] = await Promise.all([
+    wantUpdates
+      ? fetch(`/api/feed?${params}&bucket=updates`).then((r) => r.json())
+      : Promise.resolve({ items: [], total: 0 }),
+    wantPapers
+      ? fetch(`/api/feed?${params}&bucket=publications`).then((r) => r.json())
+      : Promise.resolve({ items: [], total: 0 }),
+  ]);
+  appendFeedCards($("#feedUpdates"), updates.items || []);
+  appendFeedCards($("#feedPubs"), papers.items || []);
+  const uHead = $("#feedUpdatesHead");
+  const pHead = $("#feedPubsHead");
+  if (uHead) uHead.hidden = !wantUpdates;
+  if (pHead) pHead.hidden = !wantPapers;
+  if ($("#feedUpdates")) $("#feedUpdates").hidden = !wantUpdates;
+  if ($("#feedPubs")) $("#feedPubs").hidden = !wantPapers;
+  feedOffset += pageSize;
+  const moreU = wantUpdates && feedOffset < (updates.total || 0);
+  const moreP = wantPapers && feedOffset < (papers.total || 0);
+  $("#feedMore").hidden = !(moreU || moreP);
   const countEl = $("#feedCount");
   if (countEl) {
     const y = $("#feedYears")?.value;
     const period = y === "0" ? "все даты" : `${y} г.`;
-    countEl.textContent = `показано ${feedOffset}${data.items.length >= FEED_PAGE ? "+" : ""} · ${period}`;
+    countEl.textContent = `обновления ${updates.total ?? 0} · публикации ${papers.total ?? 0} · ${period} · без RSS`;
   }
 }
 $("#feedLoad").onclick = () => loadFeed(true);
