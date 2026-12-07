@@ -1850,12 +1850,18 @@ async function loadSites() {
 }
 $("#sitesLoad").onclick = loadSites;
 
-async function loadLeaders() {
-  const params = new URLSearchParams({ limit: "10000" });
-  if ($("#leadersMoved").checked) params.set("only_moved", "true");
-  const rows = await fetch(`/api/checks/leaders?${params}`).then((r) => r.json());
+let leadersCache = null;
+let leadersLoading = null;
+let leadersFilter = "all";
+
+function renderLeaders() {
+  const all = leadersCache || [];
+  const moved = all.filter((r) => r.possibly_moved);
+  const rows = leadersFilter === "moved" ? moved : all;
   const tb = $("#leadersTable tbody");
+  if (!tb) return;
   tb.innerHTML = "";
+  const frag = document.createDocumentFragment();
   rows.forEach((r) => {
     const tr = document.createElement("tr");
     const oa = r.openalex_id
@@ -1872,10 +1878,51 @@ async function loadLeaders() {
       e.preventDefault();
       focusNode(r.id);
     };
-    tb.appendChild(tr);
+    frag.appendChild(tr);
   });
+  tb.appendChild(frag);
+  const hint = $("#leadersHint");
+  if (hint) {
+    hint.textContent = leadersFilter === "moved"
+      ? `возможный переезд: ${moved.length} из ${all.length} — аффилиация OpenAlex не совпадает с вузом лаборатории`
+      : `${all.length} человек · возможный переезд у ${moved.length}`;
+  }
 }
-$("#leadersLoad").onclick = loadLeaders;
+
+async function loadLeaders() {
+  if (!leadersCache) {
+    if (!leadersLoading) {
+      const hint = $("#leadersHint");
+      if (hint) hint.textContent = "Загрузка списка…";
+      leadersLoading = fetch("/api/checks/leaders?limit=10000")
+        .then((r) => r.json())
+        .then((rows) => {
+          leadersCache = Array.isArray(rows) ? rows : [];
+          return leadersCache;
+        })
+        .catch(() => {
+          leadersLoading = null;
+          leadersCache = [];
+          return leadersCache;
+        });
+    }
+    await leadersLoading;
+  }
+  renderLeaders();
+}
+$$("[data-leaders]").forEach((b) => {
+  b.onclick = () => {
+    leadersFilter = b.dataset.leaders === "moved" ? "moved" : "all";
+    $$("[data-leaders]").forEach((x) => {
+      const on = x.dataset.leaders === leadersFilter;
+      x.classList.toggle("active", on);
+      x.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (leadersCache) renderLeaders();
+    else loadLeaders();
+  };
+});
+loadLeaders();
 
 async function loadOsint() {
   const rows = await fetch("/api/checks/osint").then((r) => r.json());

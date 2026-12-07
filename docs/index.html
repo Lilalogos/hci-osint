@@ -199,11 +199,14 @@
     <!-- LEADERS -->
     <section id="tab-leaders" class="tab">
       <div class="toolbar">
-        <label class="check"><input type="checkbox" id="leadersMoved" /> только возможный переезд</label>
-        <button id="leadersLoad" class="btn">Показать</button>
+        <div class="feed-mode" id="leadersFilter" role="group" aria-label="Фильтр руководителей">
+          <button type="button" class="feed-mode-btn active" data-leaders="all" aria-pressed="true">Все</button>
+          <button type="button" class="feed-mode-btn" data-leaders="moved" aria-pressed="false" title="Последняя организация в OpenAlex не совпадает с вузом лаборатории — человек мог сменить место работы">Возможный переезд</button>
+        </div>
+        <span class="muted" id="leadersHint">Загрузка списка…</span>
       </div>
       <div class="table-wrap"><table id="leadersTable"><thead>
-        <tr><th>Имя</th><th>OpenAlex</th><th>Увер.</th><th>Работ</th><th>Аффилиация</th><th>Переезд</th></tr>
+        <tr><th>Имя</th><th>OpenAlex</th><th>Увер.</th><th>Работ</th><th>Аффилиация</th><th title="Последняя организация в OpenAlex не совпадает с вузом лаборатории">Переезд</th></tr>
       </thead><tbody></tbody></table></div>
     </section>
 
