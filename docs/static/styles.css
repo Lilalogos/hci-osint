@@ -94,6 +94,9 @@ main { flex: 1; min-height: 0; }
 .view-toggle {
   display: flex; gap: 0.25rem; margin-top: 0.55rem;
 }
+.toolbar .feed-mode { margin-top: 0; }
+.toolbar .feed-mode .view-btn { flex: 0 0 auto; }
+.feed-mode[hidden], #feedType[hidden] { display: none !important; }
 .view-toggle .view-btn {
   flex: 1; margin-top: 0; font-size: 0.78rem; padding: 0.35rem 0.4rem;
   opacity: 0.7;

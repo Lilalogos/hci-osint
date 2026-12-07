@@ -1709,7 +1709,8 @@ async function refreshFeedCoverage() {
     const labs = s.labs_with_publications ?? "—";
     const total = s.labs_total ?? s.nodes_by_type?.Lab ?? "—";
     const p5 = s.publications_since_5y ?? s.publications_since_2y ?? "—";
-    el.textContent = `покрытие: ${labs}/${total} лаб · за 5 лет: ${p5} пуб. · всего: ${s.publications ?? "—"}`;
+    const siteLabs = s.labs_with_site ?? "—";
+    el.textContent = `публикации в базе у ${labs}/${total} лаб (все источники) · со страниц лабораторий: ${siteLabs}/${total}`;
   } catch {
     el.textContent = "";
   }
@@ -1746,12 +1747,23 @@ function appendFeedCards(host, items) {
   items.forEach((p) => host.appendChild(renderFeedCard(p)));
 }
 
+let feedMode = "updates";
+
+function syncFeedModeControls() {
+  const siteMode = !$("#feedSource")?.value;
+  const toggle = $("#feedModeToggle");
+  const typeSel = $("#feedType");
+  if (toggle) toggle.hidden = !siteMode;
+  if (typeSel) typeSel.hidden = siteMode;
+}
+
 async function loadFeed(reset = false) {
   if (reset) {
     feedOffset = 0;
     $("#feedList").innerHTML = "";
     refreshFeedCoverage();
   }
+  syncFeedModeControls();
   const siteMode = !$("#feedSource").value;
   const pageSize = siteMode ? 40 : FEED_PAGE;
   const params = new URLSearchParams({
@@ -1762,64 +1774,40 @@ async function loadFeed(reset = false) {
   if (q) params.set("q", q);
   if ($("#feedCountry").value) params.set("country", $("#feedCountry").value);
   if ($("#feedSource").value) params.set("source", $("#feedSource").value);
-  if ($("#feedType").value) params.set("pub_type", $("#feedType").value);
-  if ($("#feedNew").checked) params.set("only_new", "true");
+  if (!siteMode && $("#feedType").value) params.set("pub_type", $("#feedType").value);
   const since = feedSinceIso();
   if (since) params.set("since", since);
+  if (siteMode) params.set("bucket", feedMode === "publications" ? "publications" : "updates");
 
-  const list = $("#feedList");
-  if (!siteMode) {
-    const data = await fetch(`/api/feed?${params}`).then((r) => r.json());
-    appendFeedCards(list, data.items || []);
-    feedOffset += (data.items || []).length;
-    $("#feedMore").hidden = (data.items || []).length < pageSize;
-    const countEl = $("#feedCount");
-    if (countEl) countEl.textContent = `показано ${feedOffset}`;
-    return;
-  }
-
-  const wantUpdates = !$("#feedType").value || $("#feedType").value === "новость";
-  const wantPapers =
-    !$("#feedType").value ||
-    $("#feedType").value === "статья" ||
-    $("#feedType").value === "препринт";
-  if (reset) {
-    list.innerHTML = `
-      <h3 class="feed-section" id="feedUpdatesHead">Обновления на сайтах лабораторий</h3>
-      <div id="feedUpdates"></div>
-      <h3 class="feed-section" id="feedPubsHead">Публикации со страниц лабораторий</h3>
-      <div id="feedPubs"></div>`;
-  }
-  const [updates, papers] = await Promise.all([
-    wantUpdates
-      ? fetch(`/api/feed?${params}&bucket=updates`).then((r) => r.json())
-      : Promise.resolve({ items: [], total: 0 }),
-    wantPapers
-      ? fetch(`/api/feed?${params}&bucket=publications`).then((r) => r.json())
-      : Promise.resolve({ items: [], total: 0 }),
-  ]);
-  appendFeedCards($("#feedUpdates"), updates.items || []);
-  appendFeedCards($("#feedPubs"), papers.items || []);
-  const uHead = $("#feedUpdatesHead");
-  const pHead = $("#feedPubsHead");
-  if (uHead) uHead.hidden = !wantUpdates;
-  if (pHead) pHead.hidden = !wantPapers;
-  if ($("#feedUpdates")) $("#feedUpdates").hidden = !wantUpdates;
-  if ($("#feedPubs")) $("#feedPubs").hidden = !wantPapers;
-  feedOffset += pageSize;
-  const moreU = wantUpdates && feedOffset < (updates.total || 0);
-  const moreP = wantPapers && feedOffset < (papers.total || 0);
-  $("#feedMore").hidden = !(moreU || moreP);
+  const data = await fetch(`/api/feed?${params}`).then((r) => r.json());
+  appendFeedCards($("#feedList"), data.items || []);
+  feedOffset += (data.items || []).length;
+  const total = data.total ?? feedOffset;
+  $("#feedMore").hidden = feedOffset >= total || !(data.items || []).length;
   const countEl = $("#feedCount");
   if (countEl) {
     const y = $("#feedYears")?.value;
-    const period = y === "0" ? "все даты" : `${y} г.`;
-    countEl.textContent = `обновления ${updates.total ?? 0} · публикации ${papers.total ?? 0} · ${period} · без RSS`;
+    const period = !y || y === "0" ? "все даты" : `${y} г.`;
+    const kind = siteMode
+      ? feedMode === "publications"
+        ? "публикации со страниц"
+        : "обновления на сайтах"
+      : "записи";
+    countEl.textContent = `${kind}: ${total} · показано ${feedOffset} · ${period}`;
   }
 }
 $("#feedLoad").onclick = () => loadFeed(true);
 $("#feedMore").onclick = () => loadFeed(false);
 $("#feedYears") && ($("#feedYears").onchange = () => loadFeed(true));
+$("#feedSource") && ($("#feedSource").onchange = () => loadFeed(true));
+$("#feedType") && ($("#feedType").onchange = () => loadFeed(true));
+$$("[data-feed-mode]").forEach((b) => {
+  b.onclick = () => {
+    feedMode = b.dataset.feedMode || "updates";
+    $$("[data-feed-mode]").forEach((x) => x.classList.toggle("active", x === b));
+    loadFeed(true);
+  };
+});
 
 // ---- tables ----
 async function loadSites() {

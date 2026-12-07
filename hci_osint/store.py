@@ -639,12 +639,17 @@ class Store:
                 (since_5y,),
             ).fetchone()[0]
             lab_ids_with_pubs: set[str] = set()
-            for r in conn.execute("SELECT lab_ids FROM publications").fetchall():
+            lab_ids_with_site: set[str] = set()
+            for r in conn.execute("SELECT lab_ids, sources FROM publications").fetchall():
                 try:
-                    for lid in json.loads(r["lab_ids"] or "[]"):
-                        lab_ids_with_pubs.add(lid)
+                    lids = json.loads(r["lab_ids"] or "[]")
+                    sources = json.loads(r["sources"] or "[]")
                 except Exception:
-                    pass
+                    continue
+                for lid in lids:
+                    lab_ids_with_pubs.add(lid)
+                    if "site_crawl" in sources:
+                        lab_ids_with_site.add(lid)
             labs_total = by_type.get("Lab", 0)
         return {
             "nodes_by_type": by_type,
@@ -655,6 +660,7 @@ class Store:
             "publications_since_2y": pubs_2y,
             "publications_since_5y": pubs_5y,
             "labs_with_publications": len(lab_ids_with_pubs),
+            "labs_with_site": len(lab_ids_with_site),
             "labs_total": labs_total,
             "site_status": site_status,
             "countries": countries,

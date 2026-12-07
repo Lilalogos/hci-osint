@@ -158,13 +158,16 @@
           <option>arxiv</option>
           <option>openalex_affiliation</option>
         </select>
-        <select id="feedType">
+        <div class="view-toggle feed-mode" id="feedModeToggle" role="group" aria-label="Что показывать">
+          <button type="button" class="btn ghost view-btn active" data-feed-mode="updates" title="Новости и посты, снятые со страниц лабораторий">Обновления</button>
+          <button type="button" class="btn ghost view-btn" data-feed-mode="publications" title="Статьи, найденные на страницах лабораторий">Публикации</button>
+        </div>
+        <select id="feedType" hidden>
           <option value="">тип</option>
           <option value="статья">статья</option>
           <option value="препринт">препринт</option>
           <option value="новость">новость</option>
         </select>
-        <label class="check"><input type="checkbox" id="feedNew" /> только новое</label>
         <button id="feedLoad" class="btn">Обновить</button>
         <span class="muted" id="feedCoverage"></span>
         <span class="muted" id="feedCount"></span>
