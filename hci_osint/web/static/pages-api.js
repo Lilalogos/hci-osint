@@ -222,6 +222,13 @@
     }
     if (path === "/api/stats") return jsonResponse((await meta()).stats);
     if (path === "/api/topics") return jsonResponse((await meta()).topics);
+    if (path === "/api/topic-library") {
+      try {
+        return jsonResponse(await loadJson("topic-library.json"));
+      } catch {
+        return jsonResponse({ sections: [], popular: [] });
+      }
+    }
     if (path === "/api/countries") return jsonResponse((await meta()).stats.countries || []);
 
     if (path === "/api/search") {

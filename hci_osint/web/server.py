@@ -1133,6 +1133,14 @@ def create_app(store: Store) -> FastAPI:
             "colors": TAG_COLORS,
         }
 
+    @app.get("/api/topic-library")
+    def topic_library():
+        from hci_osint.topic_library import load_topic_library
+
+        if getattr(app.state, "topic_library", None) is None:
+            app.state.topic_library = load_topic_library(store)
+        return app.state.topic_library
+
     @app.post("/api/enrich")
     async def enrich(request: Request, background: BackgroundTasks):
         body = await request.json()

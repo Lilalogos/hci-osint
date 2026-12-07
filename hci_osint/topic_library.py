@@ -1,0 +1,335 @@
+"""Topic library: 17 HCI sections plus the 100 most common OpenAlex topics.
+
+Each entry lists the labs and organizations on that topic, the people who
+work on it (including people whose home lab is tagged differently), and
+publications whose title or abstract matches the topic.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+
+from hci_osint.store import Store
+from hci_osint.topics import (
+    HCI_TAGS,
+    TAG_COLORS,
+    TAG_LABELS_RU,
+    TAG_SYNONYMS,
+    map_openalex_label,
+)
+from hci_osint.types import NodeType
+
+GENERIC = {
+    "computer science",
+    "engineering",
+    "medicine",
+    "psychology",
+    "sociology",
+    "political science",
+    "biology",
+    "physics",
+    "chemistry",
+    "mathematics",
+    "economics",
+    "philosophy",
+    "art",
+    "geography",
+    "history",
+    "business",
+    "law",
+    "environmental science",
+    "geology",
+    "materials science",
+    "statistics",
+    "neuroscience",
+    "linguistics",
+    "world wide web",
+    "the internet",
+    "german",
+    "french",
+    "spanish",
+    "chinese",
+    "japanese",
+    "english",
+    "russian",
+    "italian",
+    "korean",
+}
+
+
+def _syn_hit(text: str, synonym: str) -> bool:
+    needle = synonym.lower().strip()
+    if len(needle) < 5:
+        return re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", text) is not None
+    return needle in text
+
+_DROP = {
+    "and",
+    "the",
+    "of",
+    "for",
+    "with",
+    "from",
+    "into",
+    "their",
+    "its",
+    "applications",
+    "application",
+    "impacts",
+    "impact",
+    "systems",
+    "system",
+    "techniques",
+    "technique",
+    "methods",
+    "method",
+    "based",
+    "using",
+    "towards",
+}
+_PUBS_CAP = 24
+_AUTHORS_CAP = 60
+
+
+def _slug(name: str) -> str:
+    text = name.lower().replace("–", " ").replace("—", " ").replace("-", " ")
+    text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    return text[:80] or "topic"
+
+
+def _needles(name: str) -> tuple[str, list[str]]:
+    phrase = name.lower().replace("–", " ").replace("—", " ").replace("-", " ")
+    phrase = re.sub(r"[^a-z0-9 ]+", " ", phrase)
+    phrase = re.sub(r"\s+", " ", phrase).strip()
+    tokens = [
+        token
+        for token in phrase.split()
+        if token not in _DROP and (len(token) >= 4 or token in {"hri", "hci", "xai", "vr", "ar"})
+    ]
+    tokens.sort(key=len, reverse=True)
+    return phrase, tokens[:3]
+
+
+def _hit(text: str, phrase: str, tokens: list[str]) -> bool:
+    if phrase and phrase in text:
+        return True
+    if len(tokens) >= 2:
+        return all(token in text for token in tokens[:2])
+    if len(tokens) == 1 and len(tokens[0]) >= 5:
+        return re.search(rf"(?<![a-z0-9]){re.escape(tokens[0])}(?![a-z0-9])", text) is not None
+    return False
+
+
+def _pub_row(row: dict) -> dict:
+    return {
+        "title": row["title"],
+        "authors": (row.get("authors") or "")[:180],
+        "published": (row.get("published") or "")[:10],
+        "url": row.get("url") or "",
+    }
+
+
+def load_topic_library(store: Store) -> dict:
+    """Prefer the exported snapshot so the first page open does not rebuild it."""
+    path = Path(__file__).resolve().parents[1] / "docs" / "data" / "topic-library.json"
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return build_topic_library(store)
+
+
+def build_topic_library(store: Store) -> dict:
+    labs = list(store.get_nodes(type=NodeType.LAB, limit=100_000))
+    people = list(store.get_nodes(type=NodeType.INDIVIDUAL, limit=100_000))
+    labs_by_id = {lab.id: lab for lab in labs}
+
+    people_by_lab: dict[str, list] = defaultdict(list)
+    for person in people:
+        for lab_id in person.data.get("labs") or []:
+            people_by_lab[lab_id].append(person)
+
+    # OpenAlex topic -> people
+    oa_people: dict[str, list] = defaultdict(list)
+    for person in people:
+        seen = set()
+        for item in person.data.get("openalex_topics") or []:
+            if not isinstance(item, dict):
+                continue
+            name = (item.get("display_name") or "").strip()
+            if not name or name.lower() in GENERIC or name in seen:
+                continue
+            seen.add(name)
+            oa_people[name].append(person)
+
+    pubs = []
+    with store.connect() as conn:
+        for row in conn.execute(
+            "SELECT title, authors, published, url, data FROM publications"
+        ):
+            title = (row["title"] or "").strip()
+            if not title or title.startswith("DOI ") or title.startswith("arXiv "):
+                continue
+            abstract = ""
+            try:
+                abstract = (json.loads(row["data"] or "{}").get("abstract") or "")[:400]
+            except json.JSONDecodeError:
+                abstract = ""
+            pubs.append(
+                {
+                    "title": title,
+                    "authors": row["authors"] or "",
+                    "published": row["published"] or "",
+                    "url": row["url"] or "",
+                    "text": f"{title} {abstract}".lower().replace("–", " ").replace("—", " ").replace("-", " "),
+                }
+            )
+
+    def match_pubs(phrase: str, tokens: list[str]) -> tuple[int, list[dict]]:
+        hit = [pub for pub in pubs if _hit(pub["text"], phrase, tokens)]
+        hit.sort(key=lambda pub: pub["published"] or "", reverse=True)
+        return len(hit), [_pub_row(pub) for pub in hit[:_PUBS_CAP]]
+
+    def lab_brief(lab, number: int) -> dict:
+        return {
+            "n": number,
+            "id": lab.id,
+            "label": lab.label,
+            "organization": lab.data.get("organization") or "",
+            "country": lab.data.get("country") or "",
+        }
+
+    def author_brief(person, elsewhere: bool) -> dict:
+        lab_ids = [lab_id for lab_id in (person.data.get("labs") or []) if lab_id in labs_by_id]
+        lab = labs_by_id[lab_ids[0]] if lab_ids else None
+        return {
+            "id": person.id,
+            "label": person.label,
+            "lab_id": lab.id if lab else "",
+            "lab": lab.label if lab else "",
+            "organization": (lab.data.get("organization") if lab else "") or person.data.get("last_affiliation") or "",
+            "elsewhere": elsewhere,
+            "photo": person.data.get("photo") or "",
+        }
+
+    sections = []
+    for tag in HCI_TAGS:
+        tagged = [lab for lab in labs if lab.data.get("primary_tag") == tag]
+        tagged.sort(key=lambda lab: lab.label.lower())
+        lab_ids = {lab.id for lab in tagged}
+        orgs: dict[str, int] = defaultdict(int)
+        for lab in tagged:
+            org = (lab.data.get("organization") or "").strip()
+            if org:
+                orgs[org] += 1
+        members = []
+        seen_people = set()
+        for lab in tagged:
+            for person in people_by_lab.get(lab.id, []):
+                if person.id in seen_people:
+                    continue
+                seen_people.add(person.id)
+                members.append(author_brief(person, elsewhere=False))
+        for person in people:
+            if person.id in seen_people:
+                continue
+            mapped = []
+            for item in person.data.get("openalex_topics") or []:
+                if isinstance(item, dict):
+                    mapped.extend(map_openalex_label(item.get("display_name") or ""))
+            if tag not in mapped:
+                continue
+            home = [
+                labs_by_id[lab_id]
+                for lab_id in (person.data.get("labs") or [])
+                if lab_id in labs_by_id
+            ]
+            elsewhere = not any(
+                tag == lab.data.get("primary_tag") or tag in (lab.data.get("tags") or [])
+                for lab in home
+            )
+            if not elsewhere and any(lab.id in lab_ids for lab in home):
+                continue
+            seen_people.add(person.id)
+            members.append(author_brief(person, elsewhere=True))
+        synonyms = [syn.lower() for syn in TAG_SYNONYMS.get(tag, ()) if syn.strip()]
+        matched = [pub for pub in pubs if any(_syn_hit(pub["text"], syn) for syn in synonyms)]
+        matched.sort(key=lambda pub: pub["published"] or "", reverse=True)
+        sections.append(
+            {
+                "id": f"tag:{tag}",
+                "kind": "section",
+                "key": tag,
+                "name": TAG_LABELS_RU.get(tag, tag),
+                "name_en": tag.replace("_", " "),
+                "color": TAG_COLORS.get(tag, "#94a3b8"),
+                "labs": [lab_brief(lab, i + 1) for i, lab in enumerate(tagged)],
+                "organizations": [
+                    {"name": name, "labs": count}
+                    for name, count in sorted(orgs.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+                ],
+                "authors": members[:_AUTHORS_CAP],
+                "authors_n": len(members),
+                "publications": [_pub_row(pub) for pub in matched[:_PUBS_CAP]],
+                "pubs_n": len(matched),
+            }
+        )
+    sections.sort(key=lambda item: len(item["labs"]), reverse=True)
+    for index, item in enumerate(sections, start=1):
+        item["n"] = index
+
+    popular = []
+    for name, persons in oa_people.items():
+        phrase, tokens = _needles(name)
+        lab_map = {}
+        for person in persons:
+            for lab_id in person.data.get("labs") or []:
+                lab = labs_by_id.get(lab_id)
+                if lab and lab.id not in lab_map:
+                    lab_map[lab.id] = lab
+        pubs_n, pub_rows = match_pubs(phrase, tokens)
+        mapped_tags = set(map_openalex_label(name))
+        authors = []
+        for person in persons:
+            home = [
+                labs_by_id[lab_id]
+                for lab_id in (person.data.get("labs") or [])
+                if lab_id in labs_by_id
+            ]
+            elsewhere = bool(mapped_tags) and not any(
+                lab.data.get("primary_tag") in mapped_tags for lab in home
+            )
+            authors.append(author_brief(person, elsewhere))
+        orgs: dict[str, int] = defaultdict(int)
+        for lab in lab_map.values():
+            org = (lab.data.get("organization") or "").strip()
+            if org:
+                orgs[org] += 1
+        ordered_labs = sorted(lab_map.values(), key=lambda lab: lab.label.lower())
+        if len(persons) < 2:
+            continue
+        popular.append(
+            {
+                "id": f"oa:{_slug(name)}",
+                "kind": "popular",
+                "name": name,
+                "labs": [lab_brief(lab, i + 1) for i, lab in enumerate(ordered_labs)],
+                "organizations": [
+                    {"name": org, "labs": count}
+                    for org, count in sorted(orgs.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+                ],
+                "authors": authors[:_AUTHORS_CAP],
+                "authors_n": len(authors),
+                "publications": pub_rows,
+                "pubs_n": pubs_n,
+                "score": len(persons) * 10 + len(ordered_labs),
+            }
+        )
+    popular.sort(key=lambda item: (-item["score"], item["name"].lower()))
+    popular = popular[:100]
+    for index, item in enumerate(popular, start=1):
+        item["n"] = index
+        item.pop("score", None)
+
+    return {"sections": sections, "popular": popular}

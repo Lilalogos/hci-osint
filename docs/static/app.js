@@ -263,6 +263,7 @@ $$("#tabs button").forEach((btn) => {
         cy.fit(cy.elements(":visible"), 40);
       }, 40);
     }
+    if (btn.dataset.tab === "topics") loadTopicLibrary();
     if (btn.dataset.tab === "summary") loadSummary();
     if (btn.dataset.tab === "feed" && !$("#feedList").children.length) loadFeed(true);
     if (btn.dataset.tab === "osint") loadOsint();
@@ -1129,7 +1130,9 @@ async function showNode(id) {
       .filter((t) => t !== n.data.primary_tag)
       .map((t) => TOPIC_LABELS[t] || t)
       .join(", ");
-    row.innerHTML = `<b>${helpLabel("тема", "тема")}</b><span><span class="legend-dot" style="background:${color};display:inline-block;vertical-align:middle;margin-right:6px"></span>${escapeHtml(label)}${extras ? " · " + escapeHtml(extras) : ""}</span>`;
+    row.innerHTML = `<b>${helpLabel("тема", "тема")}</b><span><button type="button" class="topic-link" data-topic="tag:${escapeHtml(n.data.primary_tag)}"><span class="legend-dot" style="background:${color};display:inline-block;vertical-align:middle;margin-right:6px"></span>${escapeHtml(label)}</button>${extras ? " · " + escapeHtml(extras) : ""}</span>`;
+    const topicBtn = row.querySelector("[data-topic]");
+    if (topicBtn) topicBtn.onclick = () => openTopic(topicBtn.dataset.topic);
     props.appendChild(row);
   }
   const keys = [
@@ -1979,6 +1982,148 @@ async function loadPhotos() {
 
 loadPhotos();
 loadLeaders();
+loadTopicLibrary();
+
+let topicLibrary = null;
+let topicLibraryLoading = null;
+let topicCurrent = "";
+
+function findTopic(id) {
+  if (!topicLibrary) return null;
+  return (
+    (topicLibrary.sections || []).find((item) => item.id === id) ||
+    (topicLibrary.popular || []).find((item) => item.id === id) ||
+    null
+  );
+}
+
+async function loadTopicLibrary() {
+  if (!topicLibrary) {
+    if (!topicLibraryLoading) {
+      const main = $("#topicMain");
+      if (main && !topicCurrent) main.innerHTML = `<p class="muted">Загрузка тем…</p>`;
+      topicLibraryLoading = fetch("/api/topic-library")
+        .then((r) => r.json())
+        .then((data) => {
+          topicLibrary = data && Array.isArray(data.sections) ? data : { sections: [], popular: [] };
+          return topicLibrary;
+        })
+        .catch(() => {
+          topicLibraryLoading = null;
+          topicLibrary = { sections: [], popular: [] };
+          return topicLibrary;
+        });
+    }
+    await topicLibraryLoading;
+  }
+  renderTopicNav();
+  if (topicCurrent) showTopic(topicCurrent);
+  else if (topicLibrary.sections && topicLibrary.sections[0]) showTopic(topicLibrary.sections[0].id);
+}
+
+function topicHay(item) {
+  return [
+    item.name,
+    item.name_en,
+    ...(item.labs || []).map((lab) => `${lab.label} ${lab.organization}`),
+    ...(item.authors || []).map((person) => person.label),
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
+function renderTopicNav() {
+  if (!topicLibrary) return;
+  const q = ($("#topicQ")?.value || "").trim().toLowerCase();
+  const paint = (el, items) => {
+    if (!el) return;
+    el.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    items.forEach((item) => {
+      if (q && !topicHay(item).includes(q)) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "topic-link" + (item.id === topicCurrent ? " active" : "");
+      btn.innerHTML = `<span class="topic-num">${item.n}</span><span>${escapeHtml(item.name)}</span><span class="topic-meta">${(item.labs || []).length}</span>`;
+      btn.onclick = () => showTopic(item.id);
+      frag.appendChild(btn);
+    });
+    el.appendChild(frag);
+  };
+  paint($("#topicSections"), topicLibrary.sections || []);
+  paint($("#topicPopular"), topicLibrary.popular || []);
+}
+
+function showTopic(id) {
+  topicCurrent = id;
+  const item = findTopic(id);
+  renderTopicNav();
+  const main = $("#topicMain");
+  if (!main) return;
+  if (!item) {
+    main.innerHTML = `<p class="muted">Тема не найдена.</p>`;
+    return;
+  }
+  const elsewhere = (item.authors || []).filter((person) => person.elsewhere).length;
+  const labRows = (item.labs || [])
+    .map(
+      (lab) => `<div class="topic-row"><span class="topic-num">${lab.n}</span><a href="#" data-node="${lab.id}">${escapeHtml(lab.label)}</a><span class="muted">${escapeHtml(lab.organization || lab.country || "")}</span></div>`
+    )
+    .join("");
+  const orgRows = (item.organizations || [])
+    .map(
+      (org) => `<div class="topic-row"><span>${escapeHtml(org.name)}</span><span class="topic-meta">${org.labs}</span></div>`
+    )
+    .join("");
+  const authorRows = (item.authors || [])
+    .map((person) => {
+      const face = person.photo
+        ? `<img class="avatar" alt="" src="${escapeHtml(person.photo)}" referrerpolicy="no-referrer" onerror="this.remove()" />`
+        : "";
+      const badge = person.elsewhere ? `<span class="elsewhere">другая лаборатория</span>` : "";
+      const lab = person.lab
+        ? `<a href="#" data-node="${person.lab_id}">${escapeHtml(person.lab)}</a>`
+        : `<span class="muted">${escapeHtml(person.organization || "")}</span>`;
+      return `<div class="topic-row"><span class="who">${face}<a href="#" data-node="${person.id}">${escapeHtml(person.label)}</a></span>${badge}${lab}</div>`;
+    })
+    .join("");
+  const pubRows = (item.publications || [])
+    .map((pub) => {
+      const title = pub.url
+        ? `<a href="${escapeHtml(pub.url)}" target="_blank" rel="noopener">${escapeHtml(pub.title)}</a>`
+        : escapeHtml(pub.title);
+      return `<div class="topic-row"><span class="muted">${escapeHtml(pub.published || "")}</span><span>${title}<div class="muted">${escapeHtml(pub.authors || "")}</div></span></div>`;
+    })
+    .join("");
+  main.innerHTML = `
+    <p class="topic-kicker">${item.kind === "section" ? "Раздел" : "Популярная тема"} № ${item.n}${item.name_en && item.name_en !== item.name ? " · " + escapeHtml(item.name_en) : ""}</p>
+    <h2>${escapeHtml(item.name)}</h2>
+    <p class="topic-stats">${(item.labs || []).length} лаб · ${(item.organizations || []).length} организаций · ${item.authors_n || (item.authors || []).length} авторов${elsewhere ? ` · из других лаб ${elsewhere}` : ""} · ${item.pubs_n || 0} публикаций</p>
+    <div class="topic-block"><h3>Лаборатории</h3>${labRows || `<p class="muted">Нет лабораторий с этой основной темой.</p>`}</div>
+    <div class="topic-block"><h3>Организации</h3>${orgRows || `<p class="muted">Нет организаций.</p>`}</div>
+    <div class="topic-block"><h3>Авторы</h3><p class="topic-note">Отметка «другая лаборатория» — человек пишет по теме, а основная тема его лаборатории другая.${(item.authors_n || 0) > (item.authors || []).length ? ` Показаны ${(item.authors || []).length} из ${item.authors_n}.` : ""}</p>${authorRows || `<p class="muted">Нет авторов.</p>`}</div>
+    <div class="topic-block"><h3>Публикации</h3><p class="topic-note">Показаны ${ (item.publications || []).length } из ${item.pubs_n || 0}.</p>${pubRows || `<p class="muted">В названиях и аннотациях эта тема не встретилась.</p>`}</div>
+  `;
+  main.querySelectorAll("[data-node]").forEach((link) => {
+    link.onclick = (event) => {
+      event.preventDefault();
+      if (link.dataset.node) focusNode(link.dataset.node);
+    };
+  });
+}
+
+function openTopic(id) {
+  topicCurrent = id;
+  const tab = $(`#tabs button[data-tab="topics"]`);
+  if (tab && !tab.classList.contains("active")) tab.click();
+  else loadTopicLibrary();
+}
+
+$("#topicQ") &&
+  $("#topicQ").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderTopicNav, 120);
+  });
 
 async function loadOsint() {
   const rows = await fetch("/api/checks/osint").then((r) => r.json());

@@ -17,6 +17,7 @@
     <div class="brand">HCI OSINT</div>
     <nav class="tabs" id="tabs">
       <button data-tab="graph" class="active">Граф</button>
+      <button data-tab="topics">Темы</button>
       <button data-tab="map">Карта</button>
       <button data-tab="feed">Лента</button>
       <button data-tab="sites">Сайты</button>
@@ -119,6 +120,21 @@
             <tbody></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <!-- TOPICS -->
+    <section id="tab-topics" class="tab">
+      <aside class="topic-nav">
+        <input id="topicQ" type="search" placeholder="найти тему, лабораторию, автора…" />
+        <h3>Разделы библиотеки</h3>
+        <p class="topic-note">У каждой лаборатории один основной номер. Ниже — 100 самых частых тем OpenAlex.</p>
+        <div id="topicSections" class="topic-list"></div>
+        <h3>100 популярных тем</h3>
+        <div id="topicPopular" class="topic-list"></div>
+      </aside>
+      <div class="topic-main" id="topicMain">
+        <p class="muted">Загрузка тем…</p>
       </div>
     </section>
 
@@ -305,6 +321,6 @@
   </div>
 
   <script src="static/pages-api.js"></script>
-  <script src="static/app.js?v=graph2"></script>
+  <script src="static/app.js?v=topics1"></script>
 </body>
 </html>
