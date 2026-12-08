@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HCI OSINT</title>
-  <link rel="stylesheet" href="/static/styles.css?v=find3" />
+  <link rel="stylesheet" href="/static/styles.css?v=find4" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/layout-base/layout-base.js"></script>
@@ -194,9 +194,10 @@
         </select>
         <span class="muted" id="journalCount"></span>
       </div>
-      <p class="leaders-sub">Рейтинг SCImago Journal Rank, категория Human-Computer Interaction. Сортировка как на сайте: по SJR.</p>
+      <p class="leaders-sub">Рейтинг SCImago, Human-Computer Interaction. Кнопка «10 лет» открывает публикации журнала с 2016 года: авторы, институции и подразделения из этих статей есть в поиске, на карте и в графе.</p>
+      <div id="journalDetail" class="journal-detail" hidden></div>
       <div class="table-wrap"><table id="journalsTable"><thead>
-        <tr><th class="num">№</th><th>Название</th><th>Тип</th><th class="num">SJR</th><th>Квартиль</th><th class="num">H</th><th class="num">Документы, 2025</th><th class="num">Цитирования, 3 года</th><th class="num">Цит. / док., 2 года</th></tr>
+        <tr><th class="num">№</th><th>Название</th><th>Тип</th><th class="num">SJR</th><th>Квартиль</th><th class="num">H</th><th class="num">Документы, 2025</th><th class="num">Цитирования, 3 года</th><th class="num">Цит. / док., 2 года</th><th></th></tr>
       </thead><tbody></tbody></table></div>
     </section>
 
@@ -382,6 +383,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=find3"></script>
+  <script src="/static/app.js?v=find4"></script>
 </body>
 </html>

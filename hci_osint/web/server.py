@@ -1160,6 +1160,39 @@ def create_app(store: Store) -> FastAPI:
             return {"count": 0, "journals": []}
         return json.loads(path.read_text(encoding="utf-8"))
 
+    @app.get("/api/journals/works")
+    def journal_works(rank: int, offset: int = 0, limit: int = 40):
+        limit = max(1, min(limit, 100))
+        offset = max(0, offset)
+        path = Path(__file__).resolve().parents[2] / "docs" / "data" / "journals.json"
+        catalog = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"journals": []}
+        meta = next((row for row in catalog.get("journals") or [] if row.get("rank") == rank), {})
+        with store.connect() as conn:
+            total = conn.execute(
+                "SELECT COUNT(*) FROM publications WHERE json_extract(data,'$.journal_rank')=?",
+                (rank,),
+            ).fetchone()[0]
+            rows = conn.execute(
+                """
+                SELECT title, authors, published, url
+                FROM publications
+                WHERE json_extract(data,'$.journal_rank')=?
+                ORDER BY published DESC
+                LIMIT ? OFFSET ?
+                """,
+                (rank, limit, offset),
+            ).fetchall()
+        return {
+            "rank": rank,
+            "title": meta.get("title") or "",
+            "homepage": meta.get("homepage") or "",
+            "issn": meta.get("issn") or "",
+            "publisher": meta.get("publisher") or "",
+            "total": total,
+            "offset": offset,
+            "works": [dict(row) for row in rows],
+        }
+
     @app.post("/api/enrich")
     async def enrich(request: Request, background: BackgroundTasks):
         body = await request.json()

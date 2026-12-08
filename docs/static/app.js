@@ -2701,9 +2701,12 @@ function renderJournals() {
       const qart = row.quartile ? `<span class="badge q-${row.quartile}">${row.quartile}</span>` : "";
       const href = `https://www.scimagojr.com/journalsearch.php?q=${encodeURIComponent(row.title)}&tip=jou`;
       const sjr = row.sjr == null ? "" : Number(row.sjr).toFixed(3);
+      const site = row.homepage
+        ? `<a href="${escapeHtml(row.homepage)}" target="_blank" rel="noopener">${escapeHtml(row.title)}</a>`
+        : `<a href="${href}" target="_blank" rel="noopener">${escapeHtml(row.title)}</a>`;
       return `<tr>
         <td class="num">${row.rank}</td>
-        <td><a href="${href}" target="_blank" rel="noopener">${escapeHtml(row.title)}</a></td>
+        <td>${site}</td>
         <td>${escapeHtml(JOURNAL_TYPES[row.type] || row.type)}</td>
         <td class="num">${sjr}</td>
         <td>${qart}</td>
@@ -2711,11 +2714,51 @@ function renderJournals() {
         <td class="num">${Number(row.docs_2025).toLocaleString("ru-RU")}</td>
         <td class="num">${Number(row.citations_3y).toLocaleString("ru-RU")}</td>
         <td class="num">${Number(row.cites_per_doc_2y).toFixed(2)}</td>
+        <td><button type="button" class="btn ghost" data-journal="${row.rank}">10 лет</button></td>
       </tr>`;
     })
     .join("");
+  body.querySelectorAll("[data-journal]").forEach((btn) => {
+    btn.onclick = () => openJournal(Number(btn.dataset.journal), 0);
+  });
   const count = $("#journalCount");
   if (count) count.textContent = `${rows.length} из ${(journalRows || []).length}`;
+}
+
+let journalWorksOffset = 0;
+
+async function openJournal(rank, offset) {
+  const box = $("#journalDetail");
+  if (!box) return;
+  box.hidden = false;
+  if (offset === 0) box.innerHTML = `<p class="muted">Загрузка публикаций…</p>`;
+  const data = await fetch(`/api/journals/works?rank=${rank}&offset=${offset}&limit=40`).then((r) => r.json());
+  journalWorksOffset = offset;
+  const rows = (data.works || [])
+    .map((work) => {
+      const year = (work.published || "").slice(0, 4);
+      const title = work.url
+        ? `<a href="${escapeHtml(work.url)}" target="_blank" rel="noopener">${escapeHtml(work.title)}</a>`
+        : escapeHtml(work.title);
+      return `<div class="journal-work">${title}<div class="muted">${escapeHtml([work.authors, year].filter(Boolean).join(" · "))}</div></div>`;
+    })
+    .join("");
+  const home = data.homepage ? `<a href="${escapeHtml(data.homepage)}" target="_blank" rel="noopener">сайт журнала</a>` : "";
+  const more = offset + (data.works || []).length < (data.total || 0)
+    ? `<button type="button" class="btn ghost" id="journalMore">Ещё</button>`
+    : "";
+  if (offset === 0) {
+    box.innerHTML = `<h2>${escapeHtml(data.title || "Журнал")}</h2><p class="muted">${data.total || 0} публикаций с 2016 года${home ? " · " + home : ""}</p><div id="journalWorks">${rows || `<p class="muted">Пока нет загруженных публикаций.</p>`}</div>${more}`;
+  } else {
+    const list = $("#journalWorks");
+    if (list) list.insertAdjacentHTML("beforeend", rows);
+    const old = $("#journalMore");
+    if (old) old.remove();
+    if (more) box.insertAdjacentHTML("beforeend", more);
+  }
+  const next = $("#journalMore");
+  if (next) next.onclick = () => openJournal(rank, offset + 40);
+  box.scrollIntoView({ block: "nearest" });
 }
 
 $("#journalQ") && $("#journalQ").addEventListener("input", () => journalRows && renderJournals());
