@@ -1079,6 +1079,8 @@ def create_app(store: Store) -> FastAPI:
         people = store.get_nodes(type=NodeType.INDIVIDUAL, limit=max(1, min(limit, 20000)))
         rows = []
         for p in people:
+            if p.data.get("source") == "hci-topic" and p.data.get("role") == "автор":
+                continue
             if only_moved and not p.data.get("possibly_moved"):
                 continue
             rows.append(

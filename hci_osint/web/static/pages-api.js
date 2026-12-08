@@ -532,6 +532,7 @@
       nodes.forEach((n) => {
         if (n.type !== "Individual") return;
         const d = n.data || {};
+        if (d.source === "hci-topic" && d.role === "автор") return;
         if (onlyMoved && !d.possibly_moved) return;
         rows.push({
           id: n.id,
