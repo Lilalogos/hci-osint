@@ -283,15 +283,23 @@ def _community_graph(
         # ---- people + lab↔lab relations (both web and full) ----
         if lab_ids:
             ph = ",".join("?" * len(lab_ids))
-            rows = conn.execute(
-                f"""
+            lead_sql = f"""
                 SELECT e.id, e.source, e.target, e.label
                 FROM edges e
                 JOIN nodes p ON p.id = e.source AND p.type = 'Individual'
                 WHERE e.type = 'LEADS' AND e.target IN ({ph})
-                """,
-                list(lab_ids),
-            ).fetchall()
+            """
+            # Coauthors of the journal harvest stay off the default web:
+            # drawing every one of them freezes the layout. They still open
+            # from search and from a lab's neighborhood.
+            if web_mode:
+                lead_sql += """
+                  AND NOT (
+                    json_extract(p.data,'$.source') = 'hci-topic'
+                    AND json_extract(p.data,'$.role') = 'автор'
+                  )
+                """
+            rows = conn.execute(lead_sql, list(lab_ids)).fetchall()
             people_ids = {r["source"] for r in rows}
             if people_ids:
                 pph = ",".join("?" * len(people_ids))

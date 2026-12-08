@@ -877,7 +877,6 @@ const LAYOUT_EDGE_TYPES = new Set([
   "POSSIBLE_DUPLICATE",
   "SHARED_LEADER",
   "SAME_DOMAIN",
-  "SAME_TOPIC",
 ]);
 
 /**
@@ -918,34 +917,76 @@ function layoutCommunityForce() {
     });
   });
 
+  if (n > 700) {
+    layoutByHubs(nodes);
+    return;
+  }
   const physics = nodes.union(layoutEdges.length ? layoutEdges : allEdges);
   physics
     .layout({
       name: "fcose",
-      quality: n > 1200 ? "default" : "proof",
-      randomize: true,
-      animate: n < 500,
-      animationDuration: 1500,
-      animationEasing: "ease-out",
-      nodeRepulsion: () => 8000,
-      idealEdgeLength: () => 80,
-      edgeElasticity: () => 0.7,
+      quality: "draft",
+      randomize: false,
+      animate: false,
+      nodeRepulsion: () => 4500,
+      idealEdgeLength: () => 70,
+      edgeElasticity: () => 0.45,
       nestingFactor: 0.1,
-      gravity: 0.4,
+      gravity: 0.55,
       gravityRange: 3.8,
-      gravityCompound: 1.0,
-      gravityRangeCompound: 1.5,
-      numIter: 3000,
+      numIter: n > 350 ? 400 : 900,
       tile: true,
-      tilingPaddingVertical: 15,
-      tilingPaddingHorizontal: 15,
+      tilingPaddingVertical: 12,
+      tilingPaddingHorizontal: 12,
       packComponents: true,
-      initialEnergyOnIncremental: 0.3,
       nodeDimensionsIncludeLabels: false,
       fit: true,
       padding: 40,
     })
     .run();
+}
+
+/** Organizations on a grid, their labs around them. Instant and the same every time. */
+function layoutByHubs(visible) {
+  const orgs = visible.filter('[type = "Organization"]');
+  const cols = Math.max(1, Math.ceil(Math.sqrt(orgs.length || 1)));
+  const gap = 260;
+  const placed = new Set();
+  orgs.forEach((org, i) => {
+    const x = (i % cols) * gap;
+    const y = Math.floor(i / cols) * gap;
+    org.position({ x, y });
+    placed.add(org.id());
+    const labs = org
+      .connectedEdges('[type = "PART_OF"]')
+      .connectedNodes('[type = "Lab"]')
+      .filter((lab) => visible.has(lab));
+    const ring = 78 + Math.min(70, labs.length * 2);
+    labs.forEach((lab, j) => {
+      const ang = (Math.PI * 2 * j) / Math.max(labs.length, 1);
+      lab.position({ x: x + Math.cos(ang) * ring, y: y + Math.sin(ang) * ring });
+      placed.add(lab.id());
+      const people = lab
+        .connectedEdges('[type = "LEADS"]')
+        .connectedNodes('[type = "Individual"]')
+        .filter((person) => visible.has(person));
+      people.forEach((person, k) => {
+        const turn = ang + (k - (people.length - 1) / 2) * 0.35;
+        person.position({
+          x: lab.position("x") + Math.cos(turn) * 42,
+          y: lab.position("y") + Math.sin(turn) * 42,
+        });
+        placed.add(person.id());
+      });
+    });
+  });
+  let extra = 0;
+  visible.forEach((node) => {
+    if (placed.has(node.id())) return;
+    node.position({ x: cols * gap + (extra % 8) * 40, y: Math.floor(extra / 8) * 40 });
+    extra += 1;
+  });
+  cy.fit(visible, 40);
 }
 
 function applyLayout() {
@@ -1096,25 +1137,38 @@ function renderLabsList(items) {
   if (countEl) countEl.textContent = `показано ${rows.length} из ${(items || []).length}`;
 }
 
+function ringNewNodes(data, aroundId) {
+  const known = new Set(cy.nodes().map((node) => node.id()));
+  cy.add(toElements(data));
+  const fresh = (data.nodes || []).map((node) => node.id).filter((id) => !known.has(id));
+  if (!fresh.length) return;
+  const around = cy.getElementById(aroundId);
+  const base = around.length ? around.position() : { x: 0, y: 0 };
+  fresh.forEach((id, i) => {
+    const node = cy.getElementById(id);
+    if (!node.length) return;
+    const ang = (Math.PI * 2 * i) / fresh.length;
+    node.position({
+      x: base.x + Math.cos(ang) * 72,
+      y: base.y + Math.sin(ang) * 72,
+    });
+  });
+}
+
 async function expandNode(id) {
   const data = await fetch(`/api/node/${encodeURIComponent(id)}/neighbors?depth=1`).then((r) => r.json());
-  cy.add(toElements(data));
-  applyLayout();
+  ringNewNodes(data, id);
 }
 
 async function focusNode(id) {
   // switch to graph tab
   $(`#tabs button[data-tab="graph"]`).click();
   const data = await fetch(`/api/node/${encodeURIComponent(id)}/neighbors?depth=1`).then((r) => r.json());
-  if (!cy.getElementById(id).length) {
-    cy.add(toElements(data));
-  } else {
-    cy.add(toElements(data));
-  }
-  applyLayout();
+  const lab = (data.nodes || []).find((node) => node.type === "Lab");
+  ringNewNodes(data, lab && cy.getElementById(lab.id).length ? lab.id : id);
   const el = cy.getElementById(id);
   if (el.length) {
-    cy.animate({ center: { eles: el }, zoom: 1.4 }, { duration: 300 });
+    cy.animate({ center: { eles: el.closedNeighborhood() }, zoom: 1.2 }, { duration: 250 });
     el.select();
   }
   showNode(id);
