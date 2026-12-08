@@ -922,9 +922,11 @@ function layoutCommunityForce() {
   physics
     .layout({
       name: "fcose",
-      quality: n > 600 ? "draft" : "default",
+      quality: n > 1200 ? "default" : "proof",
       randomize: true,
-      animate: false,
+      animate: n < 500,
+      animationDuration: 1500,
+      animationEasing: "ease-out",
       nodeRepulsion: () => 8000,
       idealEdgeLength: () => 80,
       edgeElasticity: () => 0.7,
@@ -933,7 +935,7 @@ function layoutCommunityForce() {
       gravityRange: 3.8,
       gravityCompound: 1.0,
       gravityRangeCompound: 1.5,
-      numIter: n > 2500 ? 280 : n > 600 ? 520 : 1400,
+      numIter: 3000,
       tile: true,
       tilingPaddingVertical: 15,
       tilingPaddingHorizontal: 15,
