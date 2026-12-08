@@ -64,6 +64,43 @@ def _broadcast(event: dict) -> None:
             pass
 
 
+def _baked_graph(country: Optional[str], level: Optional[str]) -> Optional[dict]:
+    """Precomputed cobweb. Same picture as fcose, without running it in the browser."""
+    root = Path(__file__).resolve().parents[2]
+    manifest_path = root / "docs" / "data" / "manifest.json"
+    if not manifest_path.exists():
+        return None
+    graphs = json.loads(manifest_path.read_text(encoding="utf-8")).get("graphs") or {}
+    rel = graphs.get(country) if country else graphs.get("all")
+    if not rel:
+        return None
+    path = root / "docs" / "data" / rel
+    if not path.exists():
+        return None
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if payload.get("layout") != "fcose":
+        return None
+    if not level:
+        return payload
+    drop = {
+        n["id"]
+        for n in payload.get("nodes") or []
+        if n.get("type") == "Lab" and (n.get("data") or {}).get("level") != level
+    }
+    if not drop:
+        return payload
+    nodes = [n for n in payload["nodes"] if n["id"] not in drop]
+    ids = {n["id"] for n in nodes}
+    edges = [e for e in payload.get("edges") or [] if e["source"] in ids and e["target"] in ids]
+    linked = {e["source"] for e in edges} | {e["target"] for e in edges}
+    kept = [n for n in nodes if n.get("type") == "Lab" or n["id"] in linked]
+    payload = dict(payload)
+    payload["nodes"] = kept
+    payload["edges"] = edges
+    payload["total_labs"] = sum(1 for n in kept if n.get("type") == "Lab")
+    return payload
+
+
 def _graph_payload(labs, scope: str, nodes_map: dict, edges: list) -> dict:
     return {
         "total_labs": len(labs),
@@ -891,6 +928,10 @@ def create_app(store: Store) -> FastAPI:
         ),
     ):
         limit = max(1, min(int(limit or 10000), 20000))
+        if scope == "core" and (projection or "web").lower() in ("web", "orgs", "org", "паутина"):
+            baked = _baked_graph(country, level)
+            if baked is not None:
+                return baked
         labs = store.get_nodes(type=NodeType.LAB, country=country, limit=limit)
         if level:
             labs = [l for l in labs if l.data.get("level") == level]

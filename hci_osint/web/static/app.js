@@ -825,7 +825,11 @@ function toElements(payload) {
     };
     if (photo) data.photo = photo;
     else delete data.photo;
-    return { data };
+    const element = { data };
+    if (Number.isFinite(n.data?.x) && Number.isFinite(n.data?.y)) {
+      element.position = { x: n.data.x, y: n.data.y };
+    }
+    return element;
   });
   const edges = (payload.edges || []).map((e) => ({
     data: {
@@ -917,6 +921,14 @@ function layoutCommunityForce() {
       e.style("width", Math.min(3.5, base * Math.sqrt(Math.max(w, 1))));
     });
   });
+
+  const baked =
+    nodes.length > 0 &&
+    nodes.every((node) => Number.isFinite(node.data("x")) && Number.isFinite(node.data("y")));
+  if (baked) {
+    nodes.layout({ name: "preset", fit: true, padding: 40 }).run();
+    return;
+  }
 
   const physics = nodes.union(layoutEdges.length ? layoutEdges : allEdges);
   physics
