@@ -27,6 +27,80 @@
   const manifest = () => loadJson("manifest.json");
   const meta = () => loadJson("meta.json");
   const nodesP = () => loadJson("nodes.json");
+
+  function foldText(value) {
+    return (value || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/ё/g, "е");
+  }
+
+  async function suggestPayload(query, limit) {
+    if (!cache.suggestIndex) {
+      const [nodes, topicsFile] = await Promise.all([
+        nodesP(),
+        loadJson("sighci-topics.json").catch(() => ({ clusters: [] })),
+      ]);
+      cache.suggestIndex = {
+        topics: topicsFile.clusters || [],
+        nodes: nodes
+          .filter((n) => n.type === "Individual" || n.type === "Lab" || n.type === "Organization")
+          .map((n) => {
+            const d = n.data || {};
+            const bits = [n.label, d.name_ru, d.organization, d.full_name, d.last_affiliation, d.sighci_cluster, d.topic, d.country, d.city, d.sighci_awards];
+            return {
+              id: n.id,
+              type: n.type,
+              label: n.label,
+              name_ru: d.name_ru || "",
+              organization: d.organization || d.full_name || "",
+              country: d.country || "",
+              sighci: !!(d.sighci || d.source_sighci),
+              hay: foldText(bits.filter(Boolean).join(" ")),
+            };
+          }),
+      };
+    }
+    const folded = foldText(query);
+    const topics = [];
+    for (const topic of cache.suggestIndex.topics) {
+      const phrases = [topic.ru, topic.en].concat(topic.aliases || []);
+      const blob = foldText(phrases.join(" "));
+      let hit = !folded || blob.includes(folded);
+      if (folded && folded.length < 2) {
+        hit = foldText(topic.ru).startsWith(folded) || foldText(topic.en).startsWith(folded);
+      }
+      if (hit) topics.push({ id: topic.id, ru: topic.ru, en: topic.en, color: topic.color, authors_n: topic.authors_n || 0 });
+    }
+    const people = [];
+    const labs = [];
+    const organizations = [];
+    if (folded.length >= 2) {
+      const ranked = [];
+      for (const row of cache.suggestIndex.nodes) {
+        if (!row.hay.includes(folded)) continue;
+        const starts = foldText(row.label).startsWith(folded) || foldText(row.name_ru).startsWith(folded);
+        ranked.push([row.sighci ? 0 : 1, starts ? 0 : 1, foldText(row.label), row]);
+      }
+      ranked.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : 1));
+      for (const item of ranked) {
+        const row = item[3];
+        const bucket = row.type === "Individual" ? people : row.type === "Lab" ? labs : organizations;
+        if (bucket.length >= limit) continue;
+        bucket.push({
+          id: row.id,
+          type: row.type,
+          label: row.label,
+          name_ru: row.name_ru,
+          organization: row.organization,
+          country: row.country,
+          sighci: row.sighci,
+        });
+      }
+    }
+    return { q: query, topics: topics.slice(0, folded ? 12 : 33), people, labs, organizations };
+  }
   const edgesP = () => loadJson("edges.json");
   const findingsP = () => loadJson("findings.json");
   const mapP = () => loadJson("map.json");
@@ -238,24 +312,14 @@
     }
     if (path === "/api/countries") return jsonResponse((await meta()).stats.countries || []);
 
-    if (path === "/api/search") {
-      const query = (q.get("q") || "").toLowerCase();
-      const limit = Number(q.get("limit") || 30);
-      const nodes = await nodesP();
-      const items = [];
-      for (const n of nodes) {
-        const org = ((n.data || {}).organization || "").toLowerCase();
-        if (!n.label.toLowerCase().includes(query) && !org.includes(query)) continue;
-        items.push({
-          id: n.id,
-          type: n.type,
-          label: n.label,
-          country: (n.data || {}).country,
-          organization: (n.data || {}).organization,
-        });
-        if (items.length >= limit) break;
+    if (path === "/api/search" || path === "/api/suggest") {
+      const query = q.get("q") || "";
+      const limit = Number(q.get("limit") || (path === "/api/suggest" ? 6 : 30));
+      const payload = await suggestPayload(query, limit);
+      if (path === "/api/search") {
+        return jsonResponse([].concat(payload.people, payload.labs, payload.organizations).slice(0, limit));
       }
-      return jsonResponse(items);
+      return jsonResponse(payload);
     }
 
     if (path === "/api/labs") {

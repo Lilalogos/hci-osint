@@ -13,6 +13,8 @@ from collections import defaultdict
 from pathlib import Path
 
 from hci_osint.store import Store
+from hci_osint.sighci_topics import catalog as sighci_catalog
+from hci_osint.sighci_topics import fold as fold_text
 from hci_osint.topics import (
     HCI_TAGS,
     SIGHCI_TOPIC_NAMES,
@@ -131,6 +133,112 @@ def _pub_row(row: dict) -> dict:
         "published": (row.get("published") or "")[:10],
         "url": row.get("url") or "",
     }
+
+
+def build_sighci_topics(store: Store) -> list[dict]:
+    """One entry per SIGCHI cluster, with the laureates who belong to it."""
+    labs = {lab.id: lab for lab in store.get_nodes(type=NodeType.LAB, limit=100_000)}
+    people = list(store.get_nodes(type=NodeType.INDIVIDUAL, limit=100_000))
+    by_cluster: dict[str, list] = defaultdict(list)
+    for person in people:
+        cluster = ""
+        for item in person.data.get("openalex_topics") or []:
+            if isinstance(item, dict) and str(item.get("id") or "").startswith("sighci:"):
+                cluster = str(item["id"]).split(":", 1)[1]
+                break
+        if not cluster and (person.data.get("sighci") or person.data.get("source_sighci")):
+            label = fold_text(person.data.get("sighci_cluster") or "")
+            for topic in sighci_catalog():
+                if fold_text(topic["ru"]) in label or fold_text(topic["en"]) in label:
+                    cluster = topic["cluster"]
+                    break
+        if cluster:
+            by_cluster[cluster].append(person)
+
+    pubs = []
+    with store.connect() as conn:
+        for row in conn.execute("SELECT title, authors, published, url FROM publications"):
+            title = (row["title"] or "").strip()
+            if not title or title.startswith("DOI ") or title.startswith("arXiv "):
+                continue
+            pubs.append(
+                {
+                    "title": title,
+                    "authors": row["authors"] or "",
+                    "published": row["published"] or "",
+                    "url": row["url"] or "",
+                    "text": fold_text(title),
+                }
+            )
+
+    entries = []
+    for index, topic in enumerate(sighci_catalog(), start=1):
+        members = by_cluster.get(topic["cluster"], [])
+        members.sort(key=lambda person: person.label.lower())
+        lab_map = {}
+        authors = []
+        for person in members:
+            lab_ids = [lab_id for lab_id in (person.data.get("labs") or []) if lab_id in labs]
+            lab = labs[lab_ids[0]] if lab_ids else None
+            if lab and lab.id not in lab_map:
+                lab_map[lab.id] = lab
+            authors.append(
+                {
+                    "id": person.id,
+                    "label": person.label,
+                    "name_ru": person.data.get("name_ru") or "",
+                    "lab_id": lab.id if lab else "",
+                    "lab": lab.label if lab else "",
+                    "organization": (lab.data.get("organization") if lab else "")
+                    or person.data.get("organization")
+                    or person.data.get("last_affiliation")
+                    or "",
+                    "elsewhere": False,
+                    "photo": person.data.get("photo") or "",
+                }
+            )
+        orgs: dict[str, int] = defaultdict(int)
+        for lab in lab_map.values():
+            org = (lab.data.get("organization") or "").strip()
+            if org:
+                orgs[org] += 1
+        ordered_labs = sorted(lab_map.values(), key=lambda lab: lab.label.lower())
+        needles = [fold_text(topic["en"]), fold_text(topic["ru"])]
+        needles = [needle for needle in needles if len(needle) >= 5]
+        matched = [pub for pub in pubs if any(needle in pub["text"] for needle in needles)]
+        matched.sort(key=lambda pub: pub["published"] or "", reverse=True)
+        entries.append(
+            {
+                "id": topic["id"],
+                "kind": "sighci",
+                "n": index,
+                "key": topic["cluster"],
+                "name": topic["ru"],
+                "name_en": topic["en"],
+                "color": topic["color"],
+                "tag": topic["tag"],
+                "aliases": topic["aliases"],
+                "labs": [
+                    {
+                        "n": i + 1,
+                        "id": lab.id,
+                        "label": lab.label,
+                        "organization": lab.data.get("organization") or "",
+                        "country": lab.data.get("country") or "",
+                    }
+                    for i, lab in enumerate(ordered_labs)
+                ],
+                "organizations": [
+                    {"name": name, "labs": count}
+                    for name, count in sorted(orgs.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+                ],
+                "authors": authors[:_AUTHORS_CAP],
+                "authors_n": len(authors),
+                "publications": [_pub_row(pub) for pub in matched[:_PUBS_CAP]],
+                "pubs_n": len(matched),
+            }
+        )
+    return entries
 
 
 def load_topic_library(store: Store) -> dict:
@@ -337,4 +445,4 @@ def build_topic_library(store: Store) -> dict:
         item["n"] = index
         item.pop("score", None)
 
-    return {"sections": sections, "popular": popular}
+    return {"sections": sections, "popular": popular, "sighci": build_sighci_topics(store)}

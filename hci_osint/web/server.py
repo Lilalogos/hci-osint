@@ -556,17 +556,20 @@ def create_app(store: Store) -> FastAPI:
 
     @app.get("/api/search")
     def search(q: str = Query("", min_length=1), limit: int = 30):
-        nodes = store.get_nodes(q=q, limit=limit)
-        return [
-            {
-                "id": n.id,
-                "type": n.type.value,
-                "label": n.label,
-                "country": n.data.get("country"),
-                "organization": n.data.get("organization"),
-            }
-            for n in nodes
-        ]
+        from hci_osint.search import build_index, suggest
+
+        if getattr(app.state, "search_index", None) is None:
+            app.state.search_index = build_index(store)
+        payload = suggest(app.state.search_index, q, limit=limit)
+        return [*payload["people"], *payload["labs"], *payload["organizations"]]
+
+    @app.get("/api/suggest")
+    def suggest_query(q: str = ""):
+        from hci_osint.search import build_index, suggest
+
+        if getattr(app.state, "search_index", None) is None:
+            app.state.search_index = build_index(store)
+        return suggest(app.state.search_index, q)
 
     # More specific /node/.../suffix routes BEFORE /node/{path} catch-all
     @app.get("/api/node/{node_id:path}/publications")

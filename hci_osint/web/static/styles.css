@@ -37,6 +37,26 @@ body { display: flex; flex-direction: column; }
 .data-stamp { font-size: 0.75rem; color: var(--muted); max-width: 160px; text-align: right; white-space: nowrap; }
 .header-actions .btn { margin-top: 0; font-size: 0.8rem; padding: 0.35rem 0.7rem; }
 .status { font-size: 0.85rem; color: var(--muted); max-width: 220px; text-align: right; }
+.finder-bar { position: relative; padding: 0.45rem 1rem 0.55rem; border-bottom: 1px solid var(--border); background: #10161d; }
+.finder-suggest {
+  position: absolute; z-index: 30; left: 1rem; right: 1rem; top: calc(100% - 4px);
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  max-height: min(70vh, 520px); overflow: auto;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.finder-group { padding: 0.2rem 0.35rem 0.35rem; }
+.finder-group h4 {
+  margin: 0.4rem 0.45rem 0.1rem; font-size: 0.72rem; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--muted); font-weight: 650;
+}
+.finder-item {
+  display: flex; gap: 0.55rem; align-items: baseline; width: 100%; text-align: left;
+  background: transparent; border: 0; color: var(--text); cursor: pointer;
+  padding: 0.38rem 0.5rem; border-radius: 6px; font-size: 0.92rem;
+}
+.finder-item small { margin-left: auto; color: var(--muted); font-size: 0.75rem; white-space: nowrap; }
+.finder-item.active, .finder-item:hover { background: #121820; }
+.finder-empty { margin: 0.6rem 0.7rem; color: var(--muted); font-size: 0.85rem; }
 
 main { flex: 1; min-height: 0; }
 .tab { display: none; height: 100%; }

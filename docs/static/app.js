@@ -1564,24 +1564,125 @@ function renderOsintGlossary() {
     section("Колонки таблицы OSINT", OSINT_COLUMN_HELP);
 }
 
-// ---- search ----
+// ---- search (Russian and English, with topic suggestions) ----
 let searchTimer;
-$("#searchInput").addEventListener("input", () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(async () => {
-    const q = $("#searchInput").value.trim();
-    const box = $("#searchResults");
-    box.innerHTML = "";
-    if (q.length < 2) return;
-    const items = await fetch(`/api/search?q=${encodeURIComponent(q)}`).then((r) => r.json());
-    items.forEach((it) => {
-      const d = document.createElement("div");
-      d.className = "item";
-      d.innerHTML = `${escapeHtml(it.label)}<small>${it.type}${it.country ? " · " + it.country : ""}</small>`;
-      d.onclick = () => focusNode(it.id);
-      box.appendChild(d);
+let suggestItems = [];
+let suggestActive = -1;
+
+function suggestButton(item) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "finder-item";
+  if (item.kind === "topic") {
+    btn.innerHTML = `<span>${escapeHtml(item.ru)}</span><small>${escapeHtml(item.en)}</small>`;
+    btn.onclick = () => {
+      closeSuggest();
+      openTopic(item.id);
+    };
+  } else {
+    const extra = item.name_ru && item.name_ru !== item.label ? item.name_ru : item.organization || item.country || "";
+    const kind = item.sighci ? "лауреат" : item.type === "Individual" ? "человек" : item.type === "Lab" ? "лаборатория" : "организация";
+    btn.innerHTML = `<span>${escapeHtml(item.label)}</span><small>${escapeHtml(extra ? extra + " · " + kind : kind)}</small>`;
+    btn.onclick = () => {
+      closeSuggest();
+      focusNode(item.id);
+    };
+  }
+  return btn;
+}
+
+function renderSuggest(box, data) {
+  if (!box) return;
+  box.innerHTML = "";
+  suggestItems = [];
+  const groups = [
+    ["Темы", (data.topics || []).map((topic) => ({ ...topic, kind: "topic" }))],
+    ["Лауреаты и люди", data.people || []],
+    ["Лаборатории", data.labs || []],
+    ["Организации", data.organizations || []],
+  ];
+  let any = false;
+  groups.forEach(([title, rows]) => {
+    if (!rows.length) return;
+    any = true;
+    const group = document.createElement("div");
+    group.className = "finder-group";
+    const heading = document.createElement("h4");
+    heading.textContent = title;
+    group.appendChild(heading);
+    rows.forEach((row) => {
+      const btn = suggestButton(row);
+      suggestItems.push(btn);
+      group.appendChild(btn);
     });
-  }, 250);
+    box.appendChild(group);
+  });
+  if (!any) {
+    box.innerHTML = `<p class="finder-empty">Ничего не нашлось. Можно писать по-русски или по-английски: имя, вуз или тему.</p>`;
+  }
+  box.hidden = false;
+  suggestActive = -1;
+}
+
+function markSuggest(index) {
+  suggestActive = index;
+  suggestItems.forEach((btn, i) => btn.classList.toggle("active", i === index));
+  if (suggestItems[index]) suggestItems[index].scrollIntoView({ block: "nearest" });
+}
+
+function closeSuggest() {
+  const box = $("#finderSuggest");
+  if (box) box.hidden = true;
+  const input = $("#finderInput");
+  if (input) input.setAttribute("aria-expanded", "false");
+}
+
+async function runSuggest(q, box) {
+  const data = await fetch(`/api/suggest?q=${encodeURIComponent(q)}`).then((r) => r.json());
+  renderSuggest(box, data);
+  const input = $("#finderInput");
+  if (input && box && box.id === "finderSuggest") input.setAttribute("aria-expanded", "true");
+}
+
+function bindSuggest(input, box, { emptyShowsTopics }) {
+  if (!input || !box) return;
+  input.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      const q = input.value.trim();
+      if (!q && !emptyShowsTopics) {
+        box.innerHTML = "";
+        box.hidden = true;
+        return;
+      }
+      runSuggest(q, box);
+    }, 160);
+  });
+  input.addEventListener("focus", () => {
+    if (emptyShowsTopics && !input.value.trim()) runSuggest("", box);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (box.hidden || !suggestItems.length) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      markSuggest(Math.min(suggestItems.length - 1, suggestActive + 1));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      markSuggest(Math.max(0, suggestActive - 1));
+    } else if (event.key === "Enter" && suggestActive >= 0) {
+      event.preventDefault();
+      suggestItems[suggestActive].click();
+    } else if (event.key === "Escape") {
+      box.hidden = true;
+    }
+  });
+}
+
+bindSuggest($("#finderInput"), $("#finderSuggest"), { emptyShowsTopics: true });
+bindSuggest($("#searchInput"), $("#searchResults"), { emptyShowsTopics: false });
+document.addEventListener("click", (event) => {
+  const bar = document.querySelector(".finder-bar");
+  if (bar && !bar.contains(event.target)) closeSuggest();
 });
 
 $("#countrySelect").onchange = () => loadGraph();
@@ -2011,6 +2112,7 @@ let topicCurrent = "";
 function findTopic(id) {
   if (!topicLibrary) return null;
   return (
+    (topicLibrary.sighci || []).find((item) => item.id === id) ||
     (topicLibrary.sections || []).find((item) => item.id === id) ||
     (topicLibrary.popular || []).find((item) => item.id === id) ||
     null
@@ -2025,7 +2127,7 @@ async function loadTopicLibrary() {
       topicLibraryLoading = fetch("/api/topic-library")
         .then((r) => r.json())
         .then((data) => {
-          topicLibrary = data && Array.isArray(data.sections) ? data : { sections: [], popular: [] };
+          topicLibrary = data && Array.isArray(data.sections) ? data : { sections: [], popular: [], sighci: [] };
           return topicLibrary;
         })
         .catch(() => {
@@ -2045,11 +2147,13 @@ function topicHay(item) {
   return [
     item.name,
     item.name_en,
+    ...(item.aliases || []),
     ...(item.labs || []).map((lab) => `${lab.label} ${lab.organization}`),
-    ...(item.authors || []).map((person) => person.label),
+    ...(item.authors || []).map((person) => `${person.label} ${person.name_ru || ""}`),
   ]
     .join(" ")
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/ё/g, "е");
 }
 
 function renderTopicNav() {
@@ -2059,17 +2163,20 @@ function renderTopicNav() {
     if (!el) return;
     el.innerHTML = "";
     const frag = document.createDocumentFragment();
+    const needle = q.replace(/ё/g, "е");
     items.forEach((item) => {
-      if (q && !topicHay(item).includes(q)) return;
+      if (needle && !topicHay(item).includes(needle)) return;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "topic-link" + (item.id === topicCurrent ? " active" : "");
-      btn.innerHTML = `<span class="topic-num">${item.n}</span><span>${escapeHtml(item.name)}</span><span class="topic-meta">${(item.labs || []).length}</span>`;
+      const count = item.kind === "sighci" ? item.authors_n || (item.authors || []).length : (item.labs || []).length;
+      btn.innerHTML = `<span class="topic-num">${item.n}</span><span>${escapeHtml(item.name)}</span><span class="topic-meta">${count}</span>`;
       btn.onclick = () => showTopic(item.id);
       frag.appendChild(btn);
     });
     el.appendChild(frag);
   };
+  paint($("#topicSighci"), topicLibrary.sighci || []);
   paint($("#topicSections"), topicLibrary.sections || []);
   paint($("#topicPopular"), topicLibrary.popular || []);
 }
@@ -2116,7 +2223,7 @@ function showTopic(id) {
     })
     .join("");
   main.innerHTML = `
-    <p class="topic-kicker">${item.kind === "section" ? "Раздел" : "Популярная тема"} № ${item.n}${item.name_en && item.name_en !== item.name ? " · " + escapeHtml(item.name_en) : ""}</p>
+    <p class="topic-kicker">${item.kind === "sighci" ? "Тема SIGCHI" : item.kind === "section" ? "Раздел" : "Популярная тема"} № ${item.n}${item.name_en && item.name_en !== item.name ? " · " + escapeHtml(item.name_en) : ""}</p>
     <h2>${escapeHtml(item.name)}</h2>
     <p class="topic-stats">${(item.labs || []).length} лаб · ${(item.organizations || []).length} организаций · ${item.authors_n || (item.authors || []).length} авторов${elsewhere ? ` · из других лаб ${elsewhere}` : ""} · ${item.pubs_n || 0} публикаций</p>
     <div class="topic-block"><h3>Лаборатории</h3>${labRows || `<p class="muted">Нет лабораторий с этой основной темой.</p>`}</div>
