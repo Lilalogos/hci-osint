@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HCI OSINT</title>
-  <link rel="stylesheet" href="static/styles.css?v=find2" />
+  <link rel="stylesheet" href="static/styles.css?v=find3" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/layout-base/layout-base.js"></script>
@@ -19,6 +19,7 @@
       <button data-tab="graph" class="active">Граф</button>
       <button data-tab="topics">Темы</button>
       <button data-tab="shelf">Полка</button>
+      <button data-tab="journals">Журналы</button>
       <button data-tab="map">Карта</button>
       <button data-tab="feed">Лента</button>
       <button data-tab="sites">Сайты</button>
@@ -170,6 +171,33 @@
         <h3>100 популярных тем</h3>
         <div id="shelfPopular" class="topic-list"></div>
       </aside>
+    </section>
+
+    <!-- JOURNALS -->
+    <section id="tab-journals" class="tab">
+      <div class="toolbar">
+        <input id="journalQ" type="search" placeholder="название журнала…" />
+        <select id="journalQart">
+          <option value="">квартиль</option>
+          <option>Q1</option>
+          <option>Q2</option>
+          <option>Q3</option>
+          <option>Q4</option>
+          <option value="none">без квартиля</option>
+        </select>
+        <select id="journalType">
+          <option value="">тип</option>
+          <option value="journal">журнал</option>
+          <option value="trade journal">отраслевой</option>
+          <option value="conference and proceedings">конференция</option>
+          <option value="book series">серия</option>
+        </select>
+        <span class="muted" id="journalCount"></span>
+      </div>
+      <p class="leaders-sub">Рейтинг SCImago Journal Rank, категория Human-Computer Interaction. Сортировка как на сайте: по SJR.</p>
+      <div class="table-wrap"><table id="journalsTable"><thead>
+        <tr><th class="num">№</th><th>Название</th><th>Тип</th><th class="num">SJR</th><th>Квартиль</th><th class="num">H</th><th class="num">Документы, 2025</th><th class="num">Цитирования, 3 года</th><th class="num">Цит. / док., 2 года</th></tr>
+      </thead><tbody></tbody></table></div>
     </section>
 
     <!-- MAP -->
@@ -355,6 +383,6 @@
   </div>
 
   <script src="static/pages-api.js"></script>
-  <script src="static/app.js?v=find2"></script>
+  <script src="static/app.js?v=find3"></script>
 </body>
 </html>

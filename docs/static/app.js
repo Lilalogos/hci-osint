@@ -271,6 +271,7 @@ $$("#tabs button").forEach((btn) => {
     }
     if (btn.dataset.tab === "topics") loadTopicLibrary();
     if (btn.dataset.tab === "shelf") loadShelf();
+    if (btn.dataset.tab === "journals") loadJournals();
     if (btn.dataset.tab === "summary") loadSummary();
     if (btn.dataset.tab === "feed" && !$("#feedList").children.length) loadFeed(true);
     if (btn.dataset.tab === "osint") loadOsint();
@@ -2666,6 +2667,61 @@ async function loadSummary() {
   return s;
 }
 
+const JOURNAL_TYPES = {
+  journal: "журнал",
+  "trade journal": "отраслевой",
+  "conference and proceedings": "конференция",
+  "book series": "серия",
+};
+let journalRows = null;
+
+async function loadJournals() {
+  if (!journalRows) {
+    const data = await fetch("/api/journals").then((r) => r.json());
+    journalRows = data.journals || [];
+  }
+  renderJournals();
+}
+
+function renderJournals() {
+  const q = ($("#journalQ")?.value || "").trim().toLowerCase();
+  const quartile = $("#journalQart")?.value || "";
+  const kind = $("#journalType")?.value || "";
+  const rows = (journalRows || []).filter((row) => {
+    if (q && !(row.title || "").toLowerCase().includes(q)) return false;
+    if (quartile === "none") return !row.quartile;
+    if (quartile && row.quartile !== quartile) return false;
+    if (kind && row.type !== kind) return false;
+    return true;
+  });
+  const body = $("#journalsTable tbody");
+  if (!body) return;
+  body.innerHTML = rows
+    .map((row) => {
+      const qart = row.quartile ? `<span class="badge q-${row.quartile}">${row.quartile}</span>` : "";
+      const href = `https://www.scimagojr.com/journalsearch.php?q=${encodeURIComponent(row.title)}&tip=jou`;
+      const sjr = row.sjr == null ? "" : Number(row.sjr).toFixed(3);
+      return `<tr>
+        <td class="num">${row.rank}</td>
+        <td><a href="${href}" target="_blank" rel="noopener">${escapeHtml(row.title)}</a></td>
+        <td>${escapeHtml(JOURNAL_TYPES[row.type] || row.type)}</td>
+        <td class="num">${sjr}</td>
+        <td>${qart}</td>
+        <td class="num">${row.h_index}</td>
+        <td class="num">${Number(row.docs_2025).toLocaleString("ru-RU")}</td>
+        <td class="num">${Number(row.citations_3y).toLocaleString("ru-RU")}</td>
+        <td class="num">${Number(row.cites_per_doc_2y).toFixed(2)}</td>
+      </tr>`;
+    })
+    .join("");
+  const count = $("#journalCount");
+  if (count) count.textContent = `${rows.length} из ${(journalRows || []).length}`;
+}
+
+$("#journalQ") && $("#journalQ").addEventListener("input", () => journalRows && renderJournals());
+$("#journalQart") && $("#journalQart").addEventListener("change", () => journalRows && renderJournals());
+$("#journalType") && $("#journalType").addEventListener("change", () => journalRows && renderJournals());
+
 async function refreshData() {
   const btn = $("#refreshBtn");
   if (btn) btn.disabled = true;
@@ -2688,6 +2744,7 @@ function reloadActiveTab() {
   else if (tab === "graph") loadGraph();
   else if (tab === "map") loadMap();
   else if (tab === "shelf") loadShelf();
+  else if (tab === "journals") loadJournals();
   loadSummary();
 }
 

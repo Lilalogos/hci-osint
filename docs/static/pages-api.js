@@ -328,6 +328,13 @@
         return jsonResponse({ sections: [], popular: [] });
       }
     }
+    if (path === "/api/journals") {
+      try {
+        return jsonResponse(await loadJson("journals.json"));
+      } catch {
+        return jsonResponse({ count: 0, journals: [] });
+      }
+    }
     if (path === "/api/books") {
       try {
         return jsonResponse(await loadJson("books.json"));

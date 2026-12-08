@@ -468,6 +468,11 @@ input, select {
 .badge.dead { background: #3a1d22; color: var(--danger); }
 .badge.alive { background: #1d3a2a; color: var(--ok); }
 .badge.warn { background: #3a321d; color: var(--warn); }
+.q-Q1 { background: #1d3a2a; color: var(--ok); }
+.q-Q2 { background: #163044; color: var(--accent); }
+.q-Q3 { background: #3a321d; color: var(--warn); }
+.q-Q4 { background: #243041; color: var(--muted); }
+#journalsTable td.num, #journalsTable th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .table-wrap { flex: 1; overflow: auto; padding: 0.5rem 1rem 1rem; }
 table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
