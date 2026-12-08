@@ -38,12 +38,14 @@
 
   async function suggestPayload(query, limit) {
     if (!cache.suggestIndex) {
-      const [nodes, topicsFile] = await Promise.all([
+      const [nodes, topicsFile, pubIndex] = await Promise.all([
         nodesP(),
         loadJson("sighci-topics.json").catch(() => ({ clusters: [] })),
+        loadJson("pub-index.json").catch(() => []),
       ]);
       cache.suggestIndex = {
         topics: topicsFile.clusters || [],
+        pubs: pubIndex || [],
         nodes: nodes
           .filter((n) => n.type === "Individual" || n.type === "Lab" || n.type === "Organization")
           .map((n) => {
@@ -67,10 +69,10 @@
     for (const topic of cache.suggestIndex.topics) {
       const phrases = [topic.ru, topic.en].concat(topic.aliases || []);
       const blob = foldText(phrases.join(" "));
-      let hit = !folded || blob.includes(folded);
-      if (folded && folded.length < 2) {
-        hit = foldText(topic.ru).startsWith(folded) || foldText(topic.en).startsWith(folded);
-      }
+      let hit = false;
+      if (!folded) hit = true;
+      else if (folded.length < 2) hit = foldText(topic.ru).startsWith(folded) || foldText(topic.en).startsWith(folded);
+      else hit = blob.includes(folded);
       if (hit) topics.push({ id: topic.id, ru: topic.ru, en: topic.en, color: topic.color, authors_n: topic.authors_n || 0 });
     }
     const people = [];
@@ -99,7 +101,30 @@
         });
       }
     }
-    return { q: query, topics: topics.slice(0, folded ? 12 : 33), people, labs, organizations };
+    const publications = [];
+    if (folded.length >= 2) {
+      const rankedPubs = [];
+      for (const row of cache.suggestIndex.pubs) {
+        const hay = row.hay || foldText(`${row.title || ""} ${row.title_ru || ""} ${row.authors || ""}`);
+        if (!hay.includes(folded)) continue;
+        const titleFold = row.title_fold || foldText(`${row.title || ""} ${row.title_ru || ""}`);
+        rankedPubs.push([titleFold.includes(folded) ? 0 : 1, titleFold.startsWith(folded) ? 0 : 1, titleFold, row]);
+      }
+      rankedPubs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : 1));
+      for (const item of rankedPubs.slice(0, limit)) {
+        const row = item[3];
+        publications.push({
+          id: row.id,
+          title: row.title,
+          title_ru: row.title_ru || "",
+          authors: row.authors || "",
+          published: row.published || "",
+          url: row.url || "",
+          pub_type: row.pub_type || "",
+        });
+      }
+    }
+    return { q: query, topics: topics.slice(0, 12), people, labs, organizations, publications };
   }
   const edgesP = () => loadJson("edges.json");
   const findingsP = () => loadJson("findings.json");

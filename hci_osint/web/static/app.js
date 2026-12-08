@@ -1579,6 +1579,13 @@ function suggestButton(item) {
       closeSuggest();
       openTopic(item.id);
     };
+  } else if (item.kind === "pub") {
+    const year = item.published ? item.published.slice(0, 4) : "";
+    btn.innerHTML = `<span>${escapeHtml(item.title)}</span><small>${escapeHtml([item.authors, year].filter(Boolean).join(" · "))}</small>`;
+    btn.onclick = () => {
+      closeSuggest();
+      if (item.url) window.open(item.url, "_blank", "noopener");
+    };
   } else {
     const extra = item.name_ru && item.name_ru !== item.label ? item.name_ru : item.organization || item.country || "";
     const kind = item.sighci ? "лауреат" : item.type === "Individual" ? "человек" : item.type === "Lab" ? "лаборатория" : "организация";
@@ -1597,6 +1604,7 @@ function renderSuggest(box, data) {
   suggestItems = [];
   const groups = [
     ["Темы", (data.topics || []).map((topic) => ({ ...topic, kind: "topic" }))],
+    ["Публикации", (data.publications || []).map((pub) => ({ ...pub, kind: "pub" }))],
     ["Лауреаты и люди", data.people || []],
     ["Лаборатории", data.labs || []],
     ["Организации", data.organizations || []],
@@ -2112,7 +2120,7 @@ let topicCurrent = "";
 function findTopic(id) {
   if (!topicLibrary) return null;
   return (
-    (topicLibrary.sighci || []).find((item) => item.id === id) ||
+    (topicLibrary.added || []).find((item) => item.id === id) ||
     (topicLibrary.sections || []).find((item) => item.id === id) ||
     (topicLibrary.popular || []).find((item) => item.id === id) ||
     null
@@ -2169,14 +2177,14 @@ function renderTopicNav() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "topic-link" + (item.id === topicCurrent ? " active" : "");
-      const count = item.kind === "sighci" ? item.authors_n || (item.authors || []).length : (item.labs || []).length;
+      const count = item.kind === "added" ? item.authors_n || (item.authors || []).length : (item.labs || []).length;
       btn.innerHTML = `<span class="topic-num">${item.n}</span><span>${escapeHtml(item.name)}</span><span class="topic-meta">${count}</span>`;
       btn.onclick = () => showTopic(item.id);
       frag.appendChild(btn);
     });
     el.appendChild(frag);
   };
-  paint($("#topicSighci"), topicLibrary.sighci || []);
+  paint($("#topicAdded"), topicLibrary.added || []);
   paint($("#topicSections"), topicLibrary.sections || []);
   paint($("#topicPopular"), topicLibrary.popular || []);
 }
@@ -2223,7 +2231,7 @@ function showTopic(id) {
     })
     .join("");
   main.innerHTML = `
-    <p class="topic-kicker">${item.kind === "sighci" ? "Тема SIGCHI" : item.kind === "section" ? "Раздел" : "Популярная тема"} № ${item.n}${item.name_en && item.name_en !== item.name ? " · " + escapeHtml(item.name_en) : ""}</p>
+    <p class="topic-kicker">${item.kind === "added" ? "Новая тема" : item.kind === "section" ? "Раздел" : "Популярная тема"} № ${item.n}${item.name_en && item.name_en !== item.name ? " · " + escapeHtml(item.name_en) : ""}</p>
     <h2>${escapeHtml(item.name)}</h2>
     <p class="topic-stats">${(item.labs || []).length} лаб · ${(item.organizations || []).length} организаций · ${item.authors_n || (item.authors || []).length} авторов${elsewhere ? ` · из других лаб ${elsewhere}` : ""} · ${item.pubs_n || 0} публикаций</p>
     <div class="topic-block"><h3>Лаборатории</h3>${labRows || `<p class="muted">Нет лабораторий с этой основной темой.</p>`}</div>
@@ -2262,8 +2270,8 @@ const SHELF_PAGE = 80;
 function shelfMatchesTopic(book, item) {
   if (!item) return true;
   if (item.kind === "section") return (book.tags || []).includes(item.key);
-  const name = (item.name || "").toLowerCase();
-  return (book.topics || []).some((topic) => topic.toLowerCase() === name);
+  const names = [item.name, item.name_en].concat(item.aliases || []).map((value) => (value || "").toLowerCase());
+  return (book.topics || []).some((topic) => names.includes(topic.toLowerCase()));
 }
 
 function shelfFiltered() {

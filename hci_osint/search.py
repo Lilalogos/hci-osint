@@ -1,10 +1,15 @@
-"""Bilingual suggestions: SIGCHI topics, laureates, labs, and organizations."""
+"""Bilingual suggestions: topics, people, labs, organizations, and papers."""
 
 from __future__ import annotations
 
-from hci_osint.sighci_topics import catalog, fold, match_topics
+import json
+from pathlib import Path
+
+from hci_osint.sighci_topics import catalog, fold
 from hci_osint.store import Store
 from hci_osint.types import NodeType
+
+TOPICS_PATH = Path(__file__).resolve().parents[1] / "docs" / "data" / "sighci-topics.json"
 
 _KINDS = (NodeType.INDIVIDUAL, NodeType.LAB, NodeType.ORGANIZATION)
 
@@ -41,22 +46,71 @@ def build_index(store: Store) -> list[dict]:
     return rows
 
 
-def suggest(index: list[dict], query: str, limit: int = 6) -> dict:
+def search_topics() -> list[dict]:
+    if TOPICS_PATH.exists():
+        payload = json.loads(TOPICS_PATH.read_text(encoding="utf-8"))
+        rows = payload.get("clusters") or []
+        if rows:
+            return rows
+    return catalog()
+
+
+def build_pub_index(store: Store) -> list[dict]:
+    rows = []
+    with store.connect() as conn:
+        for row in conn.execute(
+            "SELECT id, title, authors, published, url, pub_type, data FROM publications"
+        ):
+            kind = row["pub_type"] or ""
+            if kind not in ("статья", "препринт"):
+                continue
+            title = (row["title"] or "").strip()
+            if not title or title.startswith("DOI ") or title.startswith("arXiv "):
+                continue
+            try:
+                data = json.loads(row["data"] or "{}")
+            except json.JSONDecodeError:
+                data = {}
+            title_ru = (data.get("title_ru") or "").strip()
+            authors = row["authors"] or ""
+            rows.append(
+                {
+                    "id": row["id"],
+                    "title": title,
+                    "title_ru": title_ru,
+                    "authors": authors[:180],
+                    "published": (row["published"] or "")[:10],
+                    "url": row["url"] or "",
+                    "pub_type": kind,
+                    "hay": fold(f"{title} {title_ru} {authors}"),
+                    "title_fold": fold(f"{title} {title_ru}"),
+                }
+            )
+    return rows
+
+
+def suggest(index: list[dict], query: str, limit: int = 6, pubs: list[dict] | None = None) -> dict:
     folded = fold(query)
     topics = []
-    for topic in match_topics(query if len(folded) >= 2 else ""):
-        if folded and len(folded) < 2:
-            if not (fold(topic["ru"]).startswith(folded) or fold(topic["en"]).startswith(folded)):
+    for topic in search_topics():
+        phrases = [topic.get("ru") or "", topic.get("en") or "", *(topic.get("aliases") or [])]
+        blob = fold(" ".join(phrases))
+        if not folded:
+            pass
+        elif len(folded) < 2:
+            if not (fold(topic.get("ru")).startswith(folded) or fold(topic.get("en")).startswith(folded)):
                 continue
+        elif folded not in blob:
+            continue
         topics.append(
             {
                 "id": topic["id"],
-                "ru": topic["ru"],
-                "en": topic["en"],
-                "color": topic["color"],
+                "ru": topic.get("ru") or "",
+                "en": topic.get("en") or "",
+                "color": topic.get("color") or "",
             }
         )
-    people, labs, orgs = [], [], []
+    people, labs, orgs, papers = [], [], [], []
     if len(folded) >= 2:
         ranked = []
         for row in index:
@@ -74,4 +128,31 @@ def suggest(index: list[dict], query: str, limit: int = 6) -> dict:
             bucket.append({key: row[key] for key in ("id", "type", "label", "name_ru", "organization", "country", "sighci")})
             if len(people) >= limit and len(labs) >= limit and len(orgs) >= limit:
                 break
-    return {"q": query, "topics": topics[: 12 if folded else 33], "people": people, "labs": labs, "organizations": orgs}
+        ranked_pubs = []
+        for row in pubs or []:
+            if folded not in row["hay"]:
+                continue
+            in_title = folded in row["title_fold"]
+            starts = row["title_fold"].startswith(folded)
+            ranked_pubs.append((0 if in_title else 1, 0 if starts else 1, row["title_fold"], row))
+        ranked_pubs.sort(key=lambda item: (item[0], item[1], item[2]))
+        for _title, _start, _name, row in ranked_pubs[:limit]:
+            papers.append(
+                {
+                    "id": row["id"],
+                    "title": row["title"],
+                    "title_ru": row["title_ru"],
+                    "authors": row["authors"],
+                    "published": row["published"],
+                    "url": row["url"],
+                    "pub_type": row["pub_type"],
+                }
+            )
+    return {
+        "q": query,
+        "topics": topics[:12],
+        "people": people,
+        "labs": labs,
+        "organizations": orgs,
+        "publications": papers,
+    }

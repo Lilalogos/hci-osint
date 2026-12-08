@@ -241,6 +241,122 @@ def build_sighci_topics(store: Store) -> list[dict]:
     return entries
 
 
+# SIGCHI clusters that are the same subject as an existing library section.
+SECTION_OF = {
+    "games": "Games_Play",
+    "accessibility": "Accessibility",
+    "health": "Health_Wellbeing",
+    "vis": "Visualization",
+    "cscw": "CSCW_Collaboration",
+    "privacy": "Privacy_Security",
+    "hri": "HRI_Robotics",
+    "xr": "XR_VR_AR",
+    "socialcomputing": "Social_Computing",
+    "ubicomp": "Ubicomp_Wearables",
+    "wearable": "Ubicomp_Wearables",
+    "learning": "HCI_Education",
+    "ethics": "Ethics_Responsible_AI",
+    "ai": "Design_AI",
+    "input": "Input_Sensing",
+    "foundations": "Interaction_Design",
+}
+
+
+def _merge_people(host: dict, entry: dict | None, aliases: list[str]) -> None:
+    have = {author.get("id") for author in host.get("authors") or []}
+    extra = [author for author in (entry or {}).get("authors") or [] if author.get("id") not in have]
+    host["authors"] = ((host.get("authors") or []) + extra)[:80]
+    host["authors_n"] = max(int(host.get("authors_n") or 0), len(have) + len(extra))
+    merged = list(host.get("aliases") or [])
+    for alias in aliases:
+        if alias and alias not in merged:
+            merged.append(alias)
+    host["aliases"] = merged
+
+
+def reconcile_sighci(library: dict, sighci_entries: list[dict]) -> dict:
+    """Fold SIGCHI clusters into existing topics. Keep a topic only when it is new."""
+    from hci_osint.topics import SIGHCI_CLUSTERS
+
+    by_cluster = {entry.get("key"): entry for entry in sighci_entries}
+    pin_en = {cid: pair[0] for cid, pair in SIGHCI_CLUSTERS.items()}
+    sections = {section.get("key"): section for section in library.get("sections") or []}
+    popular = list(library.get("popular") or [])
+    added = []
+    search_rows = []
+
+    def drop_pin(cluster: str) -> None:
+        nonlocal popular
+        pin = fold_text(pin_en.get(cluster) or "")
+        if not pin:
+            return
+        popular = [item for item in popular if fold_text(item.get("name") or "") != pin]
+
+    for topic in sighci_catalog():
+        cluster = topic["cluster"]
+        entry = by_cluster.get(cluster)
+        if cluster in SECTION_OF:
+            section = sections.get(SECTION_OF[cluster])
+            if section:
+                _merge_people(section, entry, topic["aliases"])
+                search_rows.append({**topic, "id": f"tag:{SECTION_OF[cluster]}", "added": False, "authors_n": (entry or {}).get("authors_n") or 0})
+            drop_pin(cluster)
+            continue
+        host = None
+        wanted = {fold_text(pin_en.get(cluster) or ""), fold_text(topic["en"]), fold_text(topic["ru"])}
+        wanted.discard("")
+        for item in popular:
+            if fold_text(item.get("name") or "") in wanted:
+                host = item
+                break
+        if host is not None:
+            host["name"] = topic["ru"]
+            host["name_en"] = topic["en"]
+            host["color"] = topic["color"]
+            _merge_people(host, entry, topic["aliases"])
+            search_rows.append({**topic, "id": host["id"], "added": False, "authors_n": host.get("authors_n") or 0})
+            continue
+        drop_pin(cluster)
+        if entry:
+            entry = dict(entry)
+            entry["name"] = topic["ru"]
+            entry["name_en"] = topic["en"]
+            entry["aliases"] = topic["aliases"]
+            entry["kind"] = "added"
+            entry["color"] = topic["color"]
+            added.append(entry)
+            search_rows.append({**topic, "id": entry["id"], "added": True, "authors_n": entry.get("authors_n") or 0})
+        else:
+            search_rows.append({**topic, "id": topic["id"], "added": True, "authors_n": 0})
+            added.append(
+                {
+                    "id": topic["id"],
+                    "kind": "added",
+                    "key": cluster,
+                    "name": topic["ru"],
+                    "name_en": topic["en"],
+                    "color": topic["color"],
+                    "aliases": topic["aliases"],
+                    "labs": [],
+                    "organizations": [],
+                    "authors": [],
+                    "authors_n": 0,
+                    "publications": [],
+                    "pubs_n": 0,
+                }
+            )
+
+    for index, item in enumerate(added, start=1):
+        item["n"] = index
+    for index, item in enumerate(popular, start=1):
+        item["n"] = index
+    library["popular"] = popular
+    library["added"] = added
+    library["sighci"] = []
+    library["sighci_search"] = search_rows
+    return library
+
+
 def load_topic_library(store: Store) -> dict:
     """Prefer the exported snapshot so the first page open does not rebuild it."""
     path = Path(__file__).resolve().parents[1] / "docs" / "data" / "topic-library.json"
@@ -445,4 +561,5 @@ def build_topic_library(store: Store) -> dict:
         item["n"] = index
         item.pop("score", None)
 
-    return {"sections": sections, "popular": popular, "sighci": build_sighci_topics(store)}
+    library = {"sections": sections, "popular": popular}
+    return reconcile_sighci(library, build_sighci_topics(store))

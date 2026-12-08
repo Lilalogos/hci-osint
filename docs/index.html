@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HCI OSINT</title>
-  <link rel="stylesheet" href="static/styles.css?v=find1" />
+  <link rel="stylesheet" href="static/styles.css?v=find2" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/layout-base/layout-base.js"></script>
@@ -35,7 +35,7 @@
     </div>
   </header>
   <div class="finder-bar">
-    <input id="finderInput" type="search" placeholder="Поиск на русском и английском: Лэмп, Lampe, видеозвонки, eye tracking…" autocomplete="off" aria-label="Поиск" aria-controls="finderSuggest" aria-expanded="false" />
+    <input id="finderInput" type="search" placeholder="Поиск: публикация, тема, человек — по-русски или по-английски" autocomplete="off" aria-label="Поиск" aria-controls="finderSuggest" aria-expanded="false" />
     <div id="finderSuggest" class="finder-suggest" hidden></div>
   </div>
 
@@ -132,9 +132,9 @@
     <section id="tab-topics" class="tab">
       <aside class="topic-nav">
         <input id="topicQ" type="search" placeholder="тема на русском или английском…" />
-        <h3>Темы SIGCHI</h3>
-        <p class="topic-note">Список ландшафта лауреатов. Русское название ищется вместе с английским.</p>
-        <div id="topicSighci" class="topic-list"></div>
+        <h3>Новые темы</h3>
+        <p class="topic-note">Темы SIGCHI, которых не было среди разделов и популярных тем. Совпавшие добавлены в уже существующие.</p>
+        <div id="topicAdded" class="topic-list"></div>
         <h3>Разделы библиотеки</h3>
         <p class="topic-note">У каждой лаборатории один основной номер. Ниже — 100 самых частых тем OpenAlex.</p>
         <div id="topicSections" class="topic-list"></div>
@@ -355,6 +355,6 @@
   </div>
 
   <script src="static/pages-api.js"></script>
-  <script src="static/app.js?v=find1"></script>
+  <script src="static/app.js?v=find2"></script>
 </body>
 </html>
