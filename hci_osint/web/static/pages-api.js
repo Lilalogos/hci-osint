@@ -723,4 +723,45 @@
     }
     return orig(input, init);
   };
+
+  function whenIdle(fn) {
+    const ric = window.requestIdleCallback;
+    if (ric) ric(() => fn(), { timeout: 1200 });
+    else setTimeout(fn, 40);
+  }
+
+  function warmChain(rels) {
+    let index = 0;
+    const next = () => {
+      if (index >= rels.length) return;
+      const rel = rels[index++];
+      loadJson(rel).catch(() => {}).then(() => whenIdle(next));
+    };
+    whenIdle(next);
+  }
+
+  loadJson("journals.json")
+    .then((data) => {
+      const works = ((data && data.journals) || []).map(
+        (row) => "journal-works/" + row.rank + ".json"
+      );
+      warmChain(
+        [
+          "meta.json",
+          "topic-library.json",
+          "sighci-topics.json",
+          "books.json",
+          "map.json",
+          "photos.json",
+          "pub-index.json",
+          "manifest.json",
+          "nodes.json",
+          "findings.json",
+        ].concat(works)
+      );
+      loadJson("manifest.json")
+        .then((man) => warmChain(man.pubs || []))
+        .catch(() => {});
+    })
+    .catch(() => {});
 })();

@@ -1778,6 +1778,22 @@ function ensureMap() {
   return labMap;
 }
 
+let mapDataPromise = null;
+
+function prefetchMap() {
+  if (mapDataPromise) return mapDataPromise;
+  mapDataPromise = fetch("/api/map?" + new URLSearchParams({ limit: "10000" }))
+    .then((r) => {
+      if (!r.ok) throw new Error("map");
+      return r.json();
+    })
+    .catch((err) => {
+      mapDataPromise = null;
+      throw err;
+    });
+  return mapDataPromise;
+}
+
 async function loadMap() {
   const st = $("#mapStatus");
   // Wait a tick so #tab-map is visible and has height
@@ -1796,9 +1812,13 @@ async function loadMap() {
   if (st) st.textContent = "загрузка…";
   let data;
   try {
-    const res = await fetch(`/api/map?${params}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    data = await res.json();
+    if (!country && !level) {
+      data = await prefetchMap();
+    } else {
+      const res = await fetch(`/api/map?${params}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      data = await res.json();
+    }
   } catch (err) {
     if (st) st.textContent = `ошибка API карты: ${err.message || err}`;
     return;
@@ -2675,12 +2695,52 @@ const JOURNAL_TYPES = {
 };
 let journalRows = null;
 
+let journalsLoading = null;
+
 async function loadJournals() {
   if (!journalRows) {
-    const data = await fetch("/api/journals").then((r) => r.json());
-    journalRows = data.journals || [];
+    const count = $("#journalCount");
+    if (count && !journalsLoading) count.textContent = "загрузка…";
+    if (!journalsLoading) {
+      journalsLoading = fetch("/api/journals")
+        .then((r) => r.json())
+        .then((data) => data.journals || [])
+        .catch(() => []);
+    }
+    journalRows = await journalsLoading;
   }
   renderJournals();
+}
+
+function whenIdle(fn) {
+  const ric = window.requestIdleCallback;
+  if (ric) ric(() => fn(), { timeout: 1500 });
+  else setTimeout(fn, 40);
+}
+
+function preloadSections() {
+  const steps = [
+    () => loadTopicLibrary(),
+    () => loadShelf(),
+    () => loadSummary(),
+    () => prefetchMap(),
+    () => loadLeaders(),
+    () => loadSites(),
+    () => loadOsint(),
+    () => loadDupes(),
+    () => ($("#feedList") && $("#feedList").children.length ? null : loadFeed(true)),
+  ];
+  const run = (index) => {
+    if (index >= steps.length) return;
+    whenIdle(() => {
+      Promise.resolve()
+        .then(steps[index])
+        .catch(() => {})
+        .then(() => run(index + 1));
+    });
+  };
+  loadJournals().catch(() => {});
+  run(0);
 }
 
 function renderJournals() {
@@ -2870,3 +2930,4 @@ Promise.all([loadCountries(), loadTopics()]).then(() => {
     .catch(() => {});
 });
 connectEvents();
+preloadSections();

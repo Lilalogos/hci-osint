@@ -504,9 +504,13 @@ td a { color: var(--accent); }
   border-radius: 8px; overflow: auto; font-family: var(--mono); font-size: 0.78rem; color: var(--muted);
 }
 
-#tab-feed.active, #tab-sites.active, #tab-leaders.active, #tab-dupes.active, #tab-summary.active, #tab-map.active {
+#tab-feed.active, #tab-sites.active, #tab-leaders.active, #tab-dupes.active, #tab-summary.active, #tab-map.active, #tab-journals.active {
   flex-direction: column;
+  min-height: 0;
 }
+#tab-journals .toolbar,
+#tab-journals .leaders-sub { flex: none; }
+#tab-journals .table-wrap { min-height: 0; min-width: 0; }
 
 /* OSINT: one scroll for guide + table (not a nested table-only pane) */
 #tab-osint.active {
