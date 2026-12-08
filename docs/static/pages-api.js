@@ -328,27 +328,6 @@
         return jsonResponse({ sections: [], popular: [] });
       }
     }
-    if (path === "/api/journals/works") {
-      const rank = q.get("rank") || "";
-      const offset = Number(q.get("offset") || 0);
-      const limit = Number(q.get("limit") || 40);
-      try {
-        const file = await loadJson(`journal-works/${rank}.json`);
-        const works = file.works || [];
-        return jsonResponse({
-          rank: file.rank,
-          title: file.title || "",
-          homepage: file.homepage || "",
-          issn: file.issn || "",
-          publisher: file.publisher || "",
-          total: file.total || works.length,
-          offset,
-          works: works.slice(offset, offset + limit),
-        });
-      } catch {
-        return jsonResponse({ rank, total: 0, offset, works: [] });
-      }
-    }
     if (path === "/api/journals") {
       try {
         return jsonResponse(await loadJson("journals.json"));
