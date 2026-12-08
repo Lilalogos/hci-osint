@@ -328,6 +328,14 @@
         return jsonResponse({ sections: [], popular: [] });
       }
     }
+    if (path === "/api/journals/works") {
+      const rank = q.get("rank") || "";
+      try {
+        return jsonResponse(await loadJson("journal-works/" + rank + ".json"));
+      } catch {
+        return jsonResponse({ detail: "not harvested" }, 404);
+      }
+    }
     if (path === "/api/journals") {
       try {
         return jsonResponse(await loadJson("journals.json"));

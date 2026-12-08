@@ -2701,6 +2701,7 @@ function renderJournals() {
       const qart = row.quartile ? `<span class="badge q-${row.quartile}">${row.quartile}</span>` : "";
       const href = `https://www.scimagojr.com/journalsearch.php?q=${encodeURIComponent(row.title)}&tip=jou`;
       const sjr = row.sjr == null ? "" : Number(row.sjr).toFixed(3);
+      const n = row.hci_works == null ? "" : ` (${row.hci_works})`;
       return `<tr>
         <td class="num">${row.rank}</td>
         <td><a href="${href}" target="_blank" rel="noopener">${escapeHtml(row.title)}</a></td>
@@ -2711,12 +2712,51 @@ function renderJournals() {
         <td class="num">${Number(row.docs_2025).toLocaleString("ru-RU")}</td>
         <td class="num">${Number(row.citations_3y).toLocaleString("ru-RU")}</td>
         <td class="num">${Number(row.cites_per_doc_2y).toFixed(2)}</td>
+        <td><button type="button" class="hci-btn" data-rank="${row.rank}">статьи${n}</button></td>
       </tr>`;
     })
     .join("");
   const count = $("#journalCount");
   if (count) count.textContent = `${rows.length} из ${(journalRows || []).length}`;
 }
+
+async function openJournalWorks(rank) {
+  const box = $("#journalDetail");
+  if (!box) return;
+  box.hidden = false;
+  box.innerHTML = `<p class="muted">Загрузка статей журнала ${rank}…</p>`;
+  const response = await fetch(`/api/journals/works?rank=${rank}`);
+  if (!response.ok) {
+    box.innerHTML = `<p class="muted">Список статей этого журнала ещё собирается.</p>`;
+    return;
+  }
+  const data = await response.json();
+  const works = data.works || [];
+  const home = data.homepage
+    ? `<a href="${escapeHtml(data.homepage)}" target="_blank" rel="noopener">сайт журнала</a>`
+    : "";
+  const items = works
+    .map((work) => {
+      const href = work.url || (work.doi ? `https://doi.org/${work.doi}` : "");
+      const title = href
+        ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(work.title)}</a>`
+        : escapeHtml(work.title);
+      return `<div class="journal-work">${title}<div class="meta">${escapeHtml(work.year || "")} ${escapeHtml(work.authors || "")}</div></div>`;
+    })
+    .join("");
+  box.innerHTML = `<div class="journal-head"><strong>${escapeHtml(data.title || "")}</strong> <span class="muted">${works.length} статей с темой HCI, 2016–2026</span> ${home}<button type="button" id="journalDetailClose">закрыть</button></div>${items || "<p class=\"muted\">За эти годы статей с темой HCI не нашлось.</p>"}`;
+  box.querySelector("#journalDetailClose")?.addEventListener("click", () => {
+    box.hidden = true;
+    box.innerHTML = "";
+  });
+  box.scrollIntoView({ block: "nearest" });
+}
+
+$("#journalsTable")?.addEventListener("click", (event) => {
+  const button = event.target.closest(".hci-btn");
+  if (!button) return;
+  openJournalWorks(button.dataset.rank);
+});
 
 $("#journalQ") && $("#journalQ").addEventListener("input", () => journalRows && renderJournals());
 $("#journalQart") && $("#journalQart").addEventListener("change", () => journalRows && renderJournals());

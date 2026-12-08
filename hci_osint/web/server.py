@@ -1160,6 +1160,19 @@ def create_app(store: Store) -> FastAPI:
             return {"count": 0, "journals": []}
         return json.loads(path.read_text(encoding="utf-8"))
 
+    @app.get("/api/journals/works")
+    def journal_works(rank: int):
+        path = (
+            Path(__file__).resolve().parents[2]
+            / "docs"
+            / "data"
+            / "journal-works"
+            / f"{rank}.json"
+        )
+        if not path.exists():
+            raise HTTPException(404, "not harvested")
+        return json.loads(path.read_text(encoding="utf-8"))
+
     @app.post("/api/enrich")
     async def enrich(request: Request, background: BackgroundTasks):
         body = await request.json()

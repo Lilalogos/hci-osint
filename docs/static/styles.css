@@ -473,6 +473,18 @@ input, select {
 .q-Q3 { background: #3a321d; color: var(--warn); }
 .q-Q4 { background: #243041; color: var(--muted); }
 #journalsTable td.num, #journalsTable th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.hci-btn, #journalDetailClose {
+  background: #1a2736; border: 1px solid var(--border); color: var(--accent2);
+  border-radius: 999px; padding: 0.1rem 0.55rem; cursor: pointer; font-size: 0.75rem;
+}
+.journal-detail {
+  margin: 0 1rem 0.75rem; padding: 0.75rem 0.9rem; max-height: 24rem; overflow: auto;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+}
+.journal-head { display: flex; gap: 0.75rem; align-items: baseline; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.journal-work { padding: 0.4rem 0; border-bottom: 1px solid var(--border); }
+.journal-work a { color: var(--accent); text-decoration: none; }
+.journal-work .meta { color: var(--muted); font-size: 0.78rem; }
 
 .table-wrap { flex: 1; overflow: auto; padding: 0.5rem 1rem 1rem; }
 table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
