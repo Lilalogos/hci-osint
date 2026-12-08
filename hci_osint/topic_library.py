@@ -15,6 +15,7 @@ from pathlib import Path
 from hci_osint.store import Store
 from hci_osint.topics import (
     HCI_TAGS,
+    SIGHCI_TOPIC_NAMES,
     TAG_COLORS,
     TAG_LABELS_RU,
     TAG_SYNONYMS,
@@ -307,7 +308,7 @@ def build_topic_library(store: Store) -> dict:
             if org:
                 orgs[org] += 1
         ordered_labs = sorted(lab_map.values(), key=lambda lab: lab.label.lower())
-        if len(persons) < 2:
+        if len(persons) < 2 and name not in SIGHCI_TOPIC_NAMES:
             continue
         popular.append(
             {
@@ -327,7 +328,11 @@ def build_topic_library(store: Store) -> dict:
             }
         )
     popular.sort(key=lambda item: (-item["score"], item["name"].lower()))
-    popular = popular[:100]
+    # Keep the 100 busiest OpenAlex topics, and always keep SIGCHI clusters
+    # even when a cluster has only a few laureates.
+    head = [item for item in popular if item["name"] not in SIGHCI_TOPIC_NAMES][:100]
+    pinned = [item for item in popular if item["name"] in SIGHCI_TOPIC_NAMES]
+    popular = head + pinned
     for index, item in enumerate(popular, start=1):
         item["n"] = index
         item.pop("score", None)

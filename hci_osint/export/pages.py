@@ -263,3 +263,169 @@ def export_pages(store: Store, out: Path) -> dict:
     total = sum(sizes.values())
     print(f"wrote {out}  json={total/1e6:.1f} MB  files={len(sizes)}", flush=True)
     return {"out": str(out), "bytes": total, "files": sizes, "manifest": manifest}
+
+
+def refresh_pages_data(store: Store, out: Path) -> dict:
+    """Rewrite the Pages data files from the database without deleting books or the UI."""
+    out = Path(out)
+    data = out / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    from hci_osint.topics import HCI_TAGS, TAG_COLORS, TAG_LABELS_RU
+    from hci_osint.topic_library import build_topic_library
+    from hci_osint.types import Node
+    from hci_osint.web.server import _community_graph
+
+    print("nodes, edges…", flush=True)
+    nodes = [
+        {"id": n.id, "type": n.type.value, "label": n.label, "data": n.data}
+        for n in store.get_nodes(limit=100_000)
+    ]
+    nodes.sort(key=lambda n: (n["label"] or "").lower())
+    _dump(data / "nodes.json", nodes)
+    edges = []
+    with store.connect() as conn:
+        for row in conn.execute("SELECT * FROM edges"):
+            try:
+                edata = json.loads(row["data"] or "{}")
+            except json.JSONDecodeError:
+                edata = {}
+            edges.append(
+                {
+                    "id": row["id"],
+                    "source": row["source"],
+                    "target": row["target"],
+                    "type": row["type"],
+                    "label": row["label"] or "",
+                    "data": edata,
+                }
+            )
+    _dump(data / "edges.json", edges)
+
+    print("publications…", flush=True)
+    pubs = [_slim_pub(p) for p in store.get_publications(limit=200_000)]
+    pubs.sort(key=lambda p: p.get("published") or "", reverse=True)
+    parts: list[str] = []
+    chunk: list[dict] = []
+    chunk_bytes = 2
+    part_i = 0
+
+    def flush_part() -> None:
+        nonlocal chunk, chunk_bytes, part_i
+        if not chunk:
+            return
+        name = f"pubs-{part_i}.json"
+        _dump(data / name, chunk)
+        parts.append(name)
+        part_i += 1
+        chunk = []
+        chunk_bytes = 2
+
+    for pub in pubs:
+        raw = json.dumps(pub, ensure_ascii=False, separators=(",", ":"))
+        if chunk and chunk_bytes + len(raw) > PUB_PART_BYTES:
+            flush_part()
+        chunk.append(pub)
+        chunk_bytes += len(raw) + 1
+    flush_part()
+    for stale in data.glob("pubs-*.json"):
+        if stale.name not in parts:
+            stale.unlink()
+
+    print("map…", flush=True)
+    from hci_osint.geo import resolve_coords
+
+    map_items = []
+    missing = 0
+    labs = [n for n in nodes if n["type"] == "Lab"]
+    for lab in labs:
+        coords = resolve_coords(lab["data"].get("city") or "", lab["data"].get("country") or "", allow_network=False)
+        if not coords:
+            missing += 1
+            continue
+        d = lab["data"]
+        map_items.append(
+            {
+                "id": lab["id"],
+                "type": "Lab",
+                "label": lab["label"],
+                "lat": coords["lat"],
+                "lon": coords["lon"],
+                "geo_source": coords.get("source"),
+                "data": {
+                    "country": d.get("country"),
+                    "city": d.get("city"),
+                    "level": d.get("level"),
+                    "site_status": d.get("site_status"),
+                    "organization": d.get("organization"),
+                    "website": d.get("website"),
+                    "topic": d.get("topic"),
+                    "openalex_id": d.get("openalex_id"),
+                    "possibly_moved": d.get("possibly_moved"),
+                    "pub_count_12m": d.get("pub_count_12m"),
+                },
+            }
+        )
+    _dump(data / "map.json", {"items": map_items, "missing": missing, "total": len(labs)})
+
+    print("graphs…", flush=True)
+    manifest_path = data / "manifest.json"
+    previous = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    graphs: dict[str, str] = dict(previous.get("graphs") or {})
+    used = set(graphs.values())
+
+    def write_graph(key: str, filename: str, lab_nodes) -> None:
+        typed = [
+            Node(id=n["id"], type=NodeType.LAB, label=n["label"], data=dict(n["data"]))
+            for n in lab_nodes
+        ]
+        payload = _community_graph(store, typed, scope="core", projection="web")
+        _dump(data / "graphs" / filename, payload)
+        graphs[key] = f"graphs/{filename}"
+        print(f"  {key}: labs={len(typed)} nodes={len(payload['nodes'])}", flush=True)
+
+    write_graph("all", "all.json", labs)
+    countries = sorted({(lab["data"].get("country") or "").strip() for lab in labs if (lab["data"].get("country") or "").strip()})
+    next_i = 0
+    for country in countries:
+        rel = graphs.get(country)
+        if not rel:
+            while f"graphs/{next_i:03d}.json" in used:
+                next_i += 1
+            rel = f"graphs/{next_i:03d}.json"
+            used.add(rel)
+            next_i += 1
+        filename = rel.split("/")[-1]
+        subset = [n for n in labs if (n["data"].get("country") or "") == country]
+        write_graph(country, filename, subset)
+
+    print("topics, photos…", flush=True)
+    _dump(data / "topic-library.json", build_topic_library(store))
+    photos = {
+        n["id"]: n["data"]["photo"]
+        for n in nodes
+        if n["type"] in ("Individual", "Organization", "Lab") and n["data"].get("photo")
+    }
+    _dump(data / "photos.json", photos)
+    stats = store.stats()
+    _dump(
+        data / "meta.json",
+        {"stats": stats, "topics": {"tags": list(HCI_TAGS), "labels_ru": TAG_LABELS_RU, "colors": TAG_COLORS}},
+    )
+    manifest = {
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "graphs": graphs,
+        "pubs": parts,
+        "map_missing": missing,
+        "counts": {
+            "nodes": len(nodes),
+            "edges": len(edges),
+            "publications": len(pubs),
+            "labs_mapped": len(map_items),
+        },
+    }
+    _dump(data / "manifest.json", manifest)
+    print(
+        f"refreshed {out}  nodes={len(nodes)} pubs={len(pubs)} labs={len(labs)} photos={len(photos)}",
+        flush=True,
+    )
+    return manifest

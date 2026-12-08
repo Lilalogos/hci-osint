@@ -59,6 +59,11 @@ const FIELD_HELP = {
   orcid: "ORCID исследователя, если найден через OpenAlex.",
   works_count: "Число работ, связанных с этим узлом в нашей БД / OpenAlex.",
   last_affiliation: "Последняя аффилиация человека по данным OpenAlex.",
+  name_ru: "Имя по-русски из каталога лауреатов SIGCHI.",
+  sighci_awards: "Награды SIGCHI: тип и год.",
+  sighci_cluster: "Тема лауреата в ландшафте SIGCHI.",
+  sighci_note: "Пометка из каталога SIGCHI.",
+  cited_by: "Число цитирований в каталоге SIGCHI (Google Scholar).",
   possibly_moved: "true, если аффилиация OpenAlex не совпадает с вузом лаборатории (возможный переезд).",
   pub_count_12m: "Сколько публикаций лаборатории за последние 12 месяцев попало в ленту.",
   content_match: "Насколько контент финального URL похож на ожидания (проверка сайта).",
@@ -1152,6 +1157,7 @@ async function showNode(id) {
   const keys = [
     "organization", "country", "city", "level", "topic", "website", "site_status",
     "final_url", "openalex_id", "orcid", "works_count", "last_affiliation",
+    "name_ru", "sighci_awards", "sighci_cluster", "sighci_note", "cited_by",
     "possibly_moved", "pub_count_12m", "content_match",
   ];
   for (const k of keys) {
