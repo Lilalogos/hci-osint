@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from hci_osint.store import Store
 from hci_osint.types import NodeType
+from hci_osint.utils import fold_same_institutions
 
 STATIC = Path(__file__).parent / "static"
 
@@ -569,7 +570,7 @@ def _community_graph(
 
     payload = _graph_payload(labs, scope, nodes_map, edges)
     payload["projection"] = "web" if web_mode else "full"
-    return payload
+    return fold_same_institutions(payload)
 
 
 def create_app(store: Store) -> FastAPI:
@@ -719,7 +720,7 @@ def create_app(store: Store) -> FastAPI:
         if not store.get_node(node_id):
             raise HTTPException(404, "Node not found")
         nodes, edges = store.neighbors(node_id, depth=min(depth, 2))
-        return {
+        payload = {
             "nodes": [
                 {
                     "id": n.id,
@@ -752,6 +753,7 @@ def create_app(store: Store) -> FastAPI:
                 for e in edges
             ],
         }
+        return fold_same_institutions(payload)
 
     @app.get("/api/node/{node_id:path}")
     def get_node(node_id: str):

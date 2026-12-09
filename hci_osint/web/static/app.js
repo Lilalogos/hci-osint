@@ -356,17 +356,29 @@ function initCy() {
         },
       },
       {
-        selector: 'node[mark != ""]',
+        selector: "node[?mark]",
         style: {
           "background-image": "data(mark)",
           "background-fit": "contain",
           "background-clip": "node",
-          "background-width": "62%",
-          "background-height": "62%",
+          "background-width": "88%",
+          "background-height": "88%",
         },
       },
       {
-        selector: 'node[photo != ""]',
+        selector: 'node[?mark][type = "Lab"]',
+        style: { width: 32, height: 32 },
+      },
+      {
+        selector: 'node[?mark][type = "Organization"]',
+        style: { width: 36, height: 36 },
+      },
+      {
+        selector: 'node[?mark][type = "Individual"]',
+        style: { width: 22, height: 22 },
+      },
+      {
+        selector: "node[?photo]",
         style: {
           width: 28,
           height: 28,
@@ -379,7 +391,7 @@ function initCy() {
         },
       },
       {
-        selector: 'node[photo != ""][type != "Individual"]',
+        selector: 'node[?photo][type != "Individual"]',
         style: {
           "background-fit": "contain",
           "background-color": "#f8fafc",
@@ -838,8 +850,9 @@ function toElements(payload) {
       delete data.mark;
     } else {
       delete data.photo;
-      if (n.type === "Organization" || n.type === "Lab") data.mark = monogramUri(n.label);
-      else delete data.mark;
+      if (n.type === "Organization" || n.type === "Lab" || n.type === "Individual") {
+        data.mark = monogramUri(n.label);
+      } else delete data.mark;
     }
     const element = { data };
     if (Number.isFinite(n.data?.x) && Number.isFinite(n.data?.y)) {
@@ -917,13 +930,15 @@ function layoutCommunityForce() {
     nodes.filter('[type = "Organization"]').forEach((org) => {
       const labsN = Number(org.data("lab_count") || 0);
       const deg = org.connectedEdges('[type = "PART_OF"]').length || org.degree();
-      const size = Math.min(42, 22 + Math.sqrt(Math.max(labsN || deg, 1)) * 4.5);
+      let size = Math.min(42, 22 + Math.sqrt(Math.max(labsN || deg, 1)) * 4.5);
+      if (org.data("photo") || org.data("mark")) size = Math.max(size, 34);
       org.style("width", size);
       org.style("height", size);
     });
     nodes.filter('[type = "Lab"]').forEach((lab) => {
       const deg = Math.max(1, lab.degree());
-      const size = Math.min(28, 14 + Math.sqrt(deg) * 3);
+      let size = Math.min(28, 14 + Math.sqrt(deg) * 3);
+      if (lab.data("photo") || lab.data("mark")) size = Math.max(size, 32);
       lab.style("width", size);
       lab.style("height", size);
     });
@@ -1599,7 +1614,7 @@ function monogramUri(name) {
   const letters = initials(name).replace(/[&<>"']/g, "");
   const cached = markUris.get(letters);
   if (cached) return cached;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><text x="32" y="42" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="26" font-weight="700" fill="#ffffff">${letters}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><text x="32" y="44" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="32" font-weight="700" fill="#ffffff">${letters}</text></svg>`;
   const uri = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
   markUris.set(letters, uri);
   return uri;

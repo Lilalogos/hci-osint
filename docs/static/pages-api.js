@@ -36,6 +36,115 @@
       .replace(/ё/g, "е");
   }
 
+  function placeKey(value) {
+    let text = foldText(value)
+      .replace(/&amp;/g, " and ")
+      .replace(/&/g, " and ")
+      .replace(/[''`’]/g, "")
+      .replace(/[-–—/·•]/g, " ")
+      .replace(/[^a-z0-9\u0400-\u04ff]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (text.startsWith("the ")) text = text.slice(4);
+    return text;
+  }
+
+  function levenshtein(a, b) {
+    const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i += 1) {
+      let prev = row[0];
+      row[0] = i;
+      for (let j = 1; j <= b.length; j += 1) {
+        const next = a[i - 1] === b[j - 1] ? prev : Math.min(prev, row[j - 1], row[j]) + 1;
+        prev = row[j];
+        row[j] = next;
+      }
+    }
+    return row[b.length];
+  }
+
+  function sameInstitution(left, right) {
+    const a = placeKey(left);
+    const b = placeKey(right);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    if (a.endsWith(" sigchi") && a.slice(0, -7).trim() === b) return true;
+    if (b.endsWith(" sigchi") && b.slice(0, -7).trim() === a) return true;
+    const bare = (value) => placeKey(String(value || "").replace(/\([^)]*\)/g, " "));
+    const notes = (value) =>
+      [...String(value || "").matchAll(/\(([^)]*)\)/g)].map((match) => placeKey(match[1]));
+    const initials = (key) =>
+      key
+        .split(" ")
+        .filter((word) => word && !["of", "the", "and", "for", "de", "di", "und"].includes(word))
+        .map((word) => word[0])
+        .join("");
+    const alias = (note, base) => {
+      if (!note) return false;
+      if (
+        ["компания", "некоммерческая", "независимая лаборатория", "research", "company", "nonprofit", "non profit"].includes(
+          note
+        )
+      ) {
+        return true;
+      }
+      const compact = base.replace(/ /g, "");
+      if (note.length >= 2 && note.length <= 12 && /^[a-z]+$/.test(note) && (note === initials(base) || note === compact)) {
+        return true;
+      }
+      return /^[a-z]+$/.test(compact) && compact.length <= 6 && note.length > compact.length + 4;
+    };
+    const bareA = bare(left);
+    const bareB = bare(right);
+    const parenNotes = notes(left).concat(notes(right));
+    if (bareA && bareA === bareB && parenNotes.length && parenNotes.every((note) => alias(note, bareA))) return true;
+    const at = new Set(a.split(" "));
+    const bt = new Set(b.split(" "));
+    const diff = new Set([...at, ...bt].filter((token) => at.has(token) !== bt.has(token)));
+    for (const pair of [
+      ["bern", "bergen"],
+      ["fribourg", "freiburg"],
+    ]) {
+      if (pair.every((token) => diff.has(token))) return false;
+    }
+    const sortedA = [...at].sort().join(" ");
+    const sortedB = [...bt].sort().join(" ");
+    const denom = Math.max(sortedA.length, sortedB.length);
+    if (!denom) return true;
+    return (1 - levenshtein(sortedA, sortedB) / denom) * 100 >= 96;
+  }
+
+  function foldSameInstitutions(graph) {
+    const byId = new Map((graph.nodes || []).map((node) => [node.id, node]));
+    const retarget = new Map();
+    (graph.edges || []).forEach((edge) => {
+      if (edge.type !== "PART_OF") return;
+      const lab = byId.get(edge.source);
+      const org = byId.get(edge.target);
+      if (!lab || !org || lab.type !== "Lab" || org.type !== "Organization") return;
+      if (sameInstitution(lab.label, org.label)) retarget.set(lab.id, org.id);
+    });
+    if (!retarget.size) return graph;
+    const nodes = (graph.nodes || []).filter((node) => !retarget.has(node.id));
+    const alive = new Set(nodes.map((node) => node.id));
+    const seen = new Set();
+    const edges = [];
+    (graph.edges || []).forEach((edge) => {
+      const source = retarget.get(edge.source) || edge.source;
+      const target = retarget.get(edge.target) || edge.target;
+      if (!source || !target || source === target || !alive.has(source) || !alive.has(target)) return;
+      const key = source + "|" + target + "|" + edge.type;
+      if (seen.has(key)) return;
+      seen.add(key);
+      edges.push(Object.assign({}, edge, { source, target }));
+    });
+    return Object.assign({}, graph, {
+      nodes,
+      edges,
+      total_labs: nodes.filter((node) => node.type === "Lab").length,
+    });
+  }
+
   async function suggestPayload(query, limit) {
     if (!cache.suggestIndex) {
       const [nodes, topicsFile, pubIndex] = await Promise.all([
@@ -668,18 +777,20 @@
         "possibly_moved",
         "pub_count_12m",
       ];
-      return jsonResponse({
-        nodes: [...ids].map((nid) => {
-          const n = byId.get(nid);
-          if (!n) return { id: nid, type: "", label: nid, data: {} };
-          const data = {};
-          slimKeys.forEach((k) => {
-            data[k] = (n.data || {})[k];
-          });
-          return { id: n.id, type: n.type, label: n.label, data };
-        }),
-        edges: rel,
-      });
+      return jsonResponse(
+        foldSameInstitutions({
+          nodes: [...ids].map((nid) => {
+            const n = byId.get(nid);
+            if (!n) return { id: nid, type: "", label: nid, data: {} };
+            const data = {};
+            slimKeys.forEach((k) => {
+              data[k] = (n.data || {})[k];
+            });
+            return { id: n.id, type: n.type, label: n.label, data };
+          }),
+          edges: rel,
+        })
+      );
     }
 
     const nodeMatch = path.match(/^\/api\/node\/(.+)$/);

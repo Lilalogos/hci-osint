@@ -110,6 +110,137 @@ def parse_leaders(raw: str | None) -> list[dict[str, str]]:
     return result
 
 
+_PLACE_FOLD = str.maketrans({
+    "à": "a", "á": "a", "â": "a", "ä": "a", "å": "a", "ā": "a",
+    "è": "e", "é": "e", "ê": "e", "ë": "e",
+    "ì": "i", "í": "i", "î": "i", "ï": "i",
+    "ò": "o", "ó": "o", "ô": "o", "õ": "o", "ö": "o", "ø": "o",
+    "ù": "u", "ú": "u", "û": "u", "ü": "u",
+    "ñ": "n", "ç": "c", "ß": "ss", "æ": "ae", "œ": "oe",
+    "š": "s", "ž": "z", "č": "c", "ć": "c", "ł": "l",
+})
+# These token pairs are different places that fuzzy matching confuses.
+_DIFFERENT_PLACES = (
+    frozenset({"bern", "bergen"}),
+    frozenset({"fribourg", "freiburg"}),
+)
+
+
+def place_key(value: str) -> str:
+    """Fold spelling so 'Sony AI' and 'Sony  AI' are one place."""
+    text = (value or "").lower().translate(_PLACE_FOLD)
+    text = text.replace("&amp;", " and ").replace("&", " and ")
+    text = re.sub(r"[''`’]", "", text)
+    text = re.sub(r"[-–—/·•]", " ", text)
+    text = re.sub(r"[^a-z0-9\u0400-\u04ff]+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if text.startswith("the "):
+        text = text[4:]
+    return text
+
+
+_PAREN_NOTES = {
+    "компания",
+    "некоммерческая",
+    "независимая лаборатория",
+    "research",
+    "company",
+    "nonprofit",
+    "non profit",
+}
+
+
+def _without_parens(value: str) -> str:
+    return place_key(re.sub(r"\([^)]*\)", " ", value or ""))
+
+
+def _paren_notes(value: str) -> list[str]:
+    return [place_key(part) for part in re.findall(r"\(([^)]*)\)", value or "")]
+
+
+def _initials(key: str) -> str:
+    skip = {"of", "the", "and", "for", "de", "di", "und"}
+    return "".join(word[0] for word in key.split() if word and word not in skip)
+
+
+def _paren_is_alias(note: str, bare: str) -> bool:
+    """A parenthesis that explains the same name, not a different campus."""
+    if not note:
+        return False
+    if note in _PAREN_NOTES:
+        return True
+    compact = bare.replace(" ", "")
+    if note.isalpha() and 2 <= len(note) <= 12 and note in { _initials(bare), compact }:
+        return True
+    return bool(compact.isalpha() and len(compact) <= 6 and len(note) > len(compact) + 4)
+
+
+def same_institution(left: str, right: str) -> bool:
+    """True when a lab and its organization are the same place under two labels."""
+    a, b = place_key(left), place_key(right)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if a.endswith(" sigchi") and a[: -len(" sigchi")].strip() == b:
+        return True
+    if b.endswith(" sigchi") and b[: -len(" sigchi")].strip() == a:
+        return True
+    bare_a, bare_b = _without_parens(left), _without_parens(right)
+    notes = _paren_notes(left) + _paren_notes(right)
+    if bare_a and bare_a == bare_b and notes and all(_paren_is_alias(note, bare_a) for note in notes):
+        return True
+    tokens = set(a.split()) | set(b.split())
+    difference = set(a.split()) ^ set(b.split())
+    for pair in _DIFFERENT_PLACES:
+        if pair <= tokens and pair <= difference:
+            return False
+    from rapidfuzz import fuzz
+
+    return fuzz.token_sort_ratio(a, b) >= 96
+
+
+def fold_same_institutions(graph: dict) -> dict:
+    """Drop a lab node that only repeats its organization, and keep the organization."""
+    nodes = list(graph.get("nodes") or [])
+    by_id = {node["id"]: node for node in nodes}
+    retarget: dict[str, str] = {}
+    for edge in graph.get("edges") or []:
+        if edge.get("type") != "PART_OF":
+            continue
+        lab = by_id.get(edge.get("source"))
+        org = by_id.get(edge.get("target"))
+        if not lab or not org:
+            continue
+        if lab.get("type") != "Lab" or org.get("type") != "Organization":
+            continue
+        if same_institution(lab.get("label") or "", org.get("label") or ""):
+            retarget[lab["id"]] = org["id"]
+    if not retarget:
+        return graph
+    kept = [node for node in nodes if node["id"] not in retarget]
+    edges = []
+    seen = set()
+    for edge in graph.get("edges") or []:
+        edge = dict(edge)
+        edge["source"] = retarget.get(edge.get("source"), edge.get("source"))
+        edge["target"] = retarget.get(edge.get("target"), edge.get("target"))
+        if not edge["source"] or not edge["target"] or edge["source"] == edge["target"]:
+            continue
+        key = (edge["source"], edge["target"], edge.get("type"))
+        if key in seen:
+            continue
+        seen.add(key)
+        edges.append(edge)
+    alive = {node["id"] for node in kept}
+    edges = [edge for edge in edges if edge["source"] in alive and edge["target"] in alive]
+    folded = dict(graph)
+    folded["nodes"] = kept
+    folded["edges"] = edges
+    folded["total_labs"] = sum(1 for node in kept if node.get("type") == "Lab")
+    return folded
+
+
 def normalize_title(title: str) -> str:
     t = title.lower().strip()
     t = re.sub(r"[^\w\s]", " ", t, flags=re.UNICODE)
