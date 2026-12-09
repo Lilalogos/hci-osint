@@ -317,6 +317,24 @@ def _university_name(text: str) -> str:
     return " ".join(tokens).strip()
 
 
+def _place_key(value: str) -> str:
+    """Fold punctuation so 'California-Irvine' and 'California Irvine' are one place."""
+    text = (value or "").lower()
+    text = text.translate(str.maketrans({
+        "à": "a", "á": "a", "â": "a", "ä": "a", "å": "a",
+        "è": "e", "é": "e", "ê": "e", "ë": "e",
+        "ì": "i", "í": "i", "î": "i", "ï": "i",
+        "ò": "o", "ó": "o", "ô": "o", "ö": "o", "ø": "o",
+        "ù": "u", "ú": "u", "û": "u", "ü": "u",
+        "ñ": "n", "ç": "c", "š": "s", "ž": "z", "č": "c",
+    }))
+    text = text.replace("&amp;", " and ").replace("&", " and ")
+    text = re.sub(r"[''`’]", "", text)
+    text = re.sub(r"[-–—/·•]", " ", text)
+    text = re.sub(r"[^a-z0-9\u0400-\u04ff]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def _prepare(raw: str) -> str:
     text = re.sub(
         r"\b(Institute|University|College|School|Department|Faculty|Laboratory|Centre|Center|Academy)of\b",
@@ -434,24 +452,39 @@ class Index:
     def __init__(self, store: Store) -> None:
         self.store = store
         self.orgs: dict[str, str] = {}
+        self.org_by_norm: dict[str, str] = {}
         self.people: set[str] = set()
         self.labs: set[str] = set()
         with store.connect() as conn:
             for row in conn.execute("SELECT id, label, data FROM nodes WHERE type='Organization'"):
                 self.orgs[normalize_title(row["label"])] = row["id"]
+                self.org_by_norm.setdefault(_place_key(row["label"]), row["id"])
                 data = json.loads(row["data"] or "{}")
                 if data.get("full_name"):
                     self.orgs[normalize_title(data["full_name"])] = row["id"]
+                    self.org_by_norm.setdefault(_place_key(data["full_name"]), row["id"])
             for row in conn.execute("SELECT id FROM nodes WHERE type='Individual'"):
                 self.people.add(row["id"])
-            for row in conn.execute("SELECT id FROM nodes WHERE type='Lab'"):
-                self.labs.add(row["id"])
+            lab_labels = {
+                row["id"]: row["label"]
+                for row in conn.execute("SELECT id, label FROM nodes WHERE type='Lab'")
+            }
+            self.labs.update(lab_labels)
+            self.labs_by_org: dict[tuple[str, str], str] = {}
+            for row in conn.execute("SELECT source, target FROM edges WHERE type='PART_OF'"):
+                label = lab_labels.get(row["source"])
+                if label:
+                    self.labs_by_org.setdefault((row["target"], _place_key(label)), row["source"])
         self._aff_cache: dict[str, str] = {}
 
     def org_id(self, name: str) -> str:
         key = normalize_title(name)
         if key in self._aff_cache:
             return self._aff_cache[key]
+        folded = self.org_by_norm.get(_place_key(name))
+        if folded:
+            self._aff_cache[key] = folded
+            return folded
         if key in self.orgs:
             self._aff_cache[key] = self.orgs[key]
             return self.orgs[key]
@@ -469,8 +502,20 @@ class Index:
             return best_id
         oid = node_id("org", name)
         self.orgs[key] = oid
+        self.org_by_norm.setdefault(_place_key(name), oid)
         self._aff_cache[key] = oid
         return oid
+
+    def lab_for(self, org: str, label: str) -> str:
+        key = _place_key(label)
+        found = self.labs_by_org.get((org, key))
+        if found:
+            return found
+        if key.endswith(" sigchi"):
+            found = self.labs_by_org.get((org, key[: -len(" sigchi")].strip()))
+            if found:
+                return found
+        return ""
 
 
 def _insert_node(conn, node: Node) -> None:
@@ -541,7 +586,7 @@ def place(conn, index: Index, person_name: str, aff: dict | None) -> str:
                     },
                 ),
             )
-        lab_id = node_id("lab", aff["lab"], aff["org"])
+        lab_id = index.lab_for(org, aff["lab"]) or node_id("lab", aff["lab"], aff["org"])
         if lab_id not in index.labs:
             _insert_node(
                 conn,
@@ -561,6 +606,7 @@ def place(conn, index: Index, person_name: str, aff: dict | None) -> str:
                 ),
             )
             index.labs.add(lab_id)
+            index.labs_by_org[(org, _place_key(aff["lab"]))] = lab_id
             _edge(conn, lab_id, org, EdgeType.PART_OF)
     if person not in index.people:
         _insert_node(
