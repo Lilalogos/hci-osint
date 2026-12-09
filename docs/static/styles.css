@@ -50,7 +50,7 @@ body { display: flex; flex-direction: column; }
   text-transform: uppercase; color: var(--muted); font-weight: 650;
 }
 .finder-item {
-  display: flex; gap: 0.55rem; align-items: baseline; width: 100%; text-align: left;
+  display: flex; gap: 0.55rem; align-items: center; width: 100%; text-align: left;
   background: transparent; border: 0; color: var(--text); cursor: pointer;
   padding: 0.38rem 0.5rem; border-radius: 6px; font-size: 0.92rem;
 }
@@ -153,7 +153,7 @@ main { flex: 1; min-height: 0; }
 .topic-stats { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.8rem; }
 .topic-block { margin: 1rem 0 1.3rem; }
 .topic-block h3 { margin: 0 0 0.4rem; font-size: 0.95rem; }
-.topic-row { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.18rem 0; }
+.topic-row { display: flex; gap: 0.5rem; align-items: center; padding: 0.18rem 0; }
 .topic-row a { color: var(--text); }
 .elsewhere {
   color: var(--warn); font-size: 0.72rem; border: 1px solid var(--warn);
@@ -457,8 +457,9 @@ input, select {
 .feed-card h3 { margin: 0.25rem 0; font-size: 1rem; font-weight: 600; }
 .feed-card a { color: var(--accent); text-decoration: none; }
 .feed-card .labs button {
+  display: inline-flex; align-items: center;
   background: #1a2736; border: 1px solid var(--border); color: var(--accent2);
-  border-radius: 999px; padding: 0.1rem 0.55rem; font-size: 0.75rem; cursor: pointer; margin: 0.15rem 0.15rem 0 0;
+  border-radius: 999px; padding: 0.1rem 0.45rem 0.1rem 0.2rem; font-size: 0.75rem; cursor: pointer; margin: 0.15rem 0.15rem 0 0;
 }
 .badge {
   display: inline-block; padding: 0.05rem 0.4rem; border-radius: 4px; font-size: 0.7rem;
@@ -579,6 +580,49 @@ td a { color: var(--accent); }
 .osint-glossary-list .gloss-desc { color: var(--muted); }
 #osintTable th .help-hint { margin-left: 0.25rem; }
 #osintTable td .help-hint { margin-left: 0.3rem; }
+
+.mark {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; margin-right: 0.45rem; flex: none; overflow: hidden;
+  border-radius: 8px; background: #1e3a5f; color: #f8fafc;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1;
+}
+.mark.person { border-radius: 50%; background: #166534; }
+.mark.lab { border-radius: 50%; background: #1d4ed8; }
+.mark.org { background: #6d28d9; }
+.mark.journal { background: #0f766e; }
+.mark.topic { background: #9a3412; }
+.mark.tiny { width: 16px; height: 16px; margin-right: 0.28rem; font-size: 0.48rem; border-radius: 4px; }
+.mark.tiny.lab, .mark.tiny.person { border-radius: 50%; }
+.mark.node-mark {
+  width: 72px; height: 72px; margin: 0.2rem 0 0.6rem; font-size: 1.35rem;
+}
+.mark img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; background: #f8fafc;
+}
+.mark.org img, .mark.lab img, .mark.journal img { object-fit: contain; padding: 3px; }
+.map-pin { background: transparent; border: 0; }
+.map-pin .mark { margin: 0; }
+.boot {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(15, 20, 25, 0.94);
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+.boot.boot-done { opacity: 0; visibility: hidden; pointer-events: none; }
+.boot-panel { text-align: center; }
+.boot-orb {
+  width: 54px; height: 54px; margin: 0 auto 0.9rem; border-radius: 50%;
+  border: 2px solid #243041; border-top-color: var(--accent2);
+  animation: boot-spin 0.8s linear infinite;
+}
+.boot-title { margin: 0; font-weight: 700; letter-spacing: 0.04em; color: var(--accent2); }
+.boot-text { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.92rem; }
+@keyframes boot-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .boot-orb { animation: none; border-color: var(--accent2); }
+}
 
 @media (max-width: 860px) {
   #tab-graph.active { flex-direction: column; }

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HCI OSINT</title>
-  <link rel="stylesheet" href="static/styles.css?v=hci6" />
+  <link rel="stylesheet" href="static/styles.css?v=hci7" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/layout-base/layout-base.js"></script>
@@ -13,6 +13,13 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
+  <div id="boot" class="boot" role="status" aria-live="polite" aria-busy="true">
+    <div class="boot-panel">
+      <div class="boot-orb" aria-hidden="true"></div>
+      <p class="boot-title">HCI OSINT</p>
+      <p class="boot-text">Собираем паутину…</p>
+    </div>
+  </div>
   <header class="top">
     <div class="brand">HCI OSINT</div>
     <nav class="tabs" id="tabs">
@@ -384,6 +391,6 @@
   </div>
 
   <script src="static/pages-api.js"></script>
-  <script src="static/app.js?v=hci6"></script>
+  <script src="static/app.js?v=hci7"></script>
 </body>
 </html>

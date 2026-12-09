@@ -356,6 +356,16 @@ function initCy() {
         },
       },
       {
+        selector: 'node[mark != ""]',
+        style: {
+          "background-image": "data(mark)",
+          "background-fit": "contain",
+          "background-clip": "node",
+          "background-width": "62%",
+          "background-height": "62%",
+        },
+      },
+      {
         selector: 'node[photo != ""]',
         style: {
           width: 28,
@@ -823,8 +833,14 @@ function toElements(payload) {
       color: COLORS[n.type] || "#94a3b8",
       ...n.data,
     };
-    if (photo) data.photo = photo;
-    else delete data.photo;
+    if (photo) {
+      data.photo = photo;
+      delete data.mark;
+    } else {
+      delete data.photo;
+      if (n.type === "Organization" || n.type === "Lab") data.mark = monogramUri(n.label);
+      else delete data.mark;
+    }
     const element = { data };
     if (Number.isFinite(n.data?.x) && Number.isFinite(n.data?.y)) {
       element.position = { x: n.data.x, y: n.data.y };
@@ -1044,6 +1060,8 @@ async function loadGraph() {
   } catch (err) {
     if (st) st.textContent = "Не удалось загрузить граф";
     console.warn("loadGraph", err);
+  } finally {
+    finishBoot();
   }
 }
 
@@ -1091,8 +1109,9 @@ function renderLabsList(items) {
     const status = n.data?.site_status
       ? ` <span class="badge">${escapeHtml(n.data.site_status)}</span>`
       : "";
+    const face = faceHtml(n.label, n.data?.photo || photoById[n.id] || "", "lab");
     tr.innerHTML = `
-      <td><a href="#" data-id="${n.id}">${escapeHtml(n.label)}</a>${status}</td>
+      <td><span class="who">${face}<a href="#" data-id="${n.id}">${escapeHtml(n.label)}</a>${status}</span></td>
       <td>${escapeHtml(n.data?.organization || "")}</td>
       <td>${escapeHtml(n.data?.country || "")}</td>
       <td>${escapeHtml(n.data?.city || "")}</td>
@@ -1156,16 +1175,12 @@ async function showNode(id) {
   props.innerHTML = "";
   const photoUrl = (n.data && n.data.photo) || photoById[n.id] || "";
   const panel = $("#nodePanel");
-  const oldAvatar = panel && panel.querySelector(".node-avatar");
+  const oldAvatar = panel && panel.querySelector(".node-avatar, .mark.node-mark");
   if (oldAvatar) oldAvatar.remove();
-  if (photoUrl && props) {
-    const img = document.createElement("img");
-    img.className = n.type === "Individual" ? "node-avatar" : "node-avatar logo";
-    img.alt = n.label || "";
-    img.src = photoUrl;
-    img.referrerPolicy = "no-referrer";
-    img.onerror = () => img.remove();
-    props.before(img);
+  if (props) {
+    const holder = document.createElement("div");
+    holder.innerHTML = faceHtml(n.label || "", photoUrl, entityKind(n.type), "node-mark");
+    if (holder.firstElementChild) props.before(holder.firstElementChild);
   }
   if (n.data?.primary_tag) {
     const row = document.createElement("div");
@@ -1562,6 +1577,51 @@ async function openPublicationsModal(nodeId, label, years = 5) {
   }
 }
 
+function entityKind(type) {
+  if (type === "Organization") return "org";
+  if (type === "Lab") return "lab";
+  if (type === "Individual") return "person";
+  return "";
+}
+
+function initials(name) {
+  const words = String(name || "")
+    .replace(/&#\w+;/g, " ")
+    .split(/[^0-9A-Za-z\u0400-\u04FF]+/)
+    .filter((word) => word && !/^(of|the|and|de|di|und|for|для|и)$/i.test(word));
+  if (!words.length) return "•";
+  const second = words.length > 1 ? words[1][0] : words[0][1] || "";
+  return (words[0][0] + second).toUpperCase();
+}
+
+const markUris = new Map();
+function monogramUri(name) {
+  const letters = initials(name).replace(/[&<>"']/g, "");
+  const cached = markUris.get(letters);
+  if (cached) return cached;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><text x="32" y="42" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="26" font-weight="700" fill="#ffffff">${letters}</text></svg>`;
+  const uri = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+  markUris.set(letters, uri);
+  return uri;
+}
+
+function faceHtml(name, photo, kind, size) {
+  const letters = escapeHtml(initials(name));
+  const cls = ["mark", kind || "", size || ""].filter(Boolean).join(" ");
+  const img = photo
+    ? `<img alt="" src="${escapeHtml(photo)}" referrerpolicy="no-referrer" onerror="this.remove()" />`
+    : "";
+  return `<span class="${cls}" aria-hidden="true">${letters}${img}</span>`;
+}
+
+function finishBoot() {
+  const el = document.getElementById("boot");
+  if (!el || el.classList.contains("boot-done")) return;
+  el.classList.add("boot-done");
+  el.setAttribute("aria-busy", "false");
+  setTimeout(() => el.remove(), 400);
+}
+
 function escapeHtml(s) {
   return String(s || "")
     .replace(/&/g, "&amp;")
@@ -1599,15 +1659,18 @@ function suggestButton(item) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "finder-item";
+  const kind = item.kind === "topic" ? "topic" : item.kind === "pub" ? "journal" : entityKind(item.type);
+  const title = item.label || item.title || item.ru || "";
+  const face = faceHtml(title, (item.id && photoById[item.id]) || "", kind, "tiny");
   if (item.kind === "topic") {
-    btn.innerHTML = `<span>${escapeHtml(item.ru)}</span><small>${escapeHtml(item.en)}</small>`;
+    btn.innerHTML = `${face}<span>${escapeHtml(item.ru)}</span><small>${escapeHtml(item.en)}</small>`;
     btn.onclick = () => {
       closeSuggest();
       openTopic(item.id);
     };
   } else if (item.kind === "pub") {
     const year = item.published ? item.published.slice(0, 4) : "";
-    btn.innerHTML = `<span>${escapeHtml(item.title)}</span><small>${escapeHtml([item.authors, year].filter(Boolean).join(" · "))}</small>`;
+    btn.innerHTML = `${face}<span>${escapeHtml(item.title)}</span><small>${escapeHtml([item.authors, year].filter(Boolean).join(" · "))}</small>`;
     btn.onclick = () => {
       closeSuggest();
       if (item.url) window.open(item.url, "_blank", "noopener");
@@ -1615,7 +1678,7 @@ function suggestButton(item) {
   } else {
     const extra = item.name_ru && item.name_ru !== item.label ? item.name_ru : item.organization || item.country || "";
     const kind = item.sighci ? "лауреат" : item.type === "Individual" ? "человек" : item.type === "Lab" ? "лаборатория" : "организация";
-    btn.innerHTML = `<span>${escapeHtml(item.label)}</span><small>${escapeHtml(extra ? extra + " · " + kind : kind)}</small>`;
+    btn.innerHTML = `${face}<span>${escapeHtml(item.label)}</span><small>${escapeHtml(extra ? extra + " · " + kind : kind)}</small>`;
     btn.onclick = () => {
       closeSuggest();
       focusNode(item.id);
@@ -1852,12 +1915,15 @@ async function loadMap() {
   const bounds = [];
   (data.items || []).forEach((lab) => {
     if (lab.lat == null || lab.lon == null) return;
-    const m = L.circleMarker([lab.lat, lab.lon], {
-      radius: 5,
-      color: "#1d4ed8",
-      fillColor: "#38bdf8",
-      fillOpacity: 0.8,
-      weight: 1,
+    const photo = photoById[lab.id] || lab.data?.photo || "";
+    const m = L.marker([lab.lat, lab.lon], {
+      icon: L.divIcon({
+        className: "map-pin",
+        html: faceHtml(lab.label, photo, "lab", "tiny"),
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+        popupAnchor: [0, -10],
+      }),
     });
     const site = lab.data?.website
       ? `<br/><a href="${lab.data.website}" target="_blank" rel="noopener">сайт</a>`
@@ -1930,7 +1996,10 @@ function renderFeedCard(p) {
   const card = document.createElement("article");
   card.className = "feed-card";
   const labs = (p.labs || [])
-    .map((l) => `<button data-lab="${l.id}">${escapeHtml(l.label)}</button>`)
+    .map(
+      (l) =>
+        `<button data-lab="${l.id}">${faceHtml(l.label, photoById[l.id] || "", "lab", "tiny")}${escapeHtml(l.label)}</button>`
+    )
     .join("");
   const badgeNew = p.is_new ? '<span class="badge new">новое</span>' : "";
   const abstract = p.abstract || (p.data && (p.data.abstract || p.data.summary)) || "";
@@ -2045,7 +2114,7 @@ async function loadSites() {
         ? "dead"
         : "warn";
     tr.innerHTML = `
-      <td><a href="#" data-id="${r.id}">${escapeHtml(r.label)}</a></td>
+      <td><span class="who">${faceHtml(r.label, photoById[r.id] || "", "lab")}<a href="#" data-id="${r.id}">${escapeHtml(r.label)}</a></span></td>
       <td>${escapeHtml(r.country || "")}</td>
       <td><span class="badge ${badge}">${escapeHtml(r.site_status)}</span></td>
       <td><a href="${r.website}" target="_blank">${escapeHtml(r.website || "")}</a></td>
@@ -2077,10 +2146,7 @@ function renderLeaders() {
     const oa = r.openalex_id
       ? `<a href="${r.openalex_id}" target="_blank">${r.openalex_id.split("/").pop()}</a>`
       : r.status || "—";
-    const photo = r.photo || photoById[r.id] || "";
-    const face = photo
-      ? `<img class="avatar" alt="" src="${escapeHtml(photo)}" referrerpolicy="no-referrer" onerror="this.remove()" />`
-      : "";
+    const face = faceHtml(r.label, r.photo || photoById[r.id] || "", "person");
     tr.innerHTML = `
       <td><span class="who">${face}<a href="#" data-id="${r.id}">${escapeHtml(r.label)}</a></span></td>
       <td>${oa}</td>
@@ -2148,7 +2214,10 @@ async function loadPhotos() {
     cy.batch(() => {
       cy.nodes().forEach((n) => {
         const url = photoById[n.id()];
-        if (url) n.data("photo", url);
+        if (url) {
+          n.data("photo", url);
+          n.removeData("mark");
+        }
       });
     });
   }
@@ -2248,19 +2317,17 @@ function showTopic(id) {
   const elsewhere = (item.authors || []).filter((person) => person.elsewhere).length;
   const labRows = (item.labs || [])
     .map(
-      (lab) => `<div class="topic-row"><span class="topic-num">${lab.n}</span><a href="#" data-node="${lab.id}">${escapeHtml(lab.label)}</a><span class="muted">${escapeHtml(lab.organization || lab.country || "")}</span></div>`
+      (lab) => `<div class="topic-row"><span class="topic-num">${lab.n}</span><span class="who">${faceHtml(lab.label, photoById[lab.id] || "", "lab")}<a href="#" data-node="${lab.id}">${escapeHtml(lab.label)}</a></span><span class="muted">${escapeHtml(lab.organization || lab.country || "")}</span></div>`
     )
     .join("");
   const orgRows = (item.organizations || [])
     .map(
-      (org) => `<div class="topic-row"><span>${escapeHtml(org.name)}</span><span class="topic-meta">${org.labs}</span></div>`
+      (org) => `<div class="topic-row"><span class="who">${faceHtml(org.name, "", "org")}<span>${escapeHtml(org.name)}</span></span><span class="topic-meta">${org.labs}</span></div>`
     )
     .join("");
   const authorRows = (item.authors || [])
     .map((person) => {
-      const face = person.photo
-        ? `<img class="avatar" alt="" src="${escapeHtml(person.photo)}" referrerpolicy="no-referrer" onerror="this.remove()" />`
-        : "";
+      const face = faceHtml(person.label, person.photo || photoById[person.id] || "", "person");
       const badge = person.elsewhere ? `<span class="elsewhere">другая лаборатория</span>` : "";
       const lab = person.lab
         ? `<a href="#" data-node="${person.lab_id}">${escapeHtml(person.lab)}</a>`
@@ -2789,7 +2856,7 @@ function renderJournals() {
       const n = row.hci_works == null ? "" : ` (${row.hci_works})`;
       return `<tr>
         <td class="num">${row.rank}</td>
-        <td><a href="${href}" target="_blank" rel="noopener">${escapeHtml(row.title)}</a></td>
+        <td><span class="who">${faceHtml(row.title, "", "journal")}<a href="${href}" target="_blank" rel="noopener">${escapeHtml(row.title)}</a></span></td>
         <td>${escapeHtml(JOURNAL_TYPES[row.type] || row.type)}</td>
         <td class="num">${sjr}</td>
         <td>${qart}</td>
@@ -2956,3 +3023,4 @@ Promise.all([loadCountries(), loadTopics()]).then(() => {
 });
 connectEvents();
 preloadSections();
+setTimeout(finishBoot, 20000);

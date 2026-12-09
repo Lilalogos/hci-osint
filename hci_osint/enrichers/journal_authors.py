@@ -318,7 +318,12 @@ def _university_name(text: str) -> str:
 
 
 def _prepare(raw: str) -> str:
-    text = re.sub(r"\s{2,}", ", ", raw.strip())
+    text = re.sub(
+        r"\b(Institute|University|College|School|Department|Faculty|Laboratory|Centre|Center|Academy)of\b",
+        r"\1 of",
+        raw.strip(),
+    )
+    text = re.sub(r"\s{2,}", ", ", text)
     text = re.sub(r"\b\d{4,6}\b", " ", text)
     text = re.sub(r"\s+", " ", text).strip(" ,")
     tail = _COUNTRY_TAIL.search(text)
