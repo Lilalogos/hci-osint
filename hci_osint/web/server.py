@@ -1206,6 +1206,13 @@ def create_app(store: Store) -> FastAPI:
 
         return load_books()
 
+    @app.get("/api/arxiv")
+    def arxiv():
+        path = Path(__file__).resolve().parents[2] / "docs" / "data" / "arxiv-2026.json"
+        if not path.exists():
+            return {"count": 0, "year": 2026, "topics": [], "papers": []}
+        return json.loads(path.read_text(encoding="utf-8"))
+
     @app.get("/api/journals")
     def journals():
         path = Path(__file__).resolve().parents[2] / "docs" / "data" / "journals.json"

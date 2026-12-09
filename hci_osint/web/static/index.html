@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HCI OSINT</title>
-  <link rel="stylesheet" href="/static/styles.css?v=hci9" />
+  <link rel="stylesheet" href="/static/styles.css?v=hci10" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/layout-base/layout-base.js"></script>
@@ -27,6 +27,7 @@
       <button data-tab="topics">Темы</button>
       <button data-tab="shelf">Полка</button>
       <button data-tab="journals">Журналы</button>
+      <button data-tab="arxiv">arXiv</button>
       <button data-tab="map">Карта</button>
       <button data-tab="feed">Лента</button>
       <button data-tab="sites">Сайты</button>
@@ -206,6 +207,17 @@
       <div class="table-wrap"><table id="journalsTable"><thead>
         <tr><th class="num">№</th><th>Название</th><th>Тип</th><th class="num">SJR</th><th>Квартиль</th><th class="num">H</th><th class="num">Документы, 2025</th><th class="num">Цитирования, 3 года</th><th class="num">Цит. / док., 2 года</th><th>HCI</th></tr>
       </thead><tbody><tr><td colspan="10" class="muted">Загрузка списка…</td></tr></tbody></table></div>
+    </section>
+
+    <!-- ARXIV -->
+    <section id="tab-arxiv" class="tab">
+      <div class="toolbar">
+        <input id="arxivQ" type="search" placeholder="название, перевод, автор, тема или слова из аннотации…" aria-label="Поиск по arXiv" />
+        <span class="muted" id="arxivCount"></span>
+      </div>
+      <p class="leaders-sub" id="arxivLead">Статьи рубрики cs.HC, объявленные на arXiv в 2026 году. Под названием — перевод на русский, ниже аннотация и её перевод.</p>
+      <div class="ax-topics" id="arxivTopics"></div>
+      <div class="ax-list" id="arxivList"><p class="muted">Загрузка статей…</p></div>
     </section>
 
     <!-- MAP -->
@@ -390,6 +402,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=hci9"></script>
+  <script src="/static/app.js?v=hci10"></script>
 </body>
 </html>

@@ -272,6 +272,7 @@ $$("#tabs button").forEach((btn) => {
     if (btn.dataset.tab === "topics") loadTopicLibrary();
     if (btn.dataset.tab === "shelf") loadShelf();
     if (btn.dataset.tab === "journals") loadJournals();
+    if (btn.dataset.tab === "arxiv") loadArxiv();
     if (btn.dataset.tab === "summary") loadSummary();
     if (btn.dataset.tab === "feed" && !$("#feedList").children.length) loadFeed(true);
     if (btn.dataset.tab === "osint") loadOsint();
@@ -2929,6 +2930,191 @@ $("#journalQ") && $("#journalQ").addEventListener("input", () => journalRows && 
 $("#journalQart") && $("#journalQart").addEventListener("change", () => journalRows && renderJournals());
 $("#journalType") && $("#journalType").addEventListener("change", () => journalRows && renderJournals());
 
+const ARXIV_MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+let arxivPayload = null;
+let arxivLoading = null;
+let arxivTopic = "";
+const arxivShown = {};
+
+function ruDate(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  if (!match) return iso || "";
+  return `${Number(match[3])} ${ARXIV_MONTHS[Number(match[2]) - 1]} ${match[1]}`;
+}
+
+function foldSearch(value) {
+  return (value || "").toLowerCase().replace(/ё/g, "е");
+}
+
+async function loadArxiv() {
+  if (!arxivPayload) {
+    const count = $("#arxivCount");
+    if (count && !arxivLoading) count.textContent = "загрузка…";
+    if (!arxivLoading) {
+      arxivLoading = fetch("/api/arxiv")
+        .then((response) => response.json())
+        .catch(() => ({ count: 0, topics: [], papers: [] }));
+    }
+    const data = await arxivLoading;
+    if (!(data.papers || []).length) {
+      arxivLoading = null;
+      arxivPayload = { count: 0, topics: [], papers: [] };
+      renderArxiv();
+      arxivPayload = null;
+      return;
+    }
+    const labelById = Object.fromEntries((data.topics || []).map((topic) => [topic.id, topic.label]));
+    (data.papers || []).forEach((paper) => {
+      paper._hay = foldSearch(
+        [
+          paper.title,
+          paper.title_ru,
+          paper.abstract,
+          paper.abstract_ru,
+          (paper.authors || []).join(" "),
+          (paper.subjects || []).map((subject) => `${subject.code} ${subject.name}`).join(" "),
+          (paper.topics || []).map((tag) => `${tag} ${labelById[tag] || ""}`).join(" "),
+        ].join("\n")
+      );
+    });
+    arxivPayload = data;
+  }
+  renderArxiv();
+}
+
+function arxivMatches(paper, query, topic) {
+  if (topic === "Other" && (paper.topics || []).length) return false;
+  if (topic && topic !== "Other" && !(paper.topics || []).includes(topic)) return false;
+  if (query && !paper._hay.includes(query)) return false;
+  return true;
+}
+
+function arxivCard(paper) {
+  const authors = paper.authors || [];
+  const shownAuthors = authors.slice(0, 8).join(", ");
+  const extra = authors.length > 8 ? ` и ещё ${authors.length - 8}` : "";
+  const subjects = (paper.subjects || [])
+    .map((subject) => `${escapeHtml(subject.name)} (${escapeHtml(subject.code)})`)
+    .join(" · ");
+  const pills = (paper.topics || [])
+    .map((tag) => {
+      const topic = (arxivPayload.topics || []).find((item) => item.id === tag);
+      return `<span>${escapeHtml(topic ? topic.label : tag)}</span>`;
+    })
+    .join("");
+  const translation = paper.title_ru
+    ? `<div class="ax-ru">${escapeHtml(paper.title_ru)}</div>`
+    : "";
+  const abstract = paper.abstract
+    ? `<p class="ax-abs"><span class="ax-label">Аннотация</span>${escapeHtml(paper.abstract)}</p>`
+    : "";
+  const abstractRu = paper.abstract_ru
+    ? `<p class="ax-abs-ru"><span class="ax-label">Перевод аннотации</span>${escapeHtml(paper.abstract_ru)}</p>`
+    : "";
+  return `<article class="ax-card">
+    <a class="ax-title" href="${escapeHtml(paper.url)}" target="_blank" rel="noopener">${escapeHtml(paper.title)}</a>
+    ${translation}
+    <div class="ax-meta">${escapeHtml(ruDate(paper.published))}${shownAuthors ? ` · ${escapeHtml(shownAuthors + extra)}` : ""}${subjects ? ` · ${subjects}` : ""} · <a href="${escapeHtml(paper.pdf)}" target="_blank" rel="noopener">pdf</a></div>
+    ${pills ? `<div class="ax-pills">${pills}</div>` : ""}
+    ${abstract}
+    ${abstractRu}
+  </article>`;
+}
+
+function renderArxiv() {
+  const list = $("#arxivList");
+  const count = $("#arxivCount");
+  const topicsBox = $("#arxivTopics");
+  if (!list || !arxivPayload) return;
+  const papers = arxivPayload.papers || [];
+  const topics = arxivPayload.topics || [];
+  const query = foldSearch(($("#arxivQ")?.value || "").trim());
+  if (topicsBox) {
+    topicsBox.innerHTML = [`<button type="button" data-topic="" class="${arxivTopic ? "" : "active"}">Все темы <span class="n">${papers.length}</span></button>`]
+      .concat(
+        topics.map(
+          (topic) =>
+            `<button type="button" data-topic="${escapeHtml(topic.id)}" class="${arxivTopic === topic.id ? "active" : ""}">${escapeHtml(topic.label)} <span class="n">${topic.n}</span></button>`
+        )
+      )
+      .join("");
+  }
+  const matched = papers.filter((paper) => arxivMatches(paper, query, arxivTopic));
+  if (count) {
+    const noun = papers.length === matched.length ? `${papers.length} статей` : `${matched.length} из ${papers.length}`;
+    count.textContent = noun;
+  }
+  const lead = $("#arxivLead");
+  if (lead && papers.length) {
+    lead.innerHTML = `Все ${papers.length} статей рубрики cs.HC, объявленных на arXiv в 2026 году. Под названием — перевод на русский, ниже аннотация и её перевод. Одна статья может входить в несколько тем. Источник: <a href="https://arxiv.org/list/cs.HC/2026" target="_blank" rel="noopener">arxiv.org/list/cs.HC/2026</a>.`;
+  }
+  if (!papers.length) {
+    list.innerHTML = `<p class="muted">Список cs.HC за 2026 год ещё собирается.</p>`;
+    return;
+  }
+  if (!matched.length) {
+    list.innerHTML = `<p class="muted">Ничего не нашлось.</p>`;
+    return;
+  }
+  const grouped = !query && !arxivTopic;
+  if (!grouped) {
+    const key = arxivTopic || "all";
+    const limit = arxivShown[key] || 30;
+    const slice = matched.slice(0, limit);
+    const topic = topics.find((item) => item.id === arxivTopic);
+    const heading = topic ? `<h2>${escapeHtml(topic.label)}<span class="n">${matched.length}</span></h2>` : "";
+    const more = matched.length > slice.length
+      ? `<button type="button" class="ax-more" data-more="${escapeHtml(key)}">ещё ${Math.min(30, matched.length - slice.length)}</button>`
+      : "";
+    list.innerHTML = `<div class="ax-section">${heading}${slice.map(arxivCard).join("")}${more}</div>`;
+    return;
+  }
+  const sections = topics
+    .map((topic) => {
+      const rows = papers.filter((paper) => arxivMatches(paper, "", topic.id));
+      const limit = arxivShown[topic.id] || 8;
+      const slice = rows.slice(0, limit);
+      if (!slice.length) return "";
+      const more = rows.length > slice.length
+        ? `<button type="button" class="ax-more" data-more="${escapeHtml(topic.id)}">ещё ${Math.min(20, rows.length - slice.length)} в этой теме</button>`
+        : "";
+      return `<section class="ax-section"><h2>${escapeHtml(topic.label)}<span class="n">${rows.length}</span></h2>${slice.map(arxivCard).join("")}${more}</section>`;
+    })
+    .join("");
+  list.innerHTML = sections;
+}
+
+let arxivSearchTimer = 0;
+$("#arxivQ")?.addEventListener("input", () => {
+  if (!arxivPayload) return;
+  clearTimeout(arxivSearchTimer);
+  arxivSearchTimer = setTimeout(() => {
+    arxivShown.all = 30;
+    renderArxiv();
+  }, 160);
+});
+$("#arxivTopics")?.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button || !arxivPayload) return;
+  arxivTopic = button.dataset.topic || "";
+  const list = $("#arxivList");
+  if (list) list.scrollTop = 0;
+  renderArxiv();
+});
+$("#arxivList")?.addEventListener("click", (event) => {
+  const button = event.target.closest(".ax-more");
+  if (!button) return;
+  const key = button.dataset.more || "all";
+  const grouped = key !== "all" && !arxivTopic && !($("#arxivQ")?.value || "").trim();
+  const step = grouped ? 20 : 30;
+  const base = grouped ? 8 : 30;
+  arxivShown[key] = (arxivShown[key] || base) + step;
+  const top = $("#arxivList")?.scrollTop || 0;
+  renderArxiv();
+  const list = $("#arxivList");
+  if (list) list.scrollTop = top;
+});
+
 async function refreshData() {
   const btn = $("#refreshBtn");
   if (btn) btn.disabled = true;
@@ -2952,6 +3138,7 @@ function reloadActiveTab() {
   else if (tab === "map") loadMap();
   else if (tab === "shelf") loadShelf();
   else if (tab === "journals") loadJournals();
+  else if (tab === "arxiv") loadArxiv();
   loadSummary();
 }
 
