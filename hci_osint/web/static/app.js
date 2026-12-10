@@ -1736,6 +1736,14 @@ function finishBoot() {
   el.classList.add("boot-done");
   el.setAttribute("aria-busy", "false");
   setTimeout(() => el.remove(), 400);
+  warmMap();
+}
+
+function warmMap() {
+  whenIdle(() => {
+    ensureLeaflet().catch(() => {});
+    prefetchMap().catch(() => {});
+  });
 }
 
 function escapeHtml(s) {
@@ -1977,7 +1985,8 @@ async function ensureMap() {
   if (el.clientHeight < 40) {
     el.style.minHeight = "70vh";
   }
-  labMap = L.map(el, { worldCopyJump: true, preferCanvas: true }).setView([20, 10], 2);
+  if (!mapCanvas) mapCanvas = L.canvas({ padding: 0.5 });
+  labMap = L.map(el, { worldCopyJump: true, preferCanvas: true, renderer: mapCanvas }).setView([20, 10], 2);
   // OSM tiles — no API key (Carto dark_all now requires a key)
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -1989,6 +1998,8 @@ async function ensureMap() {
 }
 
 let mapDataPromise = null;
+let mapCanvas = null;
+let mapDrawToken = 0;
 
 function prefetchMap() {
   if (mapDataPromise) return mapDataPromise;
@@ -2033,38 +2044,42 @@ async function loadMap() {
     if (st) st.textContent = `ошибка API карты: ${err.message || err}`;
     return;
   }
+  const token = ++mapDrawToken;
   labMapLayer.clearLayers();
+  const items = (data.items || []).filter((lab) => lab.lat != null && lab.lon != null);
   const bounds = [];
-  (data.items || []).forEach((lab) => {
-    if (lab.lat == null || lab.lon == null) return;
+  const markers = [];
+  items.forEach((lab) => {
     const photo = photoById[lab.id] || lab.data?.photo || "";
-    const m = L.marker([lab.lat, lab.lon], {
-      icon: L.divIcon({
-        className: "map-pin",
-        html: faceHtml(lab.label, photo, "lab", "tiny"),
-        iconSize: [18, 18],
-        iconAnchor: [9, 9],
-        popupAnchor: [0, -10],
-      }),
+    const marker = L.circleMarker([lab.lat, lab.lon], {
+      renderer: mapCanvas,
+      radius: 4,
+      weight: 1,
+      color: "#0f3d4a",
+      fillColor: "#2dd4bf",
+      fillOpacity: 0.92,
     });
     const site = lab.data?.website
-      ? `<br/><a href="${lab.data.website}" target="_blank" rel="noopener">сайт</a>`
+      ? `<br/><a href="${escapeHtml(lab.data.website)}" target="_blank" rel="noopener">сайт</a>`
       : "";
-    m.bindPopup(
-      `<strong>${escapeHtml(lab.label)}</strong><br/>` +
+    marker.bindPopup(
+      `<div class="map-pop">${faceHtml(lab.label, photo, "lab", "tiny")}` +
+        `<strong>${escapeHtml(lab.label)}</strong><br/>` +
         `${escapeHtml(lab.data?.organization || "")}<br/>` +
         `${escapeHtml(lab.data?.city || "")}, ${escapeHtml(lab.data?.country || "")}` +
         site +
-        `<br/><button type="button" class="map-open" data-id="${lab.id}">Открыть в графе</button>`
+        `<br/><button type="button" class="map-open" data-id="${lab.id}">Открыть в графе</button></div>`
     );
-    m.on("popupopen", (e) => {
-      const root = e.popup.getElement();
+    marker.on("popupopen", (event) => {
+      const root = event.popup.getElement();
       const btn = root && root.querySelector(".map-open");
       if (btn) btn.onclick = () => focusNode(lab.id);
     });
-    labMapLayer.addLayer(m);
+    markers.push(marker);
     bounds.push([lab.lat, lab.lon]);
   });
+  if (token !== mapDrawToken) return;
+  markers.forEach((marker) => labMapLayer.addLayer(marker));
   if (bounds.length) {
     try {
       labMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 6 });
@@ -3483,4 +3498,5 @@ Promise.all([loadCountries(), loadTopics()]).then(() => {
 });
 connectEvents();
 preloadSections();
+warmMap();
 setTimeout(finishBoot, 20000);
