@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HCI OSINT</title>
-  <link rel="stylesheet" href="/static/styles.css?v=hci11" />
+  <link rel="stylesheet" href="/static/styles.css?v=hci13" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/layout-base/layout-base.js"></script>
@@ -211,6 +211,7 @@
 
     <!-- ARXIV -->
     <section id="tab-arxiv" class="tab">
+      <div class="ax-body" id="arxivBody">
       <div class="toolbar">
         <input id="arxivQ" type="search" placeholder="название, перевод, автор, тема или слова из аннотации…" aria-label="Поиск по arXiv" />
         <input id="arxivTopicQ" type="search" placeholder="фильтр тем…" aria-label="Фильтр тем" />
@@ -219,6 +220,8 @@
       <p class="leaders-sub" id="arxivLead">Статьи рубрики cs.HC, объявленные на arXiv в 2026 году. Под названием — перевод на русский, ниже аннотация и её перевод.</p>
       <div class="ax-topics" id="arxivTopics"></div>
       <div class="ax-list" id="arxivList"><p class="muted">Загрузка статей…</p></div>
+      </div>
+      <div class="ax-rail" id="arxivRail" title="Прокрутка статей"><div class="ax-thumb" id="arxivThumb"></div></div>
     </section>
 
     <!-- MAP -->
@@ -403,6 +406,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=hci11"></script>
+  <script src="/static/app.js?v=hci13"></script>
 </body>
 </html>

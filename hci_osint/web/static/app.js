@@ -2935,6 +2935,7 @@ let arxivPayload = null;
 let arxivLoading = null;
 let arxivTopic = "";
 let arxivPage = 1;
+let arxivTopicsOpen = false;
 const ARXIV_PAGE = 100;
 
 function ruDate(iso) {
@@ -3046,6 +3047,74 @@ function arxivPager(page, pages) {
   return `<div class="ax-pager">${buttons.join("")}</div>`;
 }
 
+function arxivTopicButton(topic, total) {
+  if (!topic) {
+    return `<button type="button" data-topic="" class="${arxivTopic ? "" : "active"}">Все темы <span class="n">${total}</span></button>`;
+  }
+  return `<button type="button" data-topic="${escapeHtml(topic.id)}" data-kind="${escapeHtml(topic.kind || "")}" class="${arxivTopic === topic.id ? "active" : ""}">${escapeHtml(topic.label)} <span class="n">${topic.n}</span></button>`;
+}
+
+function arxivScrollTop() {
+  const body = $("#arxivBody");
+  if (body) body.scrollTop = 0;
+  syncArxivRail();
+}
+
+function syncArxivRail() {
+  const body = $("#arxivBody");
+  const rail = $("#arxivRail");
+  const thumb = $("#arxivThumb");
+  if (!body || !rail || !thumb) return;
+  const max = body.scrollHeight - body.clientHeight;
+  const track = rail.clientHeight;
+  if (track <= 0) return;
+  const thumbH = max <= 0 ? track : Math.max(48, Math.round(track * (body.clientHeight / body.scrollHeight)));
+  const top = max <= 0 ? 0 : (body.scrollTop / max) * (track - thumbH);
+  thumb.style.height = `${thumbH}px`;
+  thumb.style.transform = `translateY(${top}px)`;
+}
+
+let arxivDrag = null;
+$("#arxivBody")?.addEventListener("scroll", syncArxivRail, { passive: true });
+window.addEventListener("resize", syncArxivRail);
+$("#arxivRail")?.addEventListener("pointerdown", (event) => {
+  const body = $("#arxivBody");
+  const rail = $("#arxivRail");
+  const thumb = $("#arxivThumb");
+  if (!body || !rail || !thumb) return;
+  const max = body.scrollHeight - body.clientHeight;
+  const track = rail.clientHeight;
+  const thumbH = thumb.getBoundingClientRect().height;
+  if (event.target !== thumb) {
+    const y = event.clientY - rail.getBoundingClientRect().top;
+    const span = Math.max(1, track - thumbH);
+    body.scrollTop = Math.min(1, Math.max(0, (y - thumbH / 2) / span)) * max;
+  }
+  arxivDrag = { startY: event.clientY, startScroll: body.scrollTop, max, track, thumbH };
+  thumb.classList.add("drag");
+  rail.setPointerCapture(event.pointerId);
+});
+$("#arxivRail")?.addEventListener("pointermove", (event) => {
+  if (!arxivDrag) return;
+  const body = $("#arxivBody");
+  const span = arxivDrag.track - arxivDrag.thumbH;
+  if (!body || span <= 0) return;
+  body.scrollTop = arxivDrag.startScroll + ((event.clientY - arxivDrag.startY) / span) * arxivDrag.max;
+});
+function endArxivDrag(event) {
+  arxivDrag = null;
+  $("#arxivThumb")?.classList.remove("drag");
+  if (event) $("#arxivRail")?.releasePointerCapture?.(event.pointerId);
+}
+$("#arxivRail")?.addEventListener("pointerup", endArxivDrag);
+$("#arxivRail")?.addEventListener("pointercancel", endArxivDrag);
+$("#arxivRail")?.addEventListener("wheel", (event) => {
+  const body = $("#arxivBody");
+  if (!body) return;
+  body.scrollTop += event.deltaY;
+  event.preventDefault();
+}, { passive: false });
+
 function renderArxiv() {
   const list = $("#arxivList");
   const count = $("#arxivCount");
@@ -3056,14 +3125,21 @@ function renderArxiv() {
   const query = foldSearch(($("#arxivQ")?.value || "").trim());
   const topicQuery = foldSearch(($("#arxivTopicQ")?.value || "").trim());
   if (topicsBox) {
-    const chips = [`<button type="button" data-topic="" class="${arxivTopic ? "" : "active"}">Все темы <span class="n">${papers.length}</span></button>`];
-    topics.forEach((topic) => {
+    const visible = topics.filter((topic) => {
       const blob = foldSearch(`${topic.label} ${topic.label_en || ""} ${topic.id}`);
-      if (topicQuery && !blob.includes(topicQuery)) return;
-      chips.push(
-        `<button type="button" data-topic="${escapeHtml(topic.id)}" data-kind="${escapeHtml(topic.kind || "")}" class="${arxivTopic === topic.id ? "active" : ""}">${escapeHtml(topic.label)} <span class="n">${topic.n}</span></button>`
-      );
+      return !topicQuery || blob.includes(topicQuery);
     });
+    const chips = [arxivTopicButton(null, papers.length)];
+    if (arxivTopicsOpen) {
+      chips.push(`<button type="button" class="ax-more" data-topics-toggle>свернуть</button>`);
+      visible.forEach((topic) => chips.push(arxivTopicButton(topic)));
+      topicsBox.classList.add("open");
+    } else {
+      const active = topics.find((topic) => topic.id === arxivTopic);
+      if (active) chips.push(arxivTopicButton(active));
+      chips.push(`<button type="button" class="ax-more" data-topics-toggle>ещё ${visible.length}</button>`);
+      topicsBox.classList.remove("open");
+    }
     topicsBox.innerHTML = chips.join("");
   }
   const matched = papers.filter((paper) => arxivMatches(paper, query, arxivTopic));
@@ -3092,6 +3168,7 @@ function renderArxiv() {
   const heading = topic ? `<h2>${escapeHtml(topic.label)}<span class="n">${matched.length}</span></h2>` : "";
   const pager = arxivPager(arxivPage, pages);
   list.innerHTML = `<div class="ax-section">${heading}${pager}${slice.map(arxivCard).join("")}${pager}</div>`;
+  requestAnimationFrame(syncArxivRail);
 }
 
 let arxivSearchTimer = 0;
@@ -3105,15 +3182,21 @@ $("#arxivQ")?.addEventListener("input", () => {
 });
 $("#arxivTopicQ")?.addEventListener("input", () => {
   if (!arxivPayload) return;
+  if (($("#arxivTopicQ")?.value || "").trim()) arxivTopicsOpen = true;
   renderArxiv();
 });
 $("#arxivTopics")?.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button || !arxivPayload) return;
+  if (button.hasAttribute("data-topics-toggle")) {
+    arxivTopicsOpen = !arxivTopicsOpen;
+    if (arxivTopicsOpen) arxivScrollTop();
+    renderArxiv();
+    return;
+  }
   arxivTopic = button.dataset.topic || "";
   arxivPage = 1;
-  const list = $("#arxivList");
-  if (list) list.scrollTop = 0;
+  arxivScrollTop();
   renderArxiv();
 });
 $("#arxivList")?.addEventListener("click", (event) => {
@@ -3122,8 +3205,7 @@ $("#arxivList")?.addEventListener("click", (event) => {
   const next = Number(button.dataset.page);
   if (!Number.isFinite(next) || next < 1) return;
   arxivPage = next;
-  const list = $("#arxivList");
-  if (list) list.scrollTop = 0;
+  arxivScrollTop();
   renderArxiv();
 });
 
