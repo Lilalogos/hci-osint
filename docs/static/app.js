@@ -2934,7 +2934,8 @@ const ARXIV_MONTHS = ["января", "февраля", "марта", "апре�
 let arxivPayload = null;
 let arxivLoading = null;
 let arxivTopic = "";
-const arxivShown = {};
+let arxivPage = 1;
+const ARXIV_PAGE = 100;
 
 function ruDate(iso) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
@@ -2964,6 +2965,7 @@ async function loadArxiv() {
       return;
     }
     const labelById = Object.fromEntries((data.topics || []).map((topic) => [topic.id, topic.label]));
+    const labelEn = Object.fromEntries((data.topics || []).map((topic) => [topic.id, topic.label_en || ""]));
     (data.papers || []).forEach((paper) => {
       paper._hay = foldSearch(
         [
@@ -2973,7 +2975,8 @@ async function loadArxiv() {
           paper.abstract_ru,
           (paper.authors || []).join(" "),
           (paper.subjects || []).map((subject) => `${subject.code} ${subject.name}`).join(" "),
-          (paper.topics || []).map((tag) => `${tag} ${labelById[tag] || ""}`).join(" "),
+          (paper.keywords || []).join(" "),
+          (paper.topics || []).map((tag) => `${tag} ${labelById[tag] || ""} ${(labelEn[tag] || "")}`).join(" "),
         ].join("\n")
       );
     });
@@ -2983,8 +2986,7 @@ async function loadArxiv() {
 }
 
 function arxivMatches(paper, query, topic) {
-  if (topic === "Other" && (paper.topics || []).length) return false;
-  if (topic && topic !== "Other" && !(paper.topics || []).includes(topic)) return false;
+  if (topic && !(paper.topics || []).includes(topic)) return false;
   if (query && !paper._hay.includes(query)) return false;
   return true;
 }
@@ -2996,12 +2998,19 @@ function arxivCard(paper) {
   const subjects = (paper.subjects || [])
     .map((subject) => `${escapeHtml(subject.name)} (${escapeHtml(subject.code)})`)
     .join(" · ");
+  const topicById = new Map((arxivPayload.topics || []).map((topic) => [topic.id, topic]));
+  const keywordSet = new Set((paper.keywords || []).map((word) => foldSearch(word)));
   const pills = (paper.topics || [])
-    .map((tag) => {
-      const topic = (arxivPayload.topics || []).find((item) => item.id === tag);
-      return `<span>${escapeHtml(topic ? topic.label : tag)}</span>`;
+    .filter((tag) => {
+      const topic = topicById.get(tag);
+      if (!topic || tag === "Other") return false;
+      if (topic.kind === "keyword" && keywordSet.has(foldSearch(topic.label_en || topic.label))) return false;
+      return true;
     })
+    .slice(0, 8)
+    .map((tag) => `<span>${escapeHtml(topicById.get(tag).label)}</span>`)
     .join("");
+  const keywords = (paper.keywords || []).slice(0, 8).map((word) => `<span>${escapeHtml(word)}</span>`).join("");
   const translation = paper.title_ru
     ? `<div class="ax-ru">${escapeHtml(paper.title_ru)}</div>`
     : "";
@@ -3015,10 +3024,26 @@ function arxivCard(paper) {
     <a class="ax-title" href="${escapeHtml(paper.url)}" target="_blank" rel="noopener">${escapeHtml(paper.title)}</a>
     ${translation}
     <div class="ax-meta">${escapeHtml(ruDate(paper.published))}${shownAuthors ? ` · ${escapeHtml(shownAuthors + extra)}` : ""}${subjects ? ` · ${subjects}` : ""} · <a href="${escapeHtml(paper.pdf)}" target="_blank" rel="noopener">pdf</a></div>
+    ${keywords ? `<div class="ax-pills">${keywords}</div>` : ""}
     ${pills ? `<div class="ax-pills">${pills}</div>` : ""}
     ${abstract}
     ${abstractRu}
   </article>`;
+}
+
+function arxivPager(page, pages) {
+  if (pages <= 1) return "";
+  const buttons = [`<button type="button" data-page="${page - 1}" ${page === 1 ? "disabled" : ""}>назад</button>`];
+  const windowStart = Math.max(1, Math.min(page - 3, pages - 6));
+  const windowEnd = Math.min(pages, windowStart + 6);
+  for (let number = windowStart; number <= windowEnd; number += 1) {
+    buttons.push(
+      `<button type="button" data-page="${number}" class="${number === page ? "active" : ""}">${number}</button>`
+    );
+  }
+  buttons.push(`<button type="button" data-page="${page + 1}" ${page === pages ? "disabled" : ""}>дальше</button>`);
+  buttons.push(`<span class="ax-pages">${page} из ${pages}, по ${ARXIV_PAGE}</span>`);
+  return `<div class="ax-pager">${buttons.join("")}</div>`;
 }
 
 function renderArxiv() {
@@ -3029,24 +3054,29 @@ function renderArxiv() {
   const papers = arxivPayload.papers || [];
   const topics = arxivPayload.topics || [];
   const query = foldSearch(($("#arxivQ")?.value || "").trim());
+  const topicQuery = foldSearch(($("#arxivTopicQ")?.value || "").trim());
   if (topicsBox) {
-    topicsBox.innerHTML = [`<button type="button" data-topic="" class="${arxivTopic ? "" : "active"}">Все темы <span class="n">${papers.length}</span></button>`]
-      .concat(
-        topics.map(
-          (topic) =>
-            `<button type="button" data-topic="${escapeHtml(topic.id)}" class="${arxivTopic === topic.id ? "active" : ""}">${escapeHtml(topic.label)} <span class="n">${topic.n}</span></button>`
-        )
-      )
-      .join("");
+    const chips = [`<button type="button" data-topic="" class="${arxivTopic ? "" : "active"}">Все темы <span class="n">${papers.length}</span></button>`];
+    topics.forEach((topic) => {
+      const blob = foldSearch(`${topic.label} ${topic.label_en || ""} ${topic.id}`);
+      if (topicQuery && !blob.includes(topicQuery)) return;
+      chips.push(
+        `<button type="button" data-topic="${escapeHtml(topic.id)}" data-kind="${escapeHtml(topic.kind || "")}" class="${arxivTopic === topic.id ? "active" : ""}">${escapeHtml(topic.label)} <span class="n">${topic.n}</span></button>`
+      );
+    });
+    topicsBox.innerHTML = chips.join("");
   }
   const matched = papers.filter((paper) => arxivMatches(paper, query, arxivTopic));
+  const pages = Math.max(1, Math.ceil(matched.length / ARXIV_PAGE));
+  if (arxivPage > pages) arxivPage = pages;
+  if (arxivPage < 1) arxivPage = 1;
   if (count) {
     const noun = papers.length === matched.length ? `${papers.length} статей` : `${matched.length} из ${papers.length}`;
-    count.textContent = noun;
+    count.textContent = pages > 1 ? `${noun} · стр. ${arxivPage}/${pages}` : noun;
   }
   const lead = $("#arxivLead");
   if (lead && papers.length) {
-    lead.innerHTML = `Все ${papers.length} статей рубрики cs.HC, объявленных на arXiv в 2026 году. Под названием — перевод на русский, ниже аннотация и её перевод. Одна статья может входить в несколько тем. Источник: <a href="https://arxiv.org/list/cs.HC/2026" target="_blank" rel="noopener">arxiv.org/list/cs.HC/2026</a>.`;
+    lead.innerHTML = `Все ${papers.length} статей рубрики cs.HC за 2026 год, по ${ARXIV_PAGE} на странице. Темы — разделы arXiv, ключевые слова статей и области HCI. Под названием — перевод, ниже аннотация и её перевод. Источник: <a href="https://arxiv.org/list/cs.HC/2026" target="_blank" rel="noopener">arxiv.org/list/cs.HC/2026</a>.`;
   }
   if (!papers.length) {
     list.innerHTML = `<p class="muted">Список cs.HC за 2026 год ещё собирается.</p>`;
@@ -3056,32 +3086,12 @@ function renderArxiv() {
     list.innerHTML = `<p class="muted">Ничего не нашлось.</p>`;
     return;
   }
-  const grouped = !query && !arxivTopic;
-  if (!grouped) {
-    const key = arxivTopic || "all";
-    const limit = arxivShown[key] || 30;
-    const slice = matched.slice(0, limit);
-    const topic = topics.find((item) => item.id === arxivTopic);
-    const heading = topic ? `<h2>${escapeHtml(topic.label)}<span class="n">${matched.length}</span></h2>` : "";
-    const more = matched.length > slice.length
-      ? `<button type="button" class="ax-more" data-more="${escapeHtml(key)}">ещё ${Math.min(30, matched.length - slice.length)}</button>`
-      : "";
-    list.innerHTML = `<div class="ax-section">${heading}${slice.map(arxivCard).join("")}${more}</div>`;
-    return;
-  }
-  const sections = topics
-    .map((topic) => {
-      const rows = papers.filter((paper) => arxivMatches(paper, "", topic.id));
-      const limit = arxivShown[topic.id] || 8;
-      const slice = rows.slice(0, limit);
-      if (!slice.length) return "";
-      const more = rows.length > slice.length
-        ? `<button type="button" class="ax-more" data-more="${escapeHtml(topic.id)}">ещё ${Math.min(20, rows.length - slice.length)} в этой теме</button>`
-        : "";
-      return `<section class="ax-section"><h2>${escapeHtml(topic.label)}<span class="n">${rows.length}</span></h2>${slice.map(arxivCard).join("")}${more}</section>`;
-    })
-    .join("");
-  list.innerHTML = sections;
+  const start = (arxivPage - 1) * ARXIV_PAGE;
+  const slice = matched.slice(start, start + ARXIV_PAGE);
+  const topic = topics.find((item) => item.id === arxivTopic);
+  const heading = topic ? `<h2>${escapeHtml(topic.label)}<span class="n">${matched.length}</span></h2>` : "";
+  const pager = arxivPager(arxivPage, pages);
+  list.innerHTML = `<div class="ax-section">${heading}${pager}${slice.map(arxivCard).join("")}${pager}</div>`;
 }
 
 let arxivSearchTimer = 0;
@@ -3089,30 +3099,32 @@ $("#arxivQ")?.addEventListener("input", () => {
   if (!arxivPayload) return;
   clearTimeout(arxivSearchTimer);
   arxivSearchTimer = setTimeout(() => {
-    arxivShown.all = 30;
+    arxivPage = 1;
     renderArxiv();
   }, 160);
+});
+$("#arxivTopicQ")?.addEventListener("input", () => {
+  if (!arxivPayload) return;
+  renderArxiv();
 });
 $("#arxivTopics")?.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button || !arxivPayload) return;
   arxivTopic = button.dataset.topic || "";
+  arxivPage = 1;
   const list = $("#arxivList");
   if (list) list.scrollTop = 0;
   renderArxiv();
 });
 $("#arxivList")?.addEventListener("click", (event) => {
-  const button = event.target.closest(".ax-more");
-  if (!button) return;
-  const key = button.dataset.more || "all";
-  const grouped = key !== "all" && !arxivTopic && !($("#arxivQ")?.value || "").trim();
-  const step = grouped ? 20 : 30;
-  const base = grouped ? 8 : 30;
-  arxivShown[key] = (arxivShown[key] || base) + step;
-  const top = $("#arxivList")?.scrollTop || 0;
-  renderArxiv();
+  const button = event.target.closest("[data-page]");
+  if (!button || button.disabled) return;
+  const next = Number(button.dataset.page);
+  if (!Number.isFinite(next) || next < 1) return;
+  arxivPage = next;
   const list = $("#arxivList");
-  if (list) list.scrollTop = top;
+  if (list) list.scrollTop = 0;
+  renderArxiv();
 });
 
 async function refreshData() {
