@@ -452,8 +452,12 @@ def build(papers: list[dict], keywords: dict[str, list[str]]) -> None:
         "topics": topics,
         "papers": rows,
     }
-    OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"wrote {len(rows)} papers, topics {len(topics)} (hci {len(hci_topics)}, arxiv {len(arxiv_topics)}, keywords {len(keyword_topic_rows)})", flush=True)
+    _fetch.write_bundle(payload)
+    print(
+        f"wrote {len(rows)} papers, topics {len(topics)} "
+        f"(hci {len(hci_topics)}, arxiv {len(arxiv_topics)}, keywords {len(keyword_topic_rows)})",
+        flush=True,
+    )
 
 
 def main() -> None:

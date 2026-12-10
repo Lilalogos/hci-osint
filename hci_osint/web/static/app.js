@@ -273,6 +273,9 @@ $$("#tabs button").forEach((btn) => {
     if (btn.dataset.tab === "shelf") loadShelf();
     if (btn.dataset.tab === "journals") loadJournals();
     if (btn.dataset.tab === "arxiv") loadArxiv();
+    if (btn.dataset.tab === "leaders") loadLeaders();
+    if (btn.dataset.tab === "sites") loadSites();
+    if (btn.dataset.tab === "dupes") loadDupes();
     if (btn.dataset.tab === "summary") loadSummary();
     if (btn.dataset.tab === "feed" && !$("#feedList").children.length) loadFeed(true);
     if (btn.dataset.tab === "osint") loadOsint();
@@ -914,6 +917,59 @@ const LAYOUT_EDGE_TYPES = new Set([
   "SAME_TOPIC",
 ]);
 
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing?.dataset.loaded === "1") {
+      resolve();
+      return;
+    }
+    if (existing) {
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener("error", () => reject(new Error(src)), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = () => {
+      script.dataset.loaded = "1";
+      resolve();
+    };
+    script.onerror = () => reject(new Error(src));
+    document.head.appendChild(script);
+  });
+}
+
+let fcoseReady = false;
+let fcoseLoading = null;
+function ensureFcose() {
+  if (fcoseReady) return Promise.resolve();
+  if (!fcoseLoading) {
+    fcoseLoading = loadScript("https://unpkg.com/layout-base/layout-base.js")
+      .then(() => loadScript("https://unpkg.com/cose-base/cose-base.js"))
+      .then(() => loadScript("https://unpkg.com/cytoscape-fcose@2.1.0/cytoscape-fcose.js"))
+      .then(() => {
+        fcoseReady = true;
+      });
+  }
+  return fcoseLoading;
+}
+
+let leafletLoading = null;
+function ensureLeaflet() {
+  if (typeof L !== "undefined") return Promise.resolve();
+  if (!leafletLoading) {
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    document.head.appendChild(css);
+    leafletLoading = loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js");
+  }
+  return leafletLoading;
+}
+
+let layoutToken = 0;
+
 /**
  * Compact force-directed layout (tight springs + strong gravity).
  * Physics runs on structural edges only → org hubs, not city mega-chains.
@@ -959,8 +1015,9 @@ function layoutCommunityForce() {
     nodes.every((node) => Number.isFinite(node.data("x")) && Number.isFinite(node.data("y")));
   if (baked) {
     nodes.layout({ name: "preset", fit: true, padding: 40 }).run();
-    return;
+    return "preset";
   }
+  if (!fcoseReady) return "need-fcose";
 
   const physics = nodes.union(layoutEdges.length ? layoutEdges : allEdges);
   physics
@@ -995,8 +1052,25 @@ function layoutCommunityForce() {
 function applyLayout() {
   if (!cy) return;
   updateLabelDensity();
+  const token = ++layoutToken;
+  const finish = () => {
+    updateLabelDensity();
+    try {
+      cy.fit(cy.elements(":visible"), 40);
+    } catch {}
+  };
   try {
-    layoutCommunityForce();
+    const mode = layoutCommunityForce();
+    if (mode === "need-fcose") {
+      ensureFcose()
+        .then(() => {
+          if (token !== layoutToken || !cy) return;
+          layoutCommunityForce();
+          finish();
+        })
+        .catch((err) => console.warn("fcose community layout failed", err));
+      return;
+    }
   } catch (err) {
     console.warn("fcose community layout failed", err);
     try {
@@ -1005,10 +1079,7 @@ function applyLayout() {
       cy.layout({ name: "grid", fit: true, padding: 30 }).run();
     }
   }
-  updateLabelDensity();
-  try {
-    cy.fit(cy.elements(":visible"), 40);
-  } catch {}
+  finish();
 }
 
 function setGraphViewMode(mode) {
@@ -1028,7 +1099,7 @@ function setGraphViewMode(mode) {
       cy.fit(undefined, 40);
     }, 50);
   }
-  if (graphViewMode === "list") renderLabsList(labsListCache);
+  if (graphViewMode === "list") loadLabsList();
   else if (prev === "list") buildLegend();
 }
 
@@ -1045,17 +1116,9 @@ async function loadGraph() {
   const st = $("#jobStatus");
   if (st) st.textContent = "Загрузка графа…";
   try {
-    const [data, listData] = await Promise.all([
-      fetch(`/api/graph?${params}`).then((r) => r.json()),
-      fetch(
-        `/api/labs?${new URLSearchParams({
-          limit: "10000",
-          ...(country ? { country } : {}),
-          ...(level ? { level } : {}),
-        })}`
-      ).then((r) => r.json()),
-    ]);
-    labsListCache = listData.items || [];
+    const data = await fetch(`/api/graph?${params}`).then((r) => r.json());
+    labsListCache = [];
+    labsListKey = "";
     const labCount = data.total_labs ?? 0;
     const orgCount = (data.nodes || []).filter((n) => n.type === "Organization").length;
     const peopleCount = (data.nodes || []).filter((n) => n.type === "Individual").length;
@@ -1068,7 +1131,7 @@ async function loadGraph() {
     buildLegend();
     applyLegendFilter();
     applyLayout();
-    renderLabsList(labsListCache);
+    if (graphViewMode === "list") loadLabsList();
     if (st) {
       st.textContent = `паутина · орг: ${orgCount} · лаб: ${labCount} · люди: ${peopleCount} · рёбер: ${(data.edges || []).length} · темы: ${byType.SAME_TOPIC || 0} · город-мостов: ${byType.SAME_CITY || 0}`;
     }
@@ -1079,6 +1142,43 @@ async function loadGraph() {
   } finally {
     finishBoot();
   }
+}
+
+let labsListKey = "";
+let labsListLoading = null;
+
+async function loadLabsList() {
+  const country = $("#countrySelect").value;
+  const level = $("#levelSelect").value;
+  const key = `${country}|${level}`;
+  if (labsListKey === key && labsListCache.length) {
+    renderLabsList(labsListCache);
+    return;
+  }
+  if (!labsListLoading || labsListKey !== key) {
+    labsListKey = key;
+    const countEl = $("#listCount");
+    if (countEl) countEl.textContent = "загрузка…";
+    labsListLoading = fetch(
+      `/api/labs?${new URLSearchParams({
+        limit: "10000",
+        ...(country ? { country } : {}),
+        ...(level ? { level } : {}),
+      })}`
+    )
+      .then((r) => r.json())
+      .then((data) => {
+        if (labsListKey !== key) return labsListCache;
+        labsListCache = data.items || [];
+        return labsListCache;
+      })
+      .catch(() => {
+        if (labsListKey === key) labsListLoading = null;
+        return [];
+      });
+  }
+  await labsListLoading;
+  if (graphViewMode === "list" && labsListKey === key) renderLabsList(labsListCache);
 }
 
 function renderLabsList(items) {
@@ -1855,8 +1955,14 @@ async function loadCountries() {
 }
 
 // ---- map ----
-function ensureMap() {
+async function ensureMap() {
   const st = $("#mapStatus");
+  try {
+    await ensureLeaflet();
+  } catch {
+    if (st) st.textContent = "Leaflet не загрузился (CDN). Обновите страницу.";
+    return null;
+  }
   if (typeof L === "undefined") {
     if (st) st.textContent = "Leaflet не загрузился (CDN). Обновите страницу.";
     return null;
@@ -1902,7 +2008,7 @@ async function loadMap() {
   const st = $("#mapStatus");
   // Wait a tick so #tab-map is visible and has height
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
-  ensureMap();
+  await ensureMap();
   if (!labMap) {
     if (st) st.textContent = "карта не инициализирована";
     return;
@@ -2241,8 +2347,6 @@ async function loadPhotos() {
 }
 
 loadPhotos();
-loadLeaders();
-loadTopicLibrary();
 
 let topicLibrary = null;
 let topicLibraryLoading = null;
@@ -2827,28 +2931,7 @@ function whenIdle(fn) {
 }
 
 function preloadSections() {
-  const steps = [
-    () => loadTopicLibrary(),
-    () => loadShelf(),
-    () => loadSummary(),
-    () => prefetchMap(),
-    () => loadLeaders(),
-    () => loadSites(),
-    () => loadOsint(),
-    () => loadDupes(),
-    () => ($("#feedList") && $("#feedList").children.length ? null : loadFeed(true)),
-  ];
-  const run = (index) => {
-    if (index >= steps.length) return;
-    whenIdle(() => {
-      Promise.resolve()
-        .then(steps[index])
-        .catch(() => {})
-        .then(() => run(index + 1));
-    });
-  };
   loadJournals().catch(() => {});
-  run(0);
 }
 
 function renderJournals() {
@@ -2967,23 +3050,92 @@ async function loadArxiv() {
     }
     const labelById = Object.fromEntries((data.topics || []).map((topic) => [topic.id, topic.label]));
     const labelEn = Object.fromEntries((data.topics || []).map((topic) => [topic.id, topic.label_en || ""]));
-    (data.papers || []).forEach((paper) => {
-      paper._hay = foldSearch(
+    (data.papers || []).forEach((paper, index) => {
+      paper._absPage = Math.floor(index / ARXIV_PAGE) + 1;
+      paper._hayBase = foldSearch(
         [
           paper.title,
           paper.title_ru,
-          paper.abstract,
-          paper.abstract_ru,
           (paper.authors || []).join(" "),
           (paper.subjects || []).map((subject) => `${subject.code} ${subject.name}`).join(" "),
           (paper.keywords || []).join(" "),
           (paper.topics || []).map((tag) => `${tag} ${labelById[tag] || ""} ${(labelEn[tag] || "")}`).join(" "),
         ].join("\n")
       );
+      paper._hay = paper._hayBase;
     });
+    arxivById = new Map((data.papers || []).map((paper) => [paper.id, paper]));
     arxivPayload = data;
   }
   renderArxiv();
+  scheduleArxivAbsBackfill();
+}
+
+const arxivAbsReady = new Set();
+const arxivAbsInflight = new Map();
+let arxivById = new Map();
+let arxivBackfillStarted = false;
+
+function loadAbsPage(page) {
+  if (arxivAbsReady.has(page)) return Promise.resolve();
+  if (arxivAbsInflight.has(page)) return arxivAbsInflight.get(page);
+  const task = fetch(`/api/arxiv/abstracts?page=${page}`)
+    .then((response) => (response.ok ? response.json() : {}))
+    .then((data) => {
+      applyAbsPage(page, data || {});
+      arxivAbsReady.add(page);
+    })
+    .catch(() => {})
+    .finally(() => arxivAbsInflight.delete(page));
+  arxivAbsInflight.set(page, task);
+  return task;
+}
+
+function applyAbsPage(page, data) {
+  let touched = false;
+  (arxivPayload?.papers || []).forEach((paper) => {
+    if (paper._absPage !== page || paper._absLoaded) return;
+    const row = data[paper.id] || {};
+    paper.abstract = row.abstract || "";
+    paper.abstract_ru = row.abstract_ru || "";
+    paper._absLoaded = true;
+    paper._hay = `${paper._hayBase}\n${foldSearch(`${paper.abstract}\n${paper.abstract_ru}`)}`;
+    touched = true;
+  });
+  if (!touched || !$("#tab-arxiv")?.classList.contains("active")) return;
+  const query = foldSearch(($("#arxivQ")?.value || "").trim());
+  if (query) {
+    clearTimeout(arxivAbsRenderTimer);
+    arxivAbsRenderTimer = setTimeout(() => renderArxiv({ keepScroll: true }), 250);
+  } else fillVisibleAbstracts();
+}
+
+let arxivAbsRenderTimer = 0;
+
+function scheduleArxivAbsBackfill() {
+  if (arxivBackfillStarted || !arxivPayload) return;
+  arxivBackfillStarted = true;
+  const pages = arxivPayload.pages || Math.ceil((arxivPayload.papers || []).length / ARXIV_PAGE);
+  const pump = (page) => {
+    if (page > pages) return;
+    whenIdle(() => {
+      loadAbsPage(page).then(() => pump(page + 1));
+    });
+  };
+  pump(1);
+}
+
+function fillVisibleAbstracts() {
+  document.querySelectorAll("#arxivList .ax-card").forEach((card) => {
+    const paper = arxivById.get(card.dataset.id);
+    if (!paper?._absLoaded) return;
+    const pending = card.querySelector(".ax-abs-pending");
+    if (!pending && card.querySelector(".ax-abs, .ax-abs-ru")) return;
+    const html = abstractBlock(paper);
+    if (pending) pending.outerHTML = html;
+    else if (html) card.insertAdjacentHTML("beforeend", html);
+  });
+  syncArxivRail();
 }
 
 function arxivMatches(paper, query, topic) {
@@ -3015,21 +3167,25 @@ function arxivCard(paper) {
   const translation = paper.title_ru
     ? `<div class="ax-ru">${escapeHtml(paper.title_ru)}</div>`
     : "";
+  return `<article class="ax-card" data-id="${escapeHtml(paper.id)}">
+    <a class="ax-title" href="${escapeHtml(paper.url)}" target="_blank" rel="noopener">${escapeHtml(paper.title)}</a>
+    ${translation}
+    <div class="ax-meta">${escapeHtml(ruDate(paper.published))}${shownAuthors ? ` · ${escapeHtml(shownAuthors + extra)}` : ""}${subjects ? ` · ${subjects}` : ""} · <a href="${escapeHtml(paper.pdf)}" target="_blank" rel="noopener">pdf</a></div>
+    ${keywords ? `<div class="ax-pills">${keywords}</div>` : ""}
+    ${pills ? `<div class="ax-pills">${pills}</div>` : ""}
+    ${abstractBlock(paper)}
+  </article>`;
+}
+
+function abstractBlock(paper) {
+  if (!paper._absLoaded) return `<p class="ax-abs-pending muted">Аннотация загружается…</p>`;
   const abstract = paper.abstract
     ? `<p class="ax-abs"><span class="ax-label">Аннотация</span>${escapeHtml(paper.abstract)}</p>`
     : "";
   const abstractRu = paper.abstract_ru
     ? `<p class="ax-abs-ru"><span class="ax-label">Перевод аннотации</span>${escapeHtml(paper.abstract_ru)}</p>`
     : "";
-  return `<article class="ax-card">
-    <a class="ax-title" href="${escapeHtml(paper.url)}" target="_blank" rel="noopener">${escapeHtml(paper.title)}</a>
-    ${translation}
-    <div class="ax-meta">${escapeHtml(ruDate(paper.published))}${shownAuthors ? ` · ${escapeHtml(shownAuthors + extra)}` : ""}${subjects ? ` · ${subjects}` : ""} · <a href="${escapeHtml(paper.pdf)}" target="_blank" rel="noopener">pdf</a></div>
-    ${keywords ? `<div class="ax-pills">${keywords}</div>` : ""}
-    ${pills ? `<div class="ax-pills">${pills}</div>` : ""}
-    ${abstract}
-    ${abstractRu}
-  </article>`;
+  return abstract + abstractRu;
 }
 
 function arxivPager(page, pages) {
@@ -3115,11 +3271,13 @@ $("#arxivRail")?.addEventListener("wheel", (event) => {
   event.preventDefault();
 }, { passive: false });
 
-function renderArxiv() {
+function renderArxiv(options = {}) {
   const list = $("#arxivList");
   const count = $("#arxivCount");
   const topicsBox = $("#arxivTopics");
   if (!list || !arxivPayload) return;
+  const body = $("#arxivBody");
+  const keptScroll = options.keepScroll && body ? body.scrollTop : null;
   const papers = arxivPayload.papers || [];
   const topics = arxivPayload.topics || [];
   const query = foldSearch(($("#arxivQ")?.value || "").trim());
@@ -3148,7 +3306,10 @@ function renderArxiv() {
   if (arxivPage < 1) arxivPage = 1;
   if (count) {
     const noun = papers.length === matched.length ? `${papers.length} статей` : `${matched.length} из ${papers.length}`;
-    count.textContent = pages > 1 ? `${noun} · стр. ${arxivPage}/${pages}` : noun;
+    const pageLabel = pages > 1 ? `${noun} · стр. ${arxivPage}/${pages}` : noun;
+    const absPages = arxivPayload.pages || Math.ceil(papers.length / ARXIV_PAGE);
+    const absNote = query && arxivAbsReady.size < absPages ? " · аннотации ещё присоединяются" : "";
+    count.textContent = pageLabel + absNote;
   }
   const lead = $("#arxivLead");
   if (lead && papers.length) {
@@ -3168,6 +3329,9 @@ function renderArxiv() {
   const heading = topic ? `<h2>${escapeHtml(topic.label)}<span class="n">${matched.length}</span></h2>` : "";
   const pager = arxivPager(arxivPage, pages);
   list.innerHTML = `<div class="ax-section">${heading}${pager}${slice.map(arxivCard).join("")}${pager}</div>`;
+  if (keptScroll != null && body) body.scrollTop = keptScroll;
+  const needed = [...new Set(slice.map((paper) => paper._absPage).filter(Boolean))];
+  needed.forEach((page) => loadAbsPage(page));
   requestAnimationFrame(syncArxivRail);
 }
 

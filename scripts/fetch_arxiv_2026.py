@@ -25,6 +25,9 @@ from hci_osint.topics import HCI_TAGS, TAG_LABELS_RU, TAG_SYNONYMS
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 OUT = ROOT / "docs" / "data" / "arxiv-2026.json"
+INDEX_PATH = ROOT / "docs" / "data" / "arxiv-index.json"
+ABS_DIR = ROOT / "docs" / "data" / "arxiv-abs"
+PAGE_SIZE = 100
 LIST_URL = "https://arxiv.org/list/cs.HC/2026"
 API = "https://export.arxiv.org/api/query"
 UA = "HCI-OSINT/0.1 (arxiv cs.HC 2026 harvest; mailto:hci-osint@local)"
@@ -252,6 +255,38 @@ def translate_all(papers: list[dict]) -> dict[str, dict[str, str]]:
     return done
 
 
+def write_bundle(payload: dict) -> None:
+    """Write the list without abstracts, and one abstract file per page of 100."""
+    papers = payload.get("papers") or []
+    index_papers = []
+    pages: dict[int, dict] = {}
+    for index, paper in enumerate(papers):
+        page = index // PAGE_SIZE + 1
+        pages.setdefault(page, {})[paper["id"]] = {
+            "abstract": paper.get("abstract") or "",
+            "abstract_ru": paper.get("abstract_ru") or "",
+        }
+        index_papers.append(
+            {key: value for key, value in paper.items() if key not in ("abstract", "abstract_ru")}
+        )
+    index = {key: value for key, value in payload.items() if key != "papers"}
+    index["papers"] = index_papers
+    index["page_size"] = PAGE_SIZE
+    index["pages"] = len(pages)
+    ABS_DIR.mkdir(parents=True, exist_ok=True)
+    for old in ABS_DIR.glob("*.json"):
+        old.unlink()
+    INDEX_PATH.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    for page, body in pages.items():
+        (ABS_DIR / f"{page}.json").write_text(
+            json.dumps(body, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+    if OUT.exists():
+        OUT.unlink()
+    print(f"wrote {INDEX_PATH.name} papers {len(index_papers)}, abstract pages {len(pages)}", flush=True)
+
+
 def assemble(papers: list[dict], translations: dict[str, dict[str, str]]) -> None:
     rows = []
     for paper in papers:
@@ -295,8 +330,8 @@ def assemble(papers: list[dict], translations: dict[str, dict[str, str]]) -> Non
         "topics": topics,
         "papers": rows,
     }
-    OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"wrote {OUT} papers {len(rows)}", flush=True)
+    write_bundle(payload)
+    print(f"papers {len(rows)}", flush=True)
     for topic in topics:
         print(f"  {topic['n']:5}  {topic['label']}", flush=True)
 

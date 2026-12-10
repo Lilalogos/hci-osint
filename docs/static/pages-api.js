@@ -445,9 +445,18 @@
         return jsonResponse({ detail: "not harvested" }, 404);
       }
     }
+    if (path === "/api/arxiv/abstracts") {
+      const page = q.get("page") || "1";
+      if (!/^\d+$/.test(page)) return jsonResponse({}, 400);
+      try {
+        return jsonResponse(await loadJson("arxiv-abs/" + page + ".json"));
+      } catch {
+        return jsonResponse({});
+      }
+    }
     if (path === "/api/arxiv") {
       try {
-        return jsonResponse(await loadJson("arxiv-2026.json"));
+        return jsonResponse(await loadJson("arxiv-index.json"));
       } catch {
         return jsonResponse({ count: 0, year: 2026, topics: [], papers: [] });
       }
