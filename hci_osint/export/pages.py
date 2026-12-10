@@ -56,9 +56,14 @@ def _copy_ui(out: Path) -> None:
     html = html.replace('href="/static/', 'href="static/')
     html = html.replace('src="/static/', 'src="static/')
     html = html.replace('href="/network"', 'href="static/network/index.html"')
+    version = "1"
+    token = "app.js?v="
+    at = html.find(token)
+    if at != -1:
+        version = html[at + len(token):].split('"', 1)[0]
     html = html.replace(
         '<script src="static/app.js',
-        '<script src="static/pages-api.js"></script>\n  <script src="static/app.js',
+        f'<script src="static/pages-api.js?v={version}"></script>\n  <script src="static/app.js',
     )
     (out / "index.html").write_text(html, encoding="utf-8")
 

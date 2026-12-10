@@ -3498,5 +3498,4 @@ Promise.all([loadCountries(), loadTopics()]).then(() => {
 });
 connectEvents();
 preloadSections();
-warmMap();
 setTimeout(finishBoot, 20000);
