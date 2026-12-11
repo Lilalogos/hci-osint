@@ -49,7 +49,7 @@ def _copy_ui(out: Path) -> None:
     shutil.copytree(
         STATIC,
         static_out,
-        ignore=shutil.ignore_patterns("__pycache__", "*.py"),
+        ignore=shutil.ignore_patterns("__pycache__", "*.py", "shell.html"),
     )
     (static_out / "index.html").unlink(missing_ok=True)
     html = (STATIC / "index.html").read_text(encoding="utf-8")
