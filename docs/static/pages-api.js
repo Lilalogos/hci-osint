@@ -826,17 +826,17 @@
       );
     }
 
-    const nodeMatch = path.match(/^\/api\/node\/(.+)$/);
-    if (nodeMatch) {
-      const node = await nodeById(nodeMatch[1]);
+    const extrasMatch = path.match(/^\/api\/node\/(.+)\/extras$/);
+    if (extrasMatch) {
+      const node = await nodeById(extrasMatch[1]);
       if (!node) return jsonResponse({ detail: "Node not found" }, 404);
       const grouped = await findingsP();
       const findings = grouped[node.id] || [];
-      const since = sinceYears(5);
-      const until = todayIso();
-      const labIds = await labIdsFor(node);
       let publications = [];
       if (node.type === "Lab" || node.type === "Individual") {
+        const since = sinceYears(5);
+        const until = todayIso();
+        const labIds = await labIdsFor(node);
         publications = await pubsForLabs(labIds, since, until, true, node.type === "Lab" ? 12 : 40);
         if (!publications.length) {
           publications = await pubsForLabs(labIds, null, null, true, node.type === "Lab" ? 12 : 40);
@@ -845,12 +845,24 @@
       }
       return jsonResponse({
         id: node.id,
-        type: node.type,
-        label: node.label,
-        data: node.data || {},
         findings,
         publications,
         publications_total_hint: publications.length,
+      });
+    }
+
+    const nodeMatch = path.match(/^\/api\/node\/(.+)$/);
+    if (nodeMatch) {
+      const node = await nodeById(nodeMatch[1]);
+      if (!node) return jsonResponse({ detail: "Node not found" }, 404);
+      return jsonResponse({
+        id: node.id,
+        type: node.type,
+        label: node.label,
+        data: node.data || {},
+        findings: [],
+        publications: [],
+        publications_total_hint: 0,
       });
     }
 

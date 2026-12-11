@@ -1266,38 +1266,100 @@ async function expandNode(id) {
   ringNewNodes(data, id);
 }
 
-async function focusNode(id) {
-  // switch to graph tab
-  $(`#tabs button[data-tab="graph"]`).click();
-  const data = await fetch(`/api/node/${encodeURIComponent(id)}/neighbors?depth=1`).then((r) => r.json());
-  const lab = (data.nodes || []).find((node) => node.type === "Lab");
-  ringNewNodes(data, lab && cy.getElementById(lab.id).length ? lab.id : id);
-  const el = cy.getElementById(id);
-  if (el.length) {
-    cy.animate({ center: { eles: el.closedNeighborhood() }, zoom: 1.2 }, { duration: 250 });
-    el.select();
-  }
-  showNode(id);
+let nodePanelToken = 0;
+
+function localNodeStub(id) {
+  const el = cy?.getElementById(id);
+  if (!el || !el.length) return null;
+  const data = {};
+  [
+    "organization",
+    "country",
+    "city",
+    "level",
+    "topic",
+    "website",
+    "site_status",
+    "openalex_id",
+    "possibly_moved",
+    "pub_count_12m",
+    "tags",
+    "primary_tag",
+    "photo",
+  ].forEach((key) => {
+    const value = el.data(key);
+    if (value !== undefined) data[key] = value;
+  });
+  return {
+    id,
+    type: el.data("type") || "",
+    label: el.data("full") || el.data("label") || id,
+    data,
+    findings: [],
+    publications: [],
+  };
 }
 
-async function showNode(id) {
-  const n = await fetch(`/api/node/${encodeURIComponent(id)}`).then((r) => r.json());
-  hideEdgePanel();
-  $("#nodePanel").hidden = false;
-  $("#nodeTitle").textContent = n.label;
+function fillNodeExtras(n) {
+  const findings = $("#nodeFindings");
+  if (findings) {
+    findings.innerHTML = "";
+    (n.findings || []).slice(0, 30).forEach((f) => {
+      const d = document.createElement("div");
+      d.className = "item clickable";
+      d.title = "Открыть детали находки";
+      const kindTip = FINDING_HELP[f.kind] || "Тип находки энричера.";
+      d.innerHTML = `<strong>${escapeHtml(f.kind)}</strong>${helpTip(kindTip)} — ${escapeHtml(
+        f.value
+      )}<small>${escapeHtml(f.enricher)} · ${Math.round((f.confidence || 0) * 100)}%</small>`;
+      d.onclick = (e) => {
+        if (e.target.closest(".help-hint")) return;
+        openFindingModal(f, n.label);
+      };
+      findings.appendChild(d);
+    });
+    if (!(n.findings || []).length) {
+      findings.innerHTML = `<div class="muted" style="font-size:0.8rem">Находок пока нет.</div>`;
+    }
+  }
+  const pubs = $("#nodePubs");
+  if (!pubs) return;
+  pubs.innerHTML = "";
+  (n.publications || []).forEach((p) => {
+    const d = document.createElement("div");
+    d.className = "item";
+    const link = p.url
+      ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>`
+      : escapeHtml(p.title);
+    d.innerHTML = `${link}<small>${escapeHtml(p.published || "")} · ${escapeHtml(
+      p.venue || ""
+    )}</small>`;
+    pubs.appendChild(d);
+  });
+  if (!(n.publications || []).length) {
+    pubs.innerHTML = `<div class="muted" style="font-size:0.8rem">Нет публикаций в превью. ${
+      n.type === "Lab" || n.type === "Individual"
+        ? "Попробуйте «Все за 5 лет» или энричер публикаций."
+        : ""
+    }</div>`;
+  }
+}
+
+function fillNodePanel(n) {
+  if (!n || !n.id) return;
+  $("#nodeTitle").textContent = n.label || n.id;
   const typeHelp = NODE_TYPE_HELP[n.type] || "Тип узла в графе OSINT.";
-  $("#nodeType").innerHTML = `${escapeHtml(n.type)}${helpTip(typeHelp)}`;
+  $("#nodeType").innerHTML = `${escapeHtml(n.type || "")}${helpTip(typeHelp)}`;
   const props = $("#nodeProps");
+  if (!props) return;
   props.innerHTML = "";
   const photoUrl = (n.data && n.data.photo) || photoById[n.id] || "";
   const panel = $("#nodePanel");
   const oldAvatar = panel && panel.querySelector(".node-avatar, .mark.node-mark");
   if (oldAvatar) oldAvatar.remove();
-  if (props) {
-    const holder = document.createElement("div");
-    holder.innerHTML = faceHtml(n.label || "", photoUrl, entityKind(n.type), "node-mark");
-    if (holder.firstElementChild) props.before(holder.firstElementChild);
-  }
+  const holder = document.createElement("div");
+  holder.innerHTML = faceHtml(n.label || "", photoUrl, entityKind(n.type), "node-mark");
+  if (holder.firstElementChild) props.before(holder.firstElementChild);
   if (n.data?.primary_tag) {
     const row = document.createElement("div");
     const label = TOPIC_LABELS[n.data.primary_tag] || n.data.primary_tag;
@@ -1318,7 +1380,7 @@ async function showNode(id) {
     "possibly_moved", "pub_count_12m", "content_match",
   ];
   for (const k of keys) {
-    const v = n.data[k];
+    const v = n.data?.[k];
     if (v === undefined || v === null || v === "") continue;
     const row = document.createElement("div");
     row.innerHTML = `<b>${helpLabel(k, k)}</b><span></span>`;
@@ -1332,28 +1394,30 @@ async function showNode(id) {
   }
 
   const btns = $("#enrichBtns");
-  btns.innerHTML = "";
-  const actions = [];
-  if (n.type === "Lab" || n.type === "Website") actions.push(["links", "Проверить сайт"]);
-  if (n.type === "Individual" || n.type === "Lab") actions.push(["openalex", "OpenAlex"]);
-  if (n.type === "Individual") actions.push(["coauthors", "Соавторы"], ["pubs_openalex", "Публикации"], ["osint_socials", "Соцсети"]);
-  if (n.type === "Lab") actions.push(["pubs_feeds", "RSS"], ["pubs_crawl", "Crawl"], ["osint_contacts", "Контакты"]);
-  if (n.type === "Domain") actions.push(["osint_whois", "WHOIS"], ["osint_hudsonrock", "HudsonRock"]);
-  if (n.type === "Email" || n.type === "Username") actions.push(["osint_hudsonrock", "HudsonRock"], ["osint_breaches", "Breaches"], ["osint_gravatar", "Gravatar"]);
-  for (const [en, label] of actions) {
-    const wrap = document.createElement("span");
-    wrap.className = "enrich-btn-wrap";
-    const b = document.createElement("button");
-    b.className = "btn";
-    b.textContent = label;
-    b.onclick = () => runEnrich(en, id);
-    wrap.appendChild(b);
-    if (ENRICHER_HELP[en]) {
-      const tip = document.createElement("span");
-      tip.innerHTML = helpTip(ENRICHER_HELP[en]);
-      wrap.appendChild(tip.firstElementChild);
+  if (btns) {
+    btns.innerHTML = "";
+    const actions = [];
+    if (n.type === "Lab" || n.type === "Website") actions.push(["links", "Проверить сайт"]);
+    if (n.type === "Individual" || n.type === "Lab") actions.push(["openalex", "OpenAlex"]);
+    if (n.type === "Individual") actions.push(["coauthors", "Соавторы"], ["pubs_openalex", "Публикации"], ["osint_socials", "Соцсети"]);
+    if (n.type === "Lab") actions.push(["pubs_feeds", "RSS"], ["pubs_crawl", "Crawl"], ["osint_contacts", "Контакты"]);
+    if (n.type === "Domain") actions.push(["osint_whois", "WHOIS"], ["osint_hudsonrock", "HudsonRock"]);
+    if (n.type === "Email" || n.type === "Username") actions.push(["osint_hudsonrock", "HudsonRock"], ["osint_breaches", "Breaches"], ["osint_gravatar", "Gravatar"]);
+    for (const [en, label] of actions) {
+      const wrap = document.createElement("span");
+      wrap.className = "enrich-btn-wrap";
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = label;
+      b.onclick = () => runEnrich(en, n.id);
+      wrap.appendChild(b);
+      if (ENRICHER_HELP[en]) {
+        const tip = document.createElement("span");
+        tip.innerHTML = helpTip(ENRICHER_HELP[en]);
+        wrap.appendChild(tip.firstElementChild);
+      }
+      btns.appendChild(wrap);
     }
-    btns.appendChild(wrap);
   }
 
   const findingsHead = $("#nodeFindings")?.previousElementSibling;
@@ -1374,43 +1438,76 @@ async function showNode(id) {
     allPubsBtn.hidden = !canPubs;
     allPubsBtn.onclick = () => openPublicationsModal(n.id, n.label, 5);
   }
+  fillNodeExtras(n);
+}
 
-  const findings = $("#nodeFindings");
-  findings.innerHTML = "";
-  (n.findings || []).slice(0, 30).forEach((f) => {
-    const d = document.createElement("div");
-    d.className = "item clickable";
-    d.title = "Открыть детали находки";
-    const kindTip = FINDING_HELP[f.kind] || "Тип находки энричера.";
-    d.innerHTML = `<strong>${escapeHtml(f.kind)}</strong>${helpTip(kindTip)} — ${escapeHtml(
-      f.value
-    )}<small>${escapeHtml(f.enricher)} · ${Math.round((f.confidence || 0) * 100)}%</small>`;
-    d.onclick = (e) => {
-      if (e.target.closest(".help-hint")) return;
-      openFindingModal(f, n.label);
-    };
-    findings.appendChild(d);
-  });
+async function focusNode(id) {
+  $(`#tabs button[data-tab="graph"]`).click();
+  showNode(id);
+  const el = cy?.getElementById(id);
+  if (el?.length) {
+    cy.animate({ center: { eles: el.closedNeighborhood() }, zoom: 1.2 }, { duration: 250 });
+    el.select();
+  }
+  try {
+    const data = await fetch(`/api/node/${encodeURIComponent(id)}/neighbors?depth=1`).then((r) => r.json());
+    const lab = (data.nodes || []).find((node) => node.type === "Lab");
+    ringNewNodes(data, lab && cy.getElementById(lab.id).length ? lab.id : id);
+    const again = cy.getElementById(id);
+    if (again.length) {
+      cy.animate({ center: { eles: again.closedNeighborhood() }, zoom: 1.2 }, { duration: 250 });
+      again.select();
+    }
+  } catch (err) {
+    console.warn("focusNode neighbors", err);
+  }
+}
 
-  const pubs = $("#nodePubs");
-  pubs.innerHTML = "";
-  (n.publications || []).forEach((p) => {
-    const d = document.createElement("div");
-    d.className = "item";
-    const link = p.url
-      ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>`
-      : escapeHtml(p.title);
-    d.innerHTML = `${link}<small>${escapeHtml(p.published || "")} · ${escapeHtml(
-      p.venue || ""
-    )}</small>`;
-    pubs.appendChild(d);
-  });
-  if (!(n.publications || []).length) {
-    pubs.innerHTML = `<div class="muted" style="font-size:0.8rem">Нет публикаций в превью. ${
-      n.type === "Lab" || n.type === "Individual"
-        ? "Попробуйте «Все за 5 лет» или энричер публикаций."
-        : ""
-    }</div>`;
+async function showNode(id) {
+  const token = ++nodePanelToken;
+  hideEdgePanel();
+  $("#nodePanel").hidden = false;
+  const stub = localNodeStub(id);
+  if (stub) fillNodePanel(stub);
+  else {
+    $("#nodeTitle").textContent = "Загрузка…";
+    $("#nodeType").textContent = "";
+    const props = $("#nodeProps");
+    if (props) props.innerHTML = "";
+    const findings = $("#nodeFindings");
+    if (findings) findings.innerHTML = `<div class="muted" style="font-size:0.8rem">Загрузка…</div>`;
+    const pubs = $("#nodePubs");
+    if (pubs) pubs.innerHTML = "";
+  }
+  try {
+    const response = await fetch(`/api/node/${encodeURIComponent(id)}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const n = await response.json();
+    if (token !== nodePanelToken) return;
+    if (!n || !n.id) throw new Error(n?.detail || "empty");
+    fillNodePanel(n);
+    fetch(`/api/node/${encodeURIComponent(id)}/extras`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((extra) => {
+        if (!extra || token !== nodePanelToken) return;
+        fillNodeExtras({
+          ...n,
+          findings: extra.findings || [],
+          publications: extra.publications || [],
+        });
+      })
+      .catch(() => {});
+  } catch (err) {
+    if (token !== nodePanelToken) return;
+    if (!stub) {
+      $("#nodeTitle").textContent = "Не удалось открыть карточку";
+      $("#nodeType").textContent = "";
+      const findings = $("#nodeFindings");
+      if (findings) {
+        findings.innerHTML = `<div class="muted" style="font-size:0.8rem">Попробуйте ещё раз.</div>`;
+      }
+    }
+    console.warn("showNode", err);
   }
 }
 
