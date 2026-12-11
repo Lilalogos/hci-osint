@@ -67,6 +67,10 @@ def _copy_ui(out: Path) -> None:
     )
     (out / "index.html").write_text(html, encoding="utf-8")
 
+    shell_src = STATIC / "shell.html"
+    if shell_src.exists():
+        (out / "shell.html").write_text(shell_src.read_text(encoding="utf-8"), encoding="utf-8")
+
     net = static_out / "network" / "index.html"
     net_html = net.read_text(encoding="utf-8")
     net_html = net_html.replace('href="/static/network/', 'href="')

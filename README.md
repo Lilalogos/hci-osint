@@ -25,14 +25,19 @@ cd ..
 
 Статический снимок того же интерфейса (без энричеров: они ходят в сеть и пишут в базу).
 
+Сайт: https://lilalogos.github.io/hci-osint/  
+Источник сейчас: ветка **`journal-hci-papers`**, каталог **`/docs`** (legacy branch deploy).
+
 ```bash
+# полный пересбор снимка (осторожно: перезаписывает docs/)
 .venv/bin/python -m hci_osint export-pages --out docs
+
+# точечно обновить только UI из hci_osint/web/static → docs/
+.venv/bin/python -c "from pathlib import Path; from hci_osint.export.pages import _copy_ui; _copy_ui(Path('docs'))"
+
+# лёгкие индексы / webp-аватары для Pages
+python3 scripts/build_pages_lite.py
 ```
-
-В репозитории: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `docs`**.
-Сайт: https://lilalogos.github.io/hci-osint/
-
-Локальная проверка снимка: `python3 -m http.server 8766 -d docs` и открыть http://127.0.0.1:8766/
 
 Снимок данных: [Release data-2026-11-23](https://github.com/Lilalogos/hci-osint/releases/tag/data-2026-11-23) (`hci.db.xz`, `flowsint_graph.json`).
 
@@ -41,6 +46,48 @@ cd ..
 ```bash
 .venv/bin/python -m hci_osint run --limit 50 --enrichers links,openalex,coauthors,dupes,pubs
 ```
+
+### Локально (статический снимок)
+
+```bash
+python3 -m http.server 8766 -d docs
+# полный UI:     http://127.0.0.1:8766/
+# Lighthouse shell: http://127.0.0.1:8766/shell.html
+```
+
+Base path на GitHub Pages — `/hci-osint/`; в `docs/` пути относительные (`static/…`, `data/…`), поэтому локальный сервер из корня `docs/` совпадает по структуре.
+
+### CI: Lighthouse
+
+На push/PR в `journal-hci-papers` (и `main`) workflow **Lighthouse shell** поднимает `docs/` и проверяет `shell.html`:
+
+- Performance ≥ **0.90**
+- CLS ≤ **0.1**
+- вес страницы ≤ **500 КБ**
+
+Конфиг: `lighthouserc.json`. Локально (нужен Chrome / LHCI):
+
+```bash
+python3 -m http.server 8766 -d docs &
+npx --yes @lhci/cli@0.14.x autorun --config=lighthouserc.json
+```
+
+Опциональный деплой через Actions: `.github/workflows/pages-deploy.yml` (`workflow_dispatch`). Чтобы им пользоваться вместо branch deploy: **Settings → Pages → Source: GitHub Actions**.
+
+### Cloudflare
+
+Чтобы ускорить раздачу по миру и включить Brotli/долгий кэш:
+
+1. В Cloudflare добавьте сайт (или Workers/Pages proxy) с origin `lilalogos.github.io`.
+2. DNS: CNAME на `lilalogos.github.io` (proxied, оранжевое облако). Для project pages удобнее Custom Domain в GitHub Pages + тот же CNAME.
+3. SSL/TLS: **Full** (GitHub Pages отдаёт HTTPS).
+4. Speed → Optimization: **Brotli** on (по умолчанию), Early Hints по желанию.
+5. Caching → Cache Rules (пример):
+   - URI Path contains `/hci-osint/static/` → Edge TTL **1 month**, Browser TTL **1 week** (имена с `?v=hciN` / versioned vendor).
+   - URI Path contains `/hci-osint/data/` → Edge TTL **1 day** (данные обновляются реже UI).
+   - `shell.html` / `index.html` → Edge TTL **1 hour** или bypass под деплой.
+6. Не кэшируйте HTML агрессивно без versioning, иначе после push гости увидят старый `?v=`.
+7. Проверка: `curl -sI https://<ваш-домен>/hci-osint/static/app.js?v=hci21 | rg -i 'cf-cache|content-encoding|age'`.
 
 ## Команды
 

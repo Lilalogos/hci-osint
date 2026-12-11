@@ -1,0 +1,63 @@
+name: Lighthouse shell
+
+on:
+  push:
+    branches: [journal-hci-papers, main]
+    paths:
+      - "docs/**"
+      - "hci_osint/web/static/**"
+      - "lighthouserc.json"
+      - ".github/workflows/lighthouse.yml"
+  pull_request:
+    branches: [journal-hci-papers, main]
+    paths:
+      - "docs/**"
+      - "hci_osint/web/static/**"
+      - "lighthouserc.json"
+      - ".github/workflows/lighthouse.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    name: Performance ≥ 90 (shell)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Ensure shell page
+        run: |
+          if [ ! -f docs/shell.html ]; then
+            echo "docs/shell.html missing"
+            exit 1
+          fi
+
+      - name: Serve docs/
+        run: |
+          python3 -m http.server 8766 --directory docs &
+          echo $! > /tmp/docs-http.pid
+          for i in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:8766/shell.html" >/dev/null; then
+              echo "server ready"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo "server failed to start"
+          exit 1
+
+      - name: Lighthouse CI
+        uses: treosh/lighthouse-ci-action@v12
+        with:
+          configPath: ./lighthouserc.json
+          uploadArtifacts: true
+          temporaryPublicStorage: true
+
+      - name: Stop server
+        if: always()
+        run: kill $(cat /tmp/docs-http.pid) 2>/dev/null || true
