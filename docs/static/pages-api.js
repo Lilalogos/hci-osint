@@ -26,7 +26,134 @@
 
   const manifest = () => loadJson("manifest.json");
   const meta = () => loadJson("meta.json");
+  /** Full nodes.json — only as last-resort fallback (Phase B uses shards / lite indexes). */
   const nodesP = () => loadJson("nodes.json");
+  const labsLiteP = () => loadJson("labs-lite.json");
+  const labLabelsP = () => loadJson("lab-labels.json");
+  const leadersLiteP = () => loadJson("leaders-lite.json");
+
+  const SUGGEST_STOP = new Set([
+    "university",
+    "institute",
+    "department",
+    "center",
+    "centre",
+    "laboratory",
+    "lab",
+    "school",
+    "college",
+    "faculty",
+    "research",
+    "the",
+    "and",
+    "for",
+    "of",
+    "in",
+    "at",
+    "to",
+    "de",
+    "di",
+    "und",
+    "der",
+    "des",
+    "la",
+    "le",
+    "и",
+    "для",
+    "по",
+    "из",
+    "на",
+    "лаборатория",
+    "институт",
+    "университет",
+    "центр",
+    "кафедра",
+    "группа",
+    "dept",
+    "group",
+    "team",
+    "studio",
+    "company",
+    "inc",
+    "ltd",
+    "llc",
+    "gmbh",
+    "technology",
+    "science",
+    "computer",
+    "engineering",
+  ]);
+
+  function nodeShardKey(id) {
+    const text = String(id || "");
+    const part = text.includes(":") ? text.split(":")[1] : text;
+    return (part.slice(0, 2) || "##").toLowerCase();
+  }
+
+  async function nodeById(id) {
+    try {
+      const shard = await loadJson("nodes/" + nodeShardKey(id) + ".json");
+      if (shard && shard[id]) return shard[id];
+    } catch (_) {
+      /* fall through */
+    }
+    const nodes = await nodesP();
+    return nodes.find((n) => n.id === id) || null;
+  }
+
+  async function nodesByIds(ids) {
+    const want = [...new Set(ids.filter(Boolean))];
+    const byKey = new Map();
+    want.forEach((id) => {
+      const key = nodeShardKey(id);
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key).push(id);
+    });
+    const out = new Map();
+    await Promise.all(
+      [...byKey.entries()].map(async ([key, list]) => {
+        try {
+          const shard = await loadJson("nodes/" + key + ".json");
+          list.forEach((id) => {
+            if (shard && shard[id]) out.set(id, shard[id]);
+          });
+        } catch (_) {
+          /* ignore missing shard */
+        }
+      })
+    );
+    if (out.size < want.length) {
+      const missing = want.filter((id) => !out.has(id));
+      if (missing.length) {
+        const nodes = await nodesP();
+        const bag = new Map(nodes.map((n) => [n.id, n]));
+        missing.forEach((id) => {
+          if (bag.has(id)) out.set(id, bag.get(id));
+        });
+      }
+    }
+    return out;
+  }
+
+  function suggestShardKeys(folded) {
+    const tokens = folded.match(/[a-z0-9\u0400-\u04ff]{2,}/g) || [];
+    const keys = new Set();
+    const addTok = (tok) => {
+      if (SUGGEST_STOP.has(tok)) {
+        if (tok.length >= 4) keys.add(tok.slice(0, 4));
+      } else if (tok.length >= 2) {
+        keys.add(tok.slice(0, 2));
+      }
+    };
+    if (tokens.length) tokens.forEach(addTok);
+    else if (folded.length >= 2) keys.add(folded.slice(0, 2));
+    return [...keys];
+  }
+
+  function rowHay(row) {
+    if (row.hay) return row.hay;
+    return foldText([row.label, row.name_ru, row.organization, row.country].filter(Boolean).join(" "));
+  }
 
   function foldText(value) {
     return (value || "")
@@ -145,10 +272,28 @@
     });
   }
 
-  async function suggestNodesIndex() {
-    if (cache.suggestNodes) return cache.suggestNodes;
-    cache.suggestNodes = await loadJson("suggest-nodes.json");
-    return cache.suggestNodes;
+  async function suggestNodesForQuery(folded) {
+    const keys = suggestShardKeys(folded);
+    if (!keys.length) return [];
+    const parts = await Promise.all(
+      keys.map((key) => loadJson("suggest/" + key + ".json").catch(() => []))
+    );
+    const byId = new Map();
+    parts.flat().forEach((row) => {
+      if (row && row.id && !byId.has(row.id)) byId.set(row.id, row);
+    });
+    if (!byId.size) {
+      // Fallback for older snapshots without shards.
+      try {
+        const all = await loadJson("suggest-nodes.json");
+        all.forEach((row) => {
+          if (row && row.id && !byId.has(row.id)) byId.set(row.id, row);
+        });
+      } catch (_) {
+        /* empty */
+      }
+    }
+    return [...byId.values()];
   }
 
   async function suggestTopicsIndex() {
@@ -166,7 +311,7 @@
 
   async function suggestPayload(query, limit) {
     const folded = foldText(query);
-    const [nodes, topicRows] = await Promise.all([suggestNodesIndex(), suggestTopicsIndex()]);
+    const topicRows = await suggestTopicsIndex();
     const topics = [];
     for (const topic of topicRows) {
       const phrases = [topic.ru, topic.en].concat(topic.aliases || []);
@@ -181,9 +326,11 @@
     const labs = [];
     const organizations = [];
     if (folded.length >= 2) {
+      const nodes = await suggestNodesForQuery(folded);
       const ranked = [];
       for (const row of nodes) {
-        if (!row.hay.includes(folded)) continue;
+        const hay = rowHay(row);
+        if (!hay.includes(folded)) continue;
         const starts = foldText(row.label).startsWith(folded) || foldText(row.name_ru).startsWith(folded);
         ranked.push([row.sighci ? 0 : 1, starts ? 0 : 1, foldText(row.label), row]);
       }
@@ -301,11 +448,6 @@
     const undated = items.filter((p) => !p.published);
     dated.sort((a, b) => (a.published < b.published ? 1 : a.published > b.published ? -1 : 0));
     return dated.concat(undated);
-  }
-
-  async function nodeById(id) {
-    const nodes = await nodesP();
-    return nodes.find((n) => n.id === id) || null;
   }
 
   async function labIdsFor(node) {
@@ -509,8 +651,13 @@
       const level = q.get("level") || "";
       const query = (q.get("q") || "").toLowerCase();
       const limit = Number(q.get("limit") || 10000);
-      const nodes = await nodesP();
-      let labs = nodes.filter((n) => n.type === "Lab");
+      let labs;
+      try {
+        labs = (await labsLiteP()).slice();
+      } catch (_) {
+        const nodes = await nodesP();
+        labs = nodes.filter((n) => n.type === "Lab").map(labPayload);
+      }
       if (country) labs = labs.filter((n) => countryMatches((n.data || {}).country, country));
       if (level) labs = labs.filter((n) => (n.data || {}).level === level);
       if (query) {
@@ -520,7 +667,10 @@
         });
       }
       labs = labs.slice(0, limit);
-      return jsonResponse({ total: labs.length, items: labs.map(labPayload) });
+      return jsonResponse({
+        total: labs.length,
+        items: labs.map((n) => (n.data && n.type ? n : labPayload(n))),
+      });
     }
 
     if (path === "/api/map") {
@@ -561,8 +711,13 @@
       const onlyNew = q.get("only_new") === "true";
       const limit = Number(q.get("limit") || 100);
       const offset = Number(q.get("offset") || 0);
-      const nodes = await nodesP();
-      const labels = new Map(nodes.map((n) => [n.id, n.label]));
+      let labels = new Map();
+      try {
+        labels = new Map(Object.entries(await labLabelsP()));
+      } catch (_) {
+        const nodes = await nodesP();
+        labels = new Map(nodes.filter((n) => n.type === "Lab").map((n) => [n.id, n.label]));
+      }
       const withLabs = (list) =>
         list.map((p) => ({
           ...p,
@@ -643,10 +798,14 @@
     if (path === "/api/checks/sites") {
       const status = q.get("status") || "";
       const country = q.get("country") || "";
-      const nodes = await nodesP();
+      let labs;
+      try {
+        labs = await labsLiteP();
+      } catch (_) {
+        labs = (await nodesP()).filter((n) => n.type === "Lab");
+      }
       const rows = [];
-      nodes.forEach((n) => {
-        if (n.type !== "Lab") return;
+      labs.forEach((n) => {
         const d = n.data || {};
         if (!d.website) return;
         const st = d.site_status || "не проверен";
@@ -669,27 +828,31 @@
 
     if (path === "/api/checks/leaders") {
       const onlyMoved = q.get("only_moved") === "true";
-      const nodes = await nodesP();
-      const rows = [];
-      nodes.forEach((n) => {
-        if (n.type !== "Individual") return;
-        const d = n.data || {};
-        if (d.source === "hci-topic" && d.role === "автор") return;
-        if (onlyMoved && !d.possibly_moved) return;
-        rows.push({
-          id: n.id,
-          label: n.label,
-          openalex_id: d.openalex_id,
-          confidence: d.openalex_confidence,
-          orcid: d.orcid,
-          works_count: d.works_count,
-          cited_by_count: d.cited_by_count,
-          last_affiliation: d.last_affiliation,
-          possibly_moved: d.possibly_moved,
-          labs: d.labs || [],
-          status: d.openalex_status,
+      let rows;
+      try {
+        rows = (await leadersLiteP()).slice();
+      } catch (_) {
+        rows = [];
+        (await nodesP()).forEach((n) => {
+          if (n.type !== "Individual") return;
+          const d = n.data || {};
+          if (d.source === "hci-topic" && d.role === "автор") return;
+          rows.push({
+            id: n.id,
+            label: n.label,
+            openalex_id: d.openalex_id,
+            confidence: d.openalex_confidence,
+            orcid: d.orcid,
+            works_count: d.works_count,
+            cited_by_count: d.cited_by_count,
+            last_affiliation: d.last_affiliation,
+            possibly_moved: d.possibly_moved,
+            labs: d.labs || [],
+            status: d.openalex_status,
+          });
         });
-      });
+      }
+      if (onlyMoved) rows = rows.filter((r) => r.possibly_moved);
       return jsonResponse(rows);
     }
 
@@ -793,14 +956,13 @@
       const node = await nodeById(id);
       if (!node) return jsonResponse({ detail: "Node not found" }, 404);
       const edges = await edgesP();
-      const nodes = await nodesP();
-      const byId = new Map(nodes.map((n) => [n.id, n]));
       const rel = edges.filter((e) => e.source === id || e.target === id);
       const ids = new Set([id]);
       rel.forEach((e) => {
         ids.add(e.source);
         ids.add(e.target);
       });
+      const byId = await nodesByIds([...ids]);
       const slimKeys = [
         "country",
         "level",

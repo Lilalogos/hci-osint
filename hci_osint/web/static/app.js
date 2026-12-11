@@ -838,9 +838,25 @@ function showEdge(edge) {
   edge.select();
 }
 
+/** Cap photo textures on the cobweb — monograms for the rest (Phase B). */
+const GRAPH_PHOTO_BUDGET = 72;
+
 function toElements(payload) {
-  const nodes = (payload.nodes || []).map((n) => {
+  const ranked = (payload.nodes || []).map((n, idx) => {
     const photo = (n.data && n.data.photo) || photoById[n.id] || "";
+    const rank =
+      n.type === "Individual" ? 0 : n.type === "Lab" ? 1 : n.type === "Organization" ? 2 : 3;
+    return { n, photo, rank, idx };
+  });
+  ranked.sort((a, b) => a.rank - b.rank || a.idx - b.idx);
+  const allowPhoto = new Set();
+  for (const row of ranked) {
+    if (!row.photo) continue;
+    if (allowPhoto.size >= GRAPH_PHOTO_BUDGET) break;
+    allowPhoto.add(row.n.id);
+  }
+  const nodes = (payload.nodes || []).map((n) => {
+    const photo = allowPhoto.has(n.id) ? (n.data && n.data.photo) || photoById[n.id] || "" : "";
     const data = {
       id: n.id,
       label: n.label.length > 40 ? n.label.slice(0, 38) + "…" : n.label,
@@ -1842,7 +1858,7 @@ function faceHtml(name, photo, kind, size) {
   const letters = escapeHtml(initials(name));
   const cls = ["mark", kind || "", size || ""].filter(Boolean).join(" ");
   const img = photo
-    ? `<img alt="" src="${escapeHtml(photo)}" referrerpolicy="no-referrer" onerror="this.remove()" />`
+    ? `<img alt="" src="${escapeHtml(photo)}" width="40" height="40" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />`
     : "";
   return `<span class="${cls}" aria-hidden="true">${letters}${img}</span>`;
 }
@@ -2468,20 +2484,29 @@ async function loadPhotos() {
     photoById = {};
   }
   if (cy) {
+    const ranked = cy.nodes().map((n, idx) => {
+      const type = n.data("type");
+      const rank =
+        type === "Individual" ? 0 : type === "Lab" ? 1 : type === "Organization" ? 2 : 3;
+      return { n, url: photoById[n.id()] || "", rank, idx };
+    });
+    ranked.sort((a, b) => a.rank - b.rank || a.idx - b.idx);
+    let used = 0;
     cy.batch(() => {
-      cy.nodes().forEach((n) => {
-        const url = photoById[n.id()];
-        if (url) {
-          n.data("photo", url);
-          n.removeData("mark");
-        }
+      ranked.forEach((row) => {
+        if (!row.url || used >= GRAPH_PHOTO_BUDGET) return;
+        row.n.data("photo", row.url);
+        row.n.removeData("mark");
+        used += 1;
       });
     });
   }
   if (leadersCache) renderLeaders();
 }
 
-loadPhotos();
+whenIdle(() => {
+  loadPhotos().catch(() => {});
+}, 2500);
 
 let topicLibrary = null;
 let topicLibraryLoading = null;
@@ -3059,10 +3084,10 @@ async function loadJournals() {
   renderJournals();
 }
 
-function whenIdle(fn) {
+function whenIdle(fn, timeout) {
   const ric = window.requestIdleCallback;
-  if (ric) ric(() => fn(), { timeout: 1500 });
-  else setTimeout(fn, 40);
+  if (ric) ric(() => fn(), { timeout: timeout || 1500 });
+  else setTimeout(fn, Math.min(timeout || 40, 200));
 }
 
 function preloadSections() {
