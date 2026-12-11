@@ -1859,10 +1859,20 @@ function closeSuggest() {
 }
 
 async function runSuggest(q, box) {
-  const data = await fetch(`/api/suggest?q=${encodeURIComponent(q)}`).then((r) => r.json());
-  renderSuggest(box, data);
+  if (!box) return;
+  box.hidden = false;
+  box.innerHTML = `<p class="finder-empty">ищу…</p>`;
   const input = $("#finderInput");
-  if (input && box && box.id === "finderSuggest") input.setAttribute("aria-expanded", "true");
+  if (input && box.id === "finderSuggest") input.setAttribute("aria-expanded", "true");
+  try {
+    const response = await fetch(`/api/suggest?q=${encodeURIComponent(q)}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    renderSuggest(box, data);
+  } catch (err) {
+    box.innerHTML = `<p class="finder-empty">Поиск не ответил. Попробуйте ещё раз.</p>`;
+    console.warn("suggest", err);
+  }
 }
 
 function bindSuggest(input, box, { emptyShowsTopics }) {
@@ -1954,9 +1964,10 @@ async function loadCountries() {
     const el = $(sel);
     if (!el) continue;
     countries.forEach((c) => {
+      const name = (c.country || "").trim() || "Без страны";
       const o = document.createElement("option");
-      o.value = c.country;
-      o.textContent = `${c.country} (${c.count})`;
+      o.value = name;
+      o.textContent = `${name} (${c.count})`;
       el.appendChild(o);
     });
   }

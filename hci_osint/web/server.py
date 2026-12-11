@@ -65,6 +65,10 @@ def _broadcast(event: dict) -> None:
             pass
 
 
+def _is_blank_country(country: Optional[str]) -> bool:
+    return (country or "").strip() in ("Без страны", "__none__")
+
+
 def _baked_graph(country: Optional[str], level: Optional[str]) -> Optional[dict]:
     """Precomputed cobweb. Same picture as fcose, without running it in the browser."""
     root = Path(__file__).resolve().parents[2]
@@ -72,7 +76,11 @@ def _baked_graph(country: Optional[str], level: Optional[str]) -> Optional[dict]
     if not manifest_path.exists():
         return None
     graphs = json.loads(manifest_path.read_text(encoding="utf-8")).get("graphs") or {}
-    rel = graphs.get(country) if country else graphs.get("all")
+    if country:
+        key = "Без страны" if _is_blank_country(country) else country
+        rel = graphs.get(key)
+    else:
+        rel = graphs.get("all")
     if not rel:
         return None
     path = root / "docs" / "data" / rel
@@ -826,7 +834,14 @@ def create_app(store: Store) -> FastAPI:
     ):
         """Flat list of all labs (no artificial small cap)."""
         limit = max(1, min(int(limit or 10000), 20000))
-        labs = store.get_nodes(type=NodeType.LAB, country=country, q=q or None, limit=limit)
+        if _is_blank_country(country):
+            labs = [
+                lab
+                for lab in store.get_nodes(type=NodeType.LAB, q=q or None, limit=limit)
+                if not (lab.data.get("country") or "").strip()
+            ]
+        else:
+            labs = store.get_nodes(type=NodeType.LAB, country=country, q=q or None, limit=limit)
         if level:
             labs = [l for l in labs if l.data.get("level") == level]
         return {
@@ -851,7 +866,14 @@ def create_app(store: Store) -> FastAPI:
         from hci_osint.geo import resolve_coords
 
         limit = max(1, min(int(limit or 10000), 20000))
-        labs = store.get_nodes(type=NodeType.LAB, country=country, limit=limit)
+        if _is_blank_country(country):
+            labs = [
+                lab
+                for lab in store.get_nodes(type=NodeType.LAB, limit=limit)
+                if not (lab.data.get("country") or "").strip()
+            ]
+        else:
+            labs = store.get_nodes(type=NodeType.LAB, country=country, limit=limit)
         if level:
             labs = [l for l in labs if l.data.get("level") == level]
 
@@ -875,9 +897,10 @@ def create_app(store: Store) -> FastAPI:
                 lat = float(coords["lat"])
                 lon = float(coords["lon"])
                 if n > 1:
-                    # ~1.5–8 km ring so markers don't stack
+                    # Wider rings so same-city labs stay separable at the default map zoom.
                     angle = (2 * math.pi * i) / n
-                    radius = 0.018 + 0.006 * (i // 12)
+                    ring = i // 12
+                    radius = 0.12 + 0.05 * ring + 0.008 * (i % 12)
                     lat = lat + radius * math.cos(angle)
                     lon = lon + radius * math.sin(angle) / max(0.2, math.cos(math.radians(lat)))
                 items.append(
@@ -934,7 +957,14 @@ def create_app(store: Store) -> FastAPI:
             baked = _baked_graph(country, level)
             if baked is not None:
                 return baked
-        labs = store.get_nodes(type=NodeType.LAB, country=country, limit=limit)
+        if _is_blank_country(country):
+            labs = [
+                lab
+                for lab in store.get_nodes(type=NodeType.LAB, limit=limit)
+                if not (lab.data.get("country") or "").strip()
+            ]
+        else:
+            labs = store.get_nodes(type=NodeType.LAB, country=country, limit=limit)
         if level:
             labs = [l for l in labs if l.data.get("level") == level]
 
@@ -1180,7 +1210,11 @@ def create_app(store: Store) -> FastAPI:
 
     @app.get("/api/countries")
     def countries():
-        return store.stats()["countries"]
+        rows = []
+        for row in store.stats()["countries"]:
+            name = (row.get("country") or "").strip()
+            rows.append({"country": name or "Без страны", "count": row.get("count")})
+        return rows
 
     @app.get("/api/topics")
     def topics_catalog():

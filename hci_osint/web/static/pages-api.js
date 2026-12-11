@@ -145,37 +145,30 @@
     });
   }
 
+  async function suggestNodesIndex() {
+    if (cache.suggestNodes) return cache.suggestNodes;
+    cache.suggestNodes = await loadJson("suggest-nodes.json");
+    return cache.suggestNodes;
+  }
+
+  async function suggestTopicsIndex() {
+    if (cache.suggestTopics) return cache.suggestTopics;
+    const topicsFile = await loadJson("sighci-topics.json").catch(() => ({ clusters: [] }));
+    cache.suggestTopics = topicsFile.clusters || [];
+    return cache.suggestTopics;
+  }
+
+  async function suggestPubsIndex() {
+    if (cache.suggestPubs) return cache.suggestPubs;
+    cache.suggestPubs = await loadJson("pub-index.json").catch(() => []);
+    return cache.suggestPubs;
+  }
+
   async function suggestPayload(query, limit) {
-    if (!cache.suggestIndex) {
-      const [nodes, topicsFile, pubIndex] = await Promise.all([
-        nodesP(),
-        loadJson("sighci-topics.json").catch(() => ({ clusters: [] })),
-        loadJson("pub-index.json").catch(() => []),
-      ]);
-      cache.suggestIndex = {
-        topics: topicsFile.clusters || [],
-        pubs: pubIndex || [],
-        nodes: nodes
-          .filter((n) => n.type === "Individual" || n.type === "Lab" || n.type === "Organization")
-          .map((n) => {
-            const d = n.data || {};
-            const bits = [n.label, d.name_ru, d.organization, d.full_name, d.last_affiliation, d.sighci_cluster, d.topic, d.country, d.city, d.sighci_awards];
-            return {
-              id: n.id,
-              type: n.type,
-              label: n.label,
-              name_ru: d.name_ru || "",
-              organization: d.organization || d.full_name || "",
-              country: d.country || "",
-              sighci: !!(d.sighci || d.source_sighci),
-              hay: foldText(bits.filter(Boolean).join(" ")),
-            };
-          }),
-      };
-    }
     const folded = foldText(query);
+    const [nodes, topicRows] = await Promise.all([suggestNodesIndex(), suggestTopicsIndex()]);
     const topics = [];
-    for (const topic of cache.suggestIndex.topics) {
+    for (const topic of topicRows) {
       const phrases = [topic.ru, topic.en].concat(topic.aliases || []);
       const blob = foldText(phrases.join(" "));
       let hit = false;
@@ -189,7 +182,7 @@
     const organizations = [];
     if (folded.length >= 2) {
       const ranked = [];
-      for (const row of cache.suggestIndex.nodes) {
+      for (const row of nodes) {
         if (!row.hay.includes(folded)) continue;
         const starts = foldText(row.label).startsWith(folded) || foldText(row.name_ru).startsWith(folded);
         ranked.push([row.sighci ? 0 : 1, starts ? 0 : 1, foldText(row.label), row]);
@@ -212,25 +205,30 @@
     }
     const publications = [];
     if (folded.length >= 2) {
-      const rankedPubs = [];
-      for (const row of cache.suggestIndex.pubs) {
-        const hay = row.hay || foldText(`${row.title || ""} ${row.title_ru || ""} ${row.authors || ""}`);
-        if (!hay.includes(folded)) continue;
-        const titleFold = row.title_fold || foldText(`${row.title || ""} ${row.title_ru || ""}`);
-        rankedPubs.push([titleFold.includes(folded) ? 0 : 1, titleFold.startsWith(folded) ? 0 : 1, titleFold, row]);
-      }
-      rankedPubs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : 1));
-      for (const item of rankedPubs.slice(0, limit)) {
-        const row = item[3];
-        publications.push({
-          id: row.id,
-          title: row.title,
-          title_ru: row.title_ru || "",
-          authors: row.authors || "",
-          published: row.published || "",
-          url: row.url || "",
-          pub_type: row.pub_type || "",
-        });
+      try {
+        const pubs = await suggestPubsIndex();
+        const rankedPubs = [];
+        for (const row of pubs) {
+          const hay = row.hay || foldText(`${row.title || ""} ${row.title_ru || ""} ${row.authors || ""}`);
+          if (!hay.includes(folded)) continue;
+          const titleFold = row.title_fold || foldText(`${row.title || ""} ${row.title_ru || ""}`);
+          rankedPubs.push([titleFold.includes(folded) ? 0 : 1, titleFold.startsWith(folded) ? 0 : 1, titleFold, row]);
+        }
+        rankedPubs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : 1));
+        for (const item of rankedPubs.slice(0, limit)) {
+          const row = item[3];
+          publications.push({
+            id: row.id,
+            title: row.title,
+            title_ru: row.title_ru || "",
+            authors: row.authors || "",
+            published: row.published || "",
+            url: row.url || "",
+            pub_type: row.pub_type || "",
+          });
+        }
+      } catch (_) {
+        // Names and topics already returned; publications can arrive later.
       }
     }
     return { q: query, topics: topics.slice(0, 12), people, labs, organizations, publications };
@@ -364,6 +362,17 @@
     };
   }
 
+  function isBlankCountry(value) {
+    return value === "Без страны" || value === "__none__";
+  }
+
+  function countryMatches(actual, wanted) {
+    if (!wanted) return true;
+    const have = (actual || "").trim();
+    if (isBlankCountry(wanted)) return !have;
+    return have === wanted;
+  }
+
   function fanMap(items) {
     const buckets = new Map();
     items.forEach((item) => {
@@ -386,7 +395,9 @@
         let lon = Number(item.lon);
         if (n > 1) {
           const angle = (2 * Math.PI * i) / n;
-          const radius = 0.018 + 0.006 * Math.floor(i / 12);
+          // Wider rings so same-city labs stay separable at the default map zoom.
+          const ring = Math.floor(i / 12);
+          const radius = 0.12 + 0.05 * ring + 0.008 * (i % 12);
           lat = lat + radius * Math.cos(angle);
           lon = lon + (radius * Math.sin(angle)) / Math.max(0.2, Math.cos((lat * Math.PI) / 180));
         }
@@ -475,7 +486,13 @@
         return jsonResponse({ count: 0, books_n: 0, chapters_n: 0, books: [] });
       }
     }
-    if (path === "/api/countries") return jsonResponse((await meta()).stats.countries || []);
+    if (path === "/api/countries") {
+      const rows = ((await meta()).stats.countries || []).map((row) => ({
+        country: (row.country || "").trim() ? row.country : "Без страны",
+        count: row.count,
+      }));
+      return jsonResponse(rows);
+    }
 
     if (path === "/api/search" || path === "/api/suggest") {
       const query = q.get("q") || "";
@@ -494,7 +511,7 @@
       const limit = Number(q.get("limit") || 10000);
       const nodes = await nodesP();
       let labs = nodes.filter((n) => n.type === "Lab");
-      if (country) labs = labs.filter((n) => (n.data || {}).country === country);
+      if (country) labs = labs.filter((n) => countryMatches((n.data || {}).country, country));
       if (level) labs = labs.filter((n) => (n.data || {}).level === level);
       if (query) {
         labs = labs.filter((n) => {
@@ -511,7 +528,7 @@
       const level = q.get("level") || "";
       const doc = await mapP();
       let items = (doc.items || []).slice();
-      if (country) items = items.filter((n) => (n.data || {}).country === country);
+      if (country) items = items.filter((n) => countryMatches((n.data || {}).country, country));
       if (level) items = items.filter((n) => (n.data || {}).level === level);
       const fanned = fanMap(items);
       return jsonResponse({
@@ -552,7 +569,7 @@
           labs: (p.lab_ids || []).map((id) => ({ id, label: labels.get(id) || id })),
         }));
       let items = await pubs();
-      if (country) items = items.filter((p) => p.country === country);
+      if (country) items = items.filter((p) => countryMatches(p.country, country));
       if (labId) items = items.filter((p) => (p.lab_ids || []).includes(labId));
       if (onlyNew) items = items.filter((p) => p.is_new);
       if (query) {
@@ -634,7 +651,7 @@
         if (!d.website) return;
         const st = d.site_status || "не проверен";
         if (status && st !== status) return;
-        if (country && d.country !== country) return;
+        if (country && !countryMatches(d.country, country)) return;
         rows.push({
           id: n.id,
           label: n.label,
