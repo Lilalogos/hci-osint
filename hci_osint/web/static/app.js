@@ -917,6 +917,15 @@ const LAYOUT_EDGE_TYPES = new Set([
   "SAME_TOPIC",
 ]);
 
+/** Resolve /static/... both on FastAPI and GitHub Pages (base path aware). */
+function staticAsset(rel) {
+  const el = document.querySelector('script[src*="app.js"]');
+  if (el && el.src) {
+    return new URL(rel, el.src.replace(/[^/]*$/, "")).href;
+  }
+  return `/static/${rel}`;
+}
+
 function loadScript(src) {
   return new Promise((resolve, reject) => {
     const existing = document.querySelector(`script[src="${src}"]`);
@@ -931,6 +940,7 @@ function loadScript(src) {
     }
     const script = document.createElement("script");
     script.src = src;
+    script.async = true;
     script.onload = () => {
       script.dataset.loaded = "1";
       resolve();
@@ -940,14 +950,24 @@ function loadScript(src) {
   });
 }
 
+let cytoLoading = null;
+function ensureCytoscape() {
+  if (typeof cytoscape !== "undefined") return Promise.resolve();
+  if (!cytoLoading) {
+    cytoLoading = loadScript(staticAsset("vendor/cytoscape-3.30.2.min.js"));
+  }
+  return cytoLoading;
+}
+
 let fcoseReady = false;
 let fcoseLoading = null;
 function ensureFcose() {
   if (fcoseReady) return Promise.resolve();
   if (!fcoseLoading) {
-    fcoseLoading = loadScript("https://unpkg.com/layout-base/layout-base.js")
-      .then(() => loadScript("https://unpkg.com/cose-base/cose-base.js"))
-      .then(() => loadScript("https://unpkg.com/cytoscape-fcose@2.1.0/cytoscape-fcose.js"))
+    fcoseLoading = ensureCytoscape()
+      .then(() => loadScript(staticAsset("vendor/layout-base.min.js")))
+      .then(() => loadScript(staticAsset("vendor/cose-base.min.js")))
+      .then(() => loadScript(staticAsset("vendor/cytoscape-fcose-2.1.0.js")))
       .then(() => {
         fcoseReady = true;
       });
@@ -961,9 +981,9 @@ function ensureLeaflet() {
   if (!leafletLoading) {
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    css.href = staticAsset("vendor/leaflet-1.9.4.css");
     document.head.appendChild(css);
-    leafletLoading = loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js");
+    leafletLoading = loadScript(staticAsset("vendor/leaflet-1.9.4.js"));
   }
   return leafletLoading;
 }
@@ -1116,6 +1136,8 @@ async function loadGraph() {
   const st = $("#jobStatus");
   if (st) st.textContent = "Загрузка графа…";
   try {
+    await ensureCytoscape();
+    if (!cy) initCy();
     const data = await fetch(`/api/graph?${params}`).then((r) => r.json());
     labsListCache = [];
     labsListKey = "";
@@ -1139,8 +1161,6 @@ async function loadGraph() {
   } catch (err) {
     if (st) st.textContent = "Не удалось загрузить граф";
     console.warn("loadGraph", err);
-  } finally {
-    finishBoot();
   }
 }
 
@@ -1833,14 +1853,6 @@ function finishBoot() {
   el.classList.add("boot-done");
   el.setAttribute("aria-busy", "false");
   setTimeout(() => el.remove(), 400);
-  warmMap();
-}
-
-function warmMap() {
-  whenIdle(() => {
-    ensureLeaflet().catch(() => {});
-    prefetchMap().catch(() => {});
-  });
 }
 
 function escapeHtml(s) {
@@ -3054,7 +3066,7 @@ function whenIdle(fn) {
 }
 
 function preloadSections() {
-  loadJournals().catch(() => {});
+  /* Phase A: no eager prefetch — tabs load on demand */
 }
 
 function renderJournals() {
@@ -3572,7 +3584,6 @@ function connectEvents() {
 }
 
 // boot
-initCy();
 $("#refreshBtn") && ($("#refreshBtn").onclick = refreshData);
 $$("[data-view].view-btn").forEach((b) => {
   b.onclick = () => setGraphViewMode(b.dataset.view);
@@ -3592,7 +3603,20 @@ $("#mapGeocode") &&
 setGraphViewMode("web");
 
 renderOsintGlossary();
-Promise.all([loadCountries(), loadTopics()]).then(() => {
+connectEvents();
+finishBoot();
+
+(async function bootApp() {
+  const st = $("#jobStatus");
+  try {
+    await ensureCytoscape();
+    if (!cy) initCy();
+  } catch (err) {
+    console.warn("cytoscape", err);
+    if (st) st.textContent = "Cytoscape не загрузился";
+    return;
+  }
+  await Promise.all([loadCountries(), loadTopics()]);
   const usa = [...$("#countrySelect").options].find((o) => o.value === "США");
   if (usa) $("#countrySelect").value = "США";
   loadGraph();
@@ -3603,7 +3627,4 @@ Promise.all([loadCountries(), loadTopics()]).then(() => {
       loadSummary();
     })
     .catch(() => {});
-});
-connectEvents();
-preloadSections();
-setTimeout(finishBoot, 20000);
+})();

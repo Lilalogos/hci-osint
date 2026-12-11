@@ -71,6 +71,7 @@ def _copy_ui(out: Path) -> None:
     net_html = net.read_text(encoding="utf-8")
     net_html = net_html.replace('href="/static/network/', 'href="')
     net_html = net_html.replace('src="/static/network/', 'src="')
+    net_html = net_html.replace('src="/static/vendor/', 'src="../vendor/')
     net_html = net_html.replace('href="/"', 'href="../../index.html"')
     net.write_text(net_html, encoding="utf-8")
 
