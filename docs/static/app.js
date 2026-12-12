@@ -301,6 +301,8 @@ window.addEventListener("hashchange", () => applyRoute());
 function initCy() {
   cy = cytoscape({
     container: $("#cy"),
+    textureOnViewport: false,
+    hideEdgesOnViewport: false,
     style: [
       {
         selector: "node",
@@ -569,10 +571,10 @@ function initCy() {
     node.style("z-index", 999);
   });
   cy.on("mouseout", "node", () => {
-    updateLabelDensity();
+    scheduleLabelDensity();
   });
   cy.on("zoom pan", () => {
-    updateLabelDensity();
+    scheduleLabelDensity();
     scheduleVisiblePhotos();
   });
   buildLegend();
@@ -880,6 +882,23 @@ function toElements(payload) {
   return [...nodes, ...edges];
 }
 
+let labelFrame = 0;
+function scheduleLabelDensity() {
+  if (labelFrame) return;
+  labelFrame = requestAnimationFrame(() => {
+    labelFrame = 0;
+    updateLabelDensity();
+  });
+}
+
+function setAllGraphMotion(on) {
+  if (!cy || typeof cy.renderer !== "function") return;
+  const renderer = cy.renderer();
+  if (!renderer) return;
+  renderer.textureOnViewport = !!on;
+  renderer.hideEdgesOnViewport = !!on;
+}
+
 function updateLabelDensity() {
   if (!cy) return;
   const zoom = cy.zoom();
@@ -1139,6 +1158,7 @@ async function loadGraph() {
   try {
     await ensureCytoscape();
     if (!cy) initCy();
+    setAllGraphMotion(!country);
     const data = await fetch(`/api/graph?${params}`).then((r) => r.json());
     labsListCache = [];
     labsListKey = "";
@@ -1154,15 +1174,18 @@ async function loadGraph() {
     buildLegend();
     applyLegendFilter();
     applyLayout();
+    requestAnimationFrame(() => finishBoot());
     if (graphViewMode === "list") loadLabsList();
     if (st) {
       st.textContent = `паутина · орг: ${orgCount} · лаб: ${labCount} · люди: ${peopleCount} · рёбер: ${(data.edges || []).length} · темы: ${byType.SAME_TOPIC || 0} · город-мостов: ${byType.SAME_CITY || 0}`;
     }
     applyTopicColors();
     schedulePhotos();
+    attachPhotoLayer();
   } catch (err) {
     if (st) st.textContent = "Не удалось загрузить граф";
     console.warn("loadGraph", err);
+    finishBoot();
   }
 }
 
@@ -1207,7 +1230,7 @@ function renderLabsList(items) {
   const tb = $("#labsListTable tbody");
   const countEl = $("#listCount");
   if (!tb) return;
-  const q = ($("#listQ")?.value || "").trim().toLowerCase();
+  const q = ($("#listQ")?.value || "").trim();
   let rows = items || [];
   const topicFilter = topicsEnabled
     ? ($("#topicSelect")?.value || "").trim()
@@ -1221,7 +1244,7 @@ function renderLabsList(items) {
       );
     });
   }
-  if (q) {
+  if (searchTokens(q).length) {
     rows = rows.filter((n) => {
       const hay = [
         n.label,
@@ -1231,15 +1254,11 @@ function renderLabsList(items) {
         n.data?.level,
         ...(n.data?.tags || []),
         n.data?.primary_tag,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
+      ].join(" ");
+      return hasAllTokens(hay, q);
     });
   }
-  tb.innerHTML = "";
-  const frag = document.createDocumentFragment();
-  rows.forEach((n) => {
+  paintRows(tb, rows, (n) => {
     const tr = document.createElement("tr");
     const site = n.data?.website
       ? `<a href="${escapeHtml(n.data.website)}" target="_blank" rel="noopener">сайт</a>`
@@ -1259,10 +1278,39 @@ function renderLabsList(items) {
       e.preventDefault();
       focusNode(n.id);
     };
-    frag.appendChild(tr);
+    return tr;
   });
-  tb.appendChild(frag);
   if (countEl) countEl.textContent = `показано ${rows.length} из ${(items || []).length}`;
+}
+
+function paintHtml(host, htmlRows, chunk) {
+  const size = chunk || 150;
+  const token = (host._paintToken = (host._paintToken || 0) + 1);
+  host.innerHTML = "";
+  let index = 0;
+  const step = () => {
+    if (!host.isConnected || host._paintToken !== token) return;
+    host.insertAdjacentHTML("beforeend", htmlRows.slice(index, index + size).join(""));
+    index += size;
+    if (index < htmlRows.length) requestAnimationFrame(step);
+  };
+  step();
+}
+
+function paintRows(host, rows, draw, chunk) {
+  const size = chunk || 150;
+  const token = (host._paintToken = (host._paintToken || 0) + 1);
+  host.replaceChildren();
+  let index = 0;
+  const step = () => {
+    if (!host.isConnected || host._paintToken !== token) return;
+    const frag = document.createDocumentFragment();
+    const end = Math.min(rows.length, index + size);
+    for (; index < end; index++) frag.appendChild(draw(rows[index]));
+    host.appendChild(frag);
+    if (index < rows.length) requestAnimationFrame(step);
+  };
+  step();
 }
 
 function ringNewNodes(data, aroundId) {
@@ -2500,7 +2548,7 @@ function renderFeedCard(p) {
     <div class="meta">
       <span>${p.published || "без даты"}</span>
       <span class="badge">${escapeHtml(p.pub_type)}</span>
-      <span>${escapeHtml(p.country || "")}</span>
+      <span>${escapeHtml((p.countries && p.countries.length ? p.countries.join(" / ") : p.country) || "")}</span>
       ${badgeNew}
     </div>
     <h3>${p.url ? `<a href="${p.url}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>` : escapeHtml(p.title)}</h3>
@@ -2520,6 +2568,52 @@ function appendFeedCards(host, items) {
 }
 
 let feedMode = "updates";
+let feedSeq = 0;
+let feedQTimer = 0;
+
+const FEED_SOURCE_LABEL = {
+  openalex: "OpenAlex",
+  dblp: "DBLP",
+  arxiv: "arXiv",
+  openalex_affiliation: "аффилиации OpenAlex",
+};
+
+function paintFeedModeCounts(updates, papers) {
+  const updatesBtn = document.querySelector('[data-feed-mode="updates"]');
+  const papersBtn = document.querySelector('[data-feed-mode="publications"]');
+  if (updatesBtn && updates != null) updatesBtn.textContent = `Обновления (${updates})`;
+  if (papersBtn && papers != null) papersBtn.textContent = `Публикации (${papers})`;
+}
+
+function wireFeedSwitch(host) {
+  host.querySelectorAll("[data-feed-switch]").forEach((btn) => {
+    btn.onclick = () => {
+      const sel = $("#feedSource");
+      if (sel) sel.value = btn.dataset.feedSwitch || "";
+      loadFeed(true);
+    };
+  });
+}
+
+function feedEmptyHtml(data, siteMode) {
+  const updates = data.updates_total || 0;
+  const papers = data.publications_total || 0;
+  const other = data.other_channels || {};
+  const bits = Object.entries(other).filter(([, n]) => n);
+  if (siteMode && !updates && !papers && bits.length) {
+    const lines = bits
+      .map(([src, n]) => `В ${src === "openalex_affiliation" ? "аффилиациях OpenAlex" : FEED_SOURCE_LABEL[src] || src} — ${n} публикаций`)
+      .join(". ");
+    const buttons = bits
+      .map(([src]) => {
+        const label = FEED_SOURCE_LABEL[src] || src;
+        return `<button type="button" class="btn ghost" data-feed-switch="${src}">Открыть ${label}</button>`;
+      })
+      .join("");
+    return `<div class="feed-empty"><p>На сайтах лабораторий ничего не найдено. ${lines}.</p><div class="btn-row">${buttons}</div></div>`;
+  }
+  return `<p class="muted">Ничего не найдено</p>`;
+}
 
 function syncFeedModeControls() {
   const siteMode = !$("#feedSource")?.value;
@@ -2530,9 +2624,13 @@ function syncFeedModeControls() {
 }
 
 async function loadFeed(reset = false) {
+  const seq = ++feedSeq;
+  const host = $("#feedList");
   if (reset) {
     feedOffset = 0;
-    $("#feedList").innerHTML = `<p class="muted">Загрузка…</p>`;
+    if (host) host.innerHTML = `<p class="muted">Загрузка…</p>`;
+    const more = $("#feedMore");
+    if (more) more.hidden = true;
     refreshFeedCoverage();
   }
   syncFeedModeControls();
@@ -2551,25 +2649,62 @@ async function loadFeed(reset = false) {
   if (since) params.set("since", since);
   if (siteMode) params.set("bucket", feedMode === "publications" ? "publications" : "updates");
 
-  const data = await fetch(`/api/feed?${params}`).then((r) => r.json());
-  if (reset) $("#feedList").innerHTML = "";
-  appendFeedCards($("#feedList"), data.items || []);
-  feedOffset += (data.items || []).length;
-  const total = data.total ?? feedOffset;
-  $("#feedMore").hidden = feedOffset >= total || !(data.items || []).length;
-  const countEl = $("#feedCount");
-  if (countEl) {
-    const y = $("#feedYears")?.value;
-    const period = !y || y === "0" ? "все даты" : `${y} г.`;
-    const kind = siteMode
-      ? feedMode === "publications"
-        ? "публикации со страниц"
-        : "обновления на сайтах"
-      : "записи";
-    countEl.textContent = `${kind}: ${total} · показано ${feedOffset} · ${period}`;
+  try {
+    const res = await fetch(`/api/feed?${params}`);
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    if (seq !== feedSeq) return;
+    if (data.detail && !Array.isArray(data.items)) throw new Error(String(data.detail));
+    const items = data.items || [];
+    if (reset && host) host.innerHTML = "";
+    if (reset && !items.length && host) {
+      host.innerHTML = feedEmptyHtml(data, siteMode);
+      wireFeedSwitch(host);
+    } else if (host) {
+      appendFeedCards(host, items);
+    }
+    feedOffset += items.length;
+    const total = data.total ?? feedOffset;
+    const more = $("#feedMore");
+    if (more) more.hidden = feedOffset >= total || !items.length;
+    const countEl = $("#feedCount");
+    if (countEl) {
+      const y = $("#feedYears")?.value;
+      const period = !y || y === "0" ? "все даты" : `${y} г.`;
+      const kind = siteMode
+        ? feedMode === "publications"
+          ? "публикации со страниц"
+          : "обновления на сайтах"
+        : "записи";
+      countEl.textContent = `${kind}: ${total} · показано ${feedOffset} · ${period}`;
+    }
+    if (siteMode) paintFeedModeCounts(data.updates_total, data.publications_total);
+  } catch (err) {
+    if (seq !== feedSeq) return;
+    if (host) {
+      host.innerHTML = `<div class="feed-empty"><p>Не удалось загрузить ленту.</p><button type="button" class="btn" id="feedRetry">Повторить</button></div>`;
+      const retry = $("#feedRetry");
+      if (retry) retry.onclick = () => loadFeed(true);
+    }
+    const more = $("#feedMore");
+    if (more) more.hidden = true;
+    const countEl = $("#feedCount");
+    if (countEl) countEl.textContent = "";
   }
 }
 $("#feedLoad").onclick = () => loadFeed(true);
+$("#feedQ") &&
+  $("#feedQ").addEventListener("input", () => {
+    clearTimeout(feedQTimer);
+    feedQTimer = setTimeout(() => loadFeed(true), 300);
+  });
+$("#feedQ") &&
+  $("#feedQ").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    clearTimeout(feedQTimer);
+    loadFeed(true);
+  });
 $("#feedMore").onclick = () => loadFeed(false);
 $("#feedCountry") && ($("#feedCountry").onchange = () => loadFeed(true));
 $("#feedYears") && ($("#feedYears").onchange = () => loadFeed(true));
@@ -2601,8 +2736,7 @@ async function loadSites() {
   if ($("#siteCountry").value) params.set("country", $("#siteCountry").value);
   const rows = await fetch(`/api/checks/sites?${params}`).then((r) => r.json());
   const tb = $("#sitesTable tbody");
-  tb.innerHTML = "";
-  rows.forEach((r) => {
+  paintRows(tb, rows, (r) => {
     const tr = document.createElement("tr");
     const badge =
       r.site_status === "жив"
@@ -2621,7 +2755,7 @@ async function loadSites() {
       e.preventDefault();
       focusNode(r.id);
     };
-    tb.appendChild(tr);
+    return tr;
   });
 }
 $("#sitesLoad").onclick = loadSites;
@@ -2636,9 +2770,7 @@ function renderLeaders() {
   const rows = leadersFilter === "moved" ? moved : all;
   const tb = $("#leadersTable tbody");
   if (!tb) return;
-  tb.innerHTML = "";
-  const frag = document.createDocumentFragment();
-  rows.forEach((r) => {
+  paintRows(tb, rows, (r) => {
     const tr = document.createElement("tr");
     const oa = r.openalex_id
       ? `<a href="${r.openalex_id}" target="_blank">${r.openalex_id.split("/").pop()}</a>`
@@ -2655,9 +2787,8 @@ function renderLeaders() {
       e.preventDefault();
       focusNode(r.id);
     };
-    frag.appendChild(tr);
+    return tr;
   });
-  tb.appendChild(frag);
   const hint = $("#leadersHint");
   if (hint) {
     hint.textContent = leadersFilter === "moved"
@@ -2700,7 +2831,54 @@ $$("[data-leaders]").forEach((b) => {
   };
 });
 
+function createPhotoLayer(cy, loadPack) {
+  const MIN_ZOOM = 0.5;
+  const BATCH = 150;
+  let pack = null;
+  let timer = 0;
+
+  async function apply() {
+    if (cy.destroyed() || cy.zoom() < MIN_ZOOM) return;
+    if (!pack) pack = await loadPack().catch(() => ({}));
+    const ext = cy.extent();
+    const todo = [];
+    cy.nodes(":visible").forEach((n) => {
+      if (n.data("photo") || !pack[n.id()]) return;
+      const p = n.position();
+      if (p.x < ext.x1 || p.x > ext.x2 || p.y < ext.y1 || p.y > ext.y2) return;
+      todo.push(n);
+    });
+    cy.batch(() => todo.slice(0, BATCH).forEach((n) => n.data("photo", pack[n.id()])));
+    if (todo.length > BATCH) schedule();
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(apply, 120);
+  }
+
+  cy.on("viewport layoutstop", schedule);
+  schedule();
+  return { refresh: schedule, reset() { pack = null; schedule(); } };
+}
+
+let photoLayer = null;
+
+function loadGraphPhotoPack() {
+  const country = $("#countrySelect").value || "all";
+  return fetch(`/api/graph-photos?country=${encodeURIComponent(country)}`)
+    .then((response) => response.json())
+    .then((data) => (data && !Array.isArray(data) ? data : {}));
+}
+
+function attachPhotoLayer() {
+  if (!window.HCI_PAGES || !cy) return;
+  if (!photoLayer) photoLayer = createPhotoLayer(cy, loadGraphPhotoPack);
+  else photoLayer.reset();
+}
+
 function paintNodePhoto(node) {
+  if (window.HCI_PAGES) return false;
   const url = photoById[node.id()];
   if (!url || node.data("photo") === url) return false;
   node.data("photo", url);
@@ -2709,7 +2887,7 @@ function paintNodePhoto(node) {
 }
 
 function applyVisiblePhotos() {
-  if (!cy) return 0;
+  if (window.HCI_PAGES || !cy) return 0;
   const zoom = cy.zoom();
   const ext = cy.extent();
   const pad = 48 / zoom;
@@ -2817,14 +2995,13 @@ function topicHay(item) {
 
 function renderTopicNav() {
   if (!topicLibrary) return;
-  const q = ($("#topicQ")?.value || "").trim().toLowerCase();
+  const q = ($("#topicQ")?.value || "").trim();
   const paint = (el, items) => {
     if (!el) return;
     el.innerHTML = "";
     const frag = document.createDocumentFragment();
-    const needle = q.replace(/ё/g, "е");
     items.forEach((item) => {
-      if (needle && !topicHay(item).includes(needle)) return;
+      if (searchTokens(q).length && !hasAllTokens(topicHay(item), q)) return;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "topic-link" + (item.id === topicCurrent ? " active" : "");
@@ -2924,22 +3101,20 @@ function shelfMatchesTopic(book, item) {
 }
 
 function shelfFiltered() {
-  const q = ($("#shelfQ")?.value || "").trim().toLowerCase();
+  const q = ($("#shelfQ")?.value || "").trim();
   const item = shelfTopic ? findTopic(shelfTopic) : null;
   return (shelfBooks?.books || []).filter((book) => {
     if (shelfKind !== "all" && book.kind !== shelfKind) return false;
     if (!shelfMatchesTopic(book, item)) return false;
-    if (!q) return true;
+    if (!searchTokens(q).length) return true;
     const hay = [
       book.title,
       book.authors,
       book.venue,
       ...(book.labs || []).map((lab) => `${lab.label} ${lab.organization}`),
       ...(book.people || []).map((person) => person.label),
-    ]
-      .join(" ")
-      .toLowerCase();
-    return hay.includes(q);
+    ].join(" ");
+    return hasAllTokens(hay, q);
   });
 }
 
@@ -3058,8 +3233,8 @@ function volumeHtml(book) {
   const width = tall ? 112 : 86;
   const author = (book.authors || "").split(",")[0].trim();
   const cover = coverUrl(book);
-  const photo = cover
-    ? `<img alt="" src="${escapeHtml(cover)}" referrerpolicy="no-referrer" />`
+    const photo = cover
+    ? `<img alt="" src="${escapeHtml(cover)}" width="${width}" height="${height}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`
     : "";
   const tag = book.url ? "a" : "button";
   const href = book.url ? ` href="${escapeHtml(book.url)}" target="_blank" rel="noopener"` : ` type="button"`;
@@ -3355,11 +3530,11 @@ function preloadSections() {
 }
 
 function renderJournals() {
-  const q = ($("#journalQ")?.value || "").trim().toLowerCase();
+  const q = ($("#journalQ")?.value || "").trim();
   const quartile = $("#journalQart")?.value || "";
   const kind = $("#journalType")?.value || "";
   const rows = (journalRows || []).filter((row) => {
-    if (q && !(row.title || "").toLowerCase().includes(q)) return false;
+    if (searchTokens(q).length && !hasAllTokens(row.title || "", q)) return false;
     if (quartile === "none") return !row.quartile;
     if (quartile && row.quartile !== quartile) return false;
     if (kind && row.type !== kind) return false;
@@ -3367,8 +3542,7 @@ function renderJournals() {
   });
   const body = $("#journalsTable tbody");
   if (!body) return;
-  body.innerHTML = rows
-    .map((row) => {
+  const htmlRows = rows.map((row) => {
       const qart = row.quartile ? `<span class="badge q-${row.quartile}">${row.quartile}</span>` : "";
       const href = `https://www.scimagojr.com/journalsearch.php?q=${encodeURIComponent(row.title)}&tip=jou`;
       const sjr = row.sjr == null ? "" : Number(row.sjr).toFixed(3);
@@ -3385,8 +3559,8 @@ function renderJournals() {
         <td class="num">${Number(row.cites_per_doc_2y).toFixed(2)}</td>
         <td><button type="button" class="hci-btn" data-rank="${row.rank}">статьи${n}</button></td>
       </tr>`;
-    })
-    .join("");
+  });
+  paintHtml(body, htmlRows);
   const count = $("#journalCount");
   if (count) count.textContent = `${rows.length} из ${(journalRows || []).length}`;
 }
@@ -3448,7 +3622,21 @@ function ruDate(iso) {
 }
 
 function foldSearch(value) {
-  return (value || "").toLowerCase().replace(/ё/g, "е");
+  return String(value || "")
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/ё/g, "е");
+}
+
+function searchTokens(value) {
+  return foldSearch(value).match(/[a-z0-9\u0400-\u04ff]+/g) || [];
+}
+
+function hasAllTokens(text, query) {
+  const tokens = searchTokens(query);
+  if (!tokens.length) return true;
+  return tokens.every((token) => foldSearch(text).includes(token));
 }
 
 async function loadArxiv() {
@@ -3561,7 +3749,7 @@ function fillVisibleAbstracts() {
 
 function arxivMatches(paper, query, topic) {
   if (topic && !(paper.topics || []).includes(topic)) return false;
-  if (query && !paper._hay.includes(query)) return false;
+  if (query && !hasAllTokens(paper._hay || "", query)) return false;
   return true;
 }
 
@@ -3706,7 +3894,7 @@ function renderArxiv(options = {}) {
   if (topicsBox) {
     const visible = topics.filter((topic) => {
       const blob = foldSearch(`${topic.label} ${topic.label_en || ""} ${topic.id}`);
-      return !topicQuery || blob.includes(topicQuery);
+      return !searchTokens(topicQuery).length || hasAllTokens(blob, topicQuery);
     });
     const chips = [arxivTopicButton(null, papers.length)];
     if (arxivTopicsOpen) {
@@ -3890,7 +4078,12 @@ setGraphViewMode("web");
 
 renderOsintGlossary();
 connectEvents();
-finishBoot();
+
+if (window.HCI_PAGES && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register(new URL("sw.js", document.baseURI)).catch(() => {});
+  });
+}
 
 (async function bootApp() {
   const st = $("#jobStatus");
@@ -3900,6 +4093,7 @@ finishBoot();
   } catch (err) {
     console.warn("cytoscape", err);
     if (st) st.textContent = "Cytoscape не загрузился";
+    finishBoot();
     return;
   }
   await Promise.all([loadCountries(), loadTopics()]);

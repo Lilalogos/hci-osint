@@ -107,17 +107,55 @@
       .replace(/ё/g, "е");
   }
 
-  function suggestShardKeys(folded, prefix) {
+  const LAYOUT_EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+  const LAYOUT_RU = "йцукенгшщзхъфывапролджэячсмитьбюё";
+  const LAYOUT_TO_RU = new Map([...LAYOUT_EN].map((ch, i) => [ch, LAYOUT_RU[i]]));
+  const LAYOUT_TO_EN = new Map([...LAYOUT_RU].map((ch, i) => [ch, LAYOUT_EN[i]]));
+
+  function swapLayout(text) {
+    return [...(text || "").toLowerCase()].map((ch) => LAYOUT_TO_RU.get(ch) || LAYOUT_TO_EN.get(ch) || ch).join("");
+  }
+
+  function tokenize(text) {
+    return foldText(text).match(/[a-z0-9\u0400-\u04ff]+/g) || [];
+  }
+
+  function queryVariants(query) {
+    const seen = new Set();
+    const out = [];
+    const swapped = tokenize(swapLayout(query)).filter((token) => token.length >= 3);
+    [tokenize(query), swapped].forEach((tokens) => {
+      const key = tokens.join(" ");
+      if (tokens.length && !seen.has(key)) {
+        seen.add(key);
+        out.push(tokens);
+      }
+    });
+    return out;
+  }
+
+  function searchReady(query) {
+    return queryVariants(query).some((tokens) => tokens.some((token) => token.length >= 2));
+  }
+
+  function hasAllTokens(text, query) {
+    const tokens = tokenize(query);
+    if (!tokens.length) return true;
+    const hay = foldText(text);
+    return tokens.every((token) => hay.includes(token));
+  }
+
+  function suggestShardKeys(query, prefix) {
     const width = prefix || 2;
-    const tokens = folded.match(/[a-z0-9\u0400-\u04ff]{2,}/g) || [];
     const keys = new Set();
     const addTok = (tok) => {
       if (SUGGEST_STOP.has(tok)) {
         if (tok.length >= 4) keys.add(tok.slice(0, 4));
       } else if (tok.length >= 2) keys.add(tok.slice(0, width));
     };
-    if (tokens.length) tokens.forEach(addTok);
-    else if (folded.length >= 2) keys.add(folded.slice(0, 2));
+    const variants = queryVariants(query);
+    if (variants.length) variants.forEach((tokens) => tokens.forEach(addTok));
+    else if (foldText(query).length >= 2) keys.add(foldText(query).slice(0, width));
     return [...keys];
   }
 
@@ -219,6 +257,36 @@
     const have = (actual || "").trim();
     if (isBlankCountry(wanted)) return !have;
     return have === wanted;
+  }
+
+  function splitCountry(value) {
+    const text = (value || "").trim();
+    if (!text || text === "Без страны" || text === "__none__" || text === "—" || text === "-") return [];
+    const seen = new Set();
+    const parts = [];
+    text.split("/").forEach((bit) => {
+      const name = bit.trim();
+      if (!name || name === "Без страны" || name === "__none__" || seen.has(name)) return;
+      seen.add(name);
+      parts.push(name);
+    });
+    return parts;
+  }
+
+  function countrySelected(countries, wanted) {
+    const want = (wanted || "").trim();
+    if (!want) return true;
+    const have = (countries || []).map((name) => (name || "").trim()).filter(Boolean);
+    if (want === "Без страны" || want === "__none__" || want === "—" || want === "-") return !have.length;
+    const parts = splitCountry(want);
+    if (!parts.length) return !have.length;
+    if (parts.length === 1) return have.indexOf(parts[0]) >= 0;
+    return parts.every((part) => have.indexOf(part) >= 0);
+  }
+
+  function pubCountries(p) {
+    if (Array.isArray(p.countries)) return p.countries;
+    return splitCountry(p.country);
   }
 
   function graphFile(man, country) {
@@ -342,6 +410,17 @@
     return bestDelta <= 0.2 * 365 * 86400000 ? best : null;
   }
 
+  let countryFeedP = null;
+  function countryFeedTable(feed) {
+    const map = feed && feed.by_country;
+    if (!map) return Promise.resolve({});
+    if (typeof map === "string") {
+      if (!countryFeedP) countryFeedP = loadJson(map);
+      return countryFeedP;
+    }
+    return Promise.resolve(map);
+  }
+
   let pubsP = null;
   function allPubs() {
     if (!pubsP) {
@@ -402,134 +481,228 @@
       }));
       return [...byId.values()];
     }
-    function paperHay(row) {
-      const id = row.pub_type === "arxiv" ? row.id : "";
-      return row.hay || foldText([row.title, row.title_ru, row.authors, id].filter(Boolean).join(" "));
+    const EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.\`";
+    const RU = "йцукенгшщзхъфывапролджэячсмитьбюё";
+    const TO_RU = new Map([...EN].map((c, i) => [c, RU[i]]));
+    const TO_EN = new Map([...RU].map((c, i) => [c, EN[i]]));
+    function fold(value) {
+      return (value || "").normalize("NFKD").replace(/\\p{M}/gu, "").toLowerCase().replace(/ё/g, "е");
     }
-    function rankBand(title, extra, folded) {
-      const foldedTitle = foldText(title);
-      if (folded && foldedTitle.indexOf(folded) === 0) return 0;
-      if (folded && foldedTitle.indexOf(folded) >= 0) return 1;
-      if (folded && foldText(extra).indexOf(folded) >= 0) return 2;
-      return 9;
+    function swapLayout(text) {
+      return [...text.toLowerCase()].map((c) => TO_RU.get(c) || TO_EN.get(c) || c).join("");
     }
-    function byRank(a, b) {
-      return a._rank[0] - b._rank[0] || a._rank[1] - b._rank[1] || (a._rank[2] < b._rank[2] ? -1 : a._rank[2] > b._rank[2] ? 1 : 0);
+    function tokenize(text) {
+      return fold(text).match(/[a-z0-9\\u0400-\\u04ff]+/g) || [];
     }
-    function resultItem(kind, id, title, subtitle, rankText, url, folded, sighci) {
+    function queryVariants(query) {
+      const seen = new Set();
+      const out = [];
+      const swapped = tokenize(swapLayout(query)).filter((token) => token.length >= 3);
+      [tokenize(query), swapped].forEach((tokens) => {
+        const key = tokens.join(" ");
+        if (tokens.length && !seen.has(key)) {
+          seen.add(key);
+          out.push(tokens);
+        }
+      });
+      return out;
+    }
+    function scoreRow(titleFold, hay, tokens) {
+      const title = " " + titleFold;
+      const all = " " + hay;
+      let score = 0;
+      for (const token of tokens) {
+        if (title.includes(" " + token)) score += 8;
+        else if (title.includes(token)) score += 5;
+        else if (all.includes(" " + token)) score += 3;
+        else if (all.includes(token)) score += 1;
+        else return -1;
+      }
+      const phrase = tokens.join(" ");
+      if (titleFold === phrase) score += 20;
+      else if (titleFold.startsWith(phrase)) score += 10;
+      return score;
+    }
+    function bestScore(titleFold, hay, variants) {
+      let best = -1;
+      variants.forEach((tokens, i) => {
+        const score = scoreRow(titleFold, hay, tokens);
+        if (score >= 0) best = Math.max(best, score - i);
+      });
+      return best;
+    }
+    function makeLru(limit) {
+      const map = new Map();
+      return {
+        get(key) {
+          if (!map.has(key)) return undefined;
+          const value = map.get(key);
+          map.delete(key);
+          map.set(key, value);
+          return value;
+        },
+        set(key, value) {
+          map.delete(key);
+          map.set(key, value);
+          if (map.size > limit) map.delete(map.keys().next().value);
+        },
+      };
+    }
+    const resultCache = makeLru(50);
+    function searchable(variants) {
+      return variants.some((tokens) => tokens.some((token) => token.length >= 2));
+    }
+    function prepareTopics(list) {
+      return (list || []).map((topic) => {
+        const phrases = [topic.ru, topic.en].concat(topic.aliases || []).filter(Boolean);
+        const copy = Object.assign({}, topic);
+        copy.titleFold = fold(topic.ru || topic.en || "");
+        copy.hay = fold(phrases.join(" "));
+        return copy;
+      });
+    }
+    function byScore(a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.sighciRank !== b.sighciRank) return a.sighciRank - b.sighciRank;
+      if ((a.date || "") !== (b.date || "")) return (a.date || "") < (b.date || "") ? 1 : -1;
+      if (a.titleFold < b.titleFold) return -1;
+      if (a.titleFold > b.titleFold) return 1;
+      return 0;
+    }
+    function hit(kind, id, title, subtitle, url, score, sighci, date, titleFold) {
       return {
         type: kind,
         id: id,
         title: title,
         subtitle: subtitle,
         url: url || "",
-        _rank: [rankBand(rankText, subtitle, folded), sighci ? 0 : 1, foldText(title)],
+        score: score,
+        sighciRank: sighci ? 0 : 1,
+        date: date || "",
+        titleFold: titleFold || "",
       };
     }
     function collectResults(query, nodes, pubs, arxivRows, topicRows) {
-      const folded = foldText(query);
+      const variants = queryVariants(query);
       const groups = { people: [], labs: [], organizations: [], topics: [], publications: [], arxiv: [] };
-      (topicRows || []).forEach((topic) => {
-        const phrases = [topic.ru, topic.en].concat(topic.aliases || []);
-        const blob = foldText(phrases.join(" "));
-        let hit = false;
-        if (folded && folded.length < 2) hit = foldText(topic.ru).indexOf(folded) === 0 || foldText(topic.en).indexOf(folded) === 0;
-        else if (folded) hit = blob.indexOf(folded) >= 0;
-        if (!hit) return;
-        groups.topics.push(resultItem("topics", topic.id, topic.ru || topic.en || "", topic.en || "", phrases.join(" "), "", folded, false));
-      });
-      if (folded.length < 2) return groups;
+      if (variants.length) {
+        (topicRows || []).forEach((topic) => {
+          const score = bestScore(topic.titleFold || "", topic.hay || "", variants);
+          if (score < 0) return;
+          groups.topics.push(hit("topics", topic.id, topic.ru || topic.en || "", topic.en || "", "", score, false, "", topic.titleFold || ""));
+        });
+      }
+      if (!searchable(variants)) return groups;
       (nodes || []).forEach((row) => {
-        const hay = row.hay || foldText([row.label, row.name_ru, row.organization, row.country].filter(Boolean).join(" "));
-        if (hay.indexOf(folded) < 0) return;
+        const titleFold = row.titleFold || "";
+        const score = bestScore(titleFold, row.hay || "", variants);
+        if (score < 0) return;
         const kind = row.type === "Individual" ? "people" : row.type === "Lab" ? "labs" : "organizations";
         const subtitle = [row.name_ru, row.organization, row.country].filter(Boolean).join(" · ");
-        groups[kind].push(resultItem(kind, row.id, row.label || "", subtitle, [row.label, row.name_ru].filter(Boolean).join(" "), "", folded, !!row.sighci));
+        groups[kind].push(hit(kind, row.id, row.label || "", subtitle, "", score, !!row.sighci, "", titleFold));
       });
       (pubs || []).forEach((row) => {
-        if (paperHay(row).indexOf(folded) < 0) return;
+        const titleFold = row.titleFold || "";
+        const score = bestScore(titleFold, row.hay || "", variants);
+        if (score < 0) return;
         const year = (row.published || "").slice(0, 4);
-        groups.publications.push(resultItem("publications", row.id, row.title || "", [row.authors, year].filter(Boolean).join(" · "), [row.title, row.title_ru].filter(Boolean).join(" "), row.url || "", folded, false));
+        groups.publications.push(hit("publications", row.id, row.title || "", [row.authors, year].filter(Boolean).join(" · "), row.url || "", score, false, row.published || "", titleFold));
       });
       (arxivRows || []).forEach((row) => {
-        if (paperHay(row).indexOf(folded) < 0) return;
+        const titleFold = row.titleFold || "";
+        const score = bestScore(titleFold, row.hay || "", variants);
+        if (score < 0) return;
         const year = (row.published || "").slice(0, 4);
-        groups.arxiv.push(resultItem("arxiv", row.id, row.title || "", [row.authors, year, "arXiv"].filter(Boolean).join(" · "), [row.title, row.title_ru].filter(Boolean).join(" "), row.url || "", folded, false));
+        groups.arxiv.push(hit("arxiv", row.id, row.title || "", [row.authors, year, "arXiv"].filter(Boolean).join(" · "), row.url || "", score, false, row.published || "", titleFold));
       });
       return groups;
     }
     function pageResults(query, kind, offset, limit, nodes, pubs, arxivRows, topicRows) {
       const order = ["people", "labs", "organizations", "topics", "publications", "arxiv"];
-      const groups = collectResults(query, nodes, pubs, arxivRows, topicRows);
-      const counts = {};
-      order.forEach((name) => { counts[name] = groups[name].length; });
-      const chosen = order.indexOf(kind) >= 0 ? groups[kind].slice() : order.reduce((acc, name) => acc.concat(groups[name]), []);
-      chosen.sort(byRank);
-      const start = Math.max(0, offset || 0);
       const size = Math.min(50, Math.max(1, limit || 24));
-      const items = chosen.slice(start, start + size).map((item) => ({
+      const cacheKey = [query, size, kind || ""].join("|");
+      let cached = resultCache.get(cacheKey);
+      if (!cached) {
+        const groups = collectResults(query, nodes, pubs, arxivRows, topicRows);
+        const counts = {};
+        order.forEach((name) => { counts[name] = groups[name].length; });
+        const chosen = order.indexOf(kind) >= 0 ? groups[kind].slice() : order.reduce((acc, name) => acc.concat(groups[name]), []);
+        chosen.sort(byScore);
+        cached = { counts: counts, chosen: chosen };
+        resultCache.set(cacheKey, cached);
+      }
+      const start = Math.max(0, offset || 0);
+      const items = cached.chosen.slice(start, start + size).map((item) => ({
         type: item.type, id: item.id, title: item.title, subtitle: item.subtitle, url: item.url,
       }));
-      return { q: query, total: chosen.length, counts: counts, items: items, offset: start, limit: size, near: [] };
+      return { q: query, total: cached.chosen.length, counts: cached.counts, items: items, offset: start, limit: size, near: [] };
     }
     function suggest(query, limit, nodes, pubs, topicRows, arxivRows) {
-      const folded = foldText(query);
+      const variants = queryVariants(query);
       const topicsOut = [];
-      (topicRows || []).forEach((topic) => {
-        const phrases = [topic.ru, topic.en].concat(topic.aliases || []);
-        const blob = foldText(phrases.join(" "));
-        let hit = false;
-        if (!folded) hit = true;
-        else if (folded.length < 2) hit = foldText(topic.ru).startsWith(folded) || foldText(topic.en).startsWith(folded);
-        else hit = blob.includes(folded);
-        if (hit) topicsOut.push({ id: topic.id, ru: topic.ru, en: topic.en, color: topic.color, authors_n: topic.authors_n || 0 });
-      });
+      if (!variants.length) {
+        (topicRows || []).forEach((topic) => {
+          topicsOut.push({ id: topic.id, ru: topic.ru, en: topic.en, color: topic.color, authors_n: topic.authors_n || 0 });
+        });
+      } else {
+        const rankedTopics = [];
+        (topicRows || []).forEach((topic) => {
+          const score = bestScore(topic.titleFold || "", topic.hay || "", variants);
+          if (score < 0) return;
+          rankedTopics.push(hit("topics", topic.id, topic.ru || topic.en || "", "", "", score, false, "", topic.titleFold || ""));
+          rankedTopics[rankedTopics.length - 1].card = { id: topic.id, ru: topic.ru, en: topic.en, color: topic.color, authors_n: topic.authors_n || 0 };
+        });
+        rankedTopics.sort(byScore);
+        rankedTopics.forEach((item) => topicsOut.push(item.card));
+      }
       const people = [];
       const labs = [];
       const organizations = [];
-      if (folded.length >= 2) {
+      const publications = [];
+      const arxiv = [];
+      if (searchable(variants)) {
         const ranked = [];
         (nodes || []).forEach((row) => {
-          const hay = row.hay || foldText([row.label, row.name_ru, row.organization, row.country].filter(Boolean).join(" "));
-          if (!hay.includes(folded)) return;
-          const starts = foldText(row.label).startsWith(folded) || foldText(row.name_ru).startsWith(folded);
-          ranked.push([row.sighci ? 0 : 1, starts ? 0 : 1, foldText(row.label), row]);
+          const titleFold = row.titleFold || "";
+          const score = bestScore(titleFold, row.hay || "", variants);
+          if (score < 0) return;
+          const item = hit(row.type, row.id, row.label || "", "", "", score, !!row.sighci, "", titleFold);
+          item.row = row;
+          ranked.push(item);
         });
-        ranked.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : 1));
+        ranked.sort(byScore);
         ranked.forEach((item) => {
-          const row = item[3];
+          const row = item.row;
           const bucket = row.type === "Individual" ? people : row.type === "Lab" ? labs : organizations;
           if (bucket.length >= limit) return;
           bucket.push({ id: row.id, type: row.type, label: row.label, name_ru: row.name_ru, organization: row.organization, country: row.country, sighci: row.sighci });
         });
-      }
-      const publications = [];
-      if (folded.length >= 2) {
         const rankedPubs = [];
         (pubs || []).forEach((row) => {
-          const hay = row.hay || foldText((row.title || "") + " " + (row.title_ru || "") + " " + (row.authors || ""));
-          if (!hay.includes(folded)) return;
-          const titleFold = foldText((row.title || "") + " " + (row.title_ru || ""));
-          rankedPubs.push([titleFold.includes(folded) ? 0 : 1, titleFold.startsWith(folded) ? 0 : 1, titleFold, row]);
+          const titleFold = row.titleFold || "";
+          const score = bestScore(titleFold, row.hay || "", variants);
+          if (score < 0) return;
+          const item = hit("publications", row.id, row.title || "", "", "", score, false, row.published || "", titleFold);
+          item.row = row;
+          rankedPubs.push(item);
         });
-        rankedPubs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : 1));
+        rankedPubs.sort(byScore);
         rankedPubs.slice(0, limit).forEach((item) => {
-          const row = item[3];
+          const row = item.row;
           publications.push({ id: row.id, title: row.title, title_ru: row.title_ru || "", authors: row.authors || "", published: row.published || "", url: row.url || "", pub_type: row.pub_type || "" });
         });
-      }
-      const arxiv = [];
-      if (folded.length >= 2) {
         const rankedArxiv = [];
         (arxivRows || []).forEach((row) => {
-          const hay = paperHay(row);
-          if (hay.indexOf(folded) < 0) return;
-          const titleFold = foldText((row.title || "") + " " + (row.title_ru || ""));
-          rankedArxiv.push([titleFold.indexOf(folded) >= 0 ? 0 : 1, titleFold.indexOf(folded) === 0 ? 0 : 1, titleFold, row]);
+          const titleFold = row.titleFold || "";
+          const score = bestScore(titleFold, row.hay || "", variants);
+          if (score < 0) return;
+          const item = hit("arxiv", row.id, row.title || "", "", "", score, false, row.published || "", titleFold);
+          item.row = row;
+          rankedArxiv.push(item);
         });
-        rankedArxiv.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : 1));
+        rankedArxiv.sort(byScore);
         rankedArxiv.slice(0, limit).forEach((item) => {
-          const row = item[3];
+          const row = item.row;
           arxiv.push({ id: row.id, title: row.title, title_ru: row.title_ru || "", authors: row.authors || "", published: row.published || "", url: row.url || "", pub_type: "arxiv" });
         });
       }
@@ -541,7 +714,7 @@
         if (msg.type === "warm") {
           if (msg.topicsUrl) {
             const data = await load(msg.topicsUrl);
-            topics = (data && data.clusters) || (Array.isArray(data) ? data : []);
+            topics = prepareTopics((data && data.clusters) || (Array.isArray(data) ? data : []));
           }
           if (msg.topicUrls) {
             const parts = await Promise.all(msg.topicUrls.map(load));
@@ -550,7 +723,7 @@
               acc.clusters = (acc.clusters || []).concat(clusters);
               return acc;
             }, {});
-            topics = merged.clusters || [];
+            topics = prepareTopics(merged.clusters || []);
           }
           if (msg.nodesUrl) monoNodes = rowsOf(await load(msg.nodesUrl));
           if (msg.pubsUrl) monoPubs = rowsOf(await load(msg.pubsUrl));
@@ -630,12 +803,12 @@
       if (spec.file) return [dataUrl(spec.file)];
       let shards = spec.shards || {};
       if (typeof shards === "string") shards = await loadJson(shards);
-      const keys = suggestShardKeys(folded, spec.prefix);
+      const keys = suggestShardKeys(query, spec.prefix);
       return keys.flatMap((key) => refList(shards[key]).map(dataUrl));
     }
     if (nodes.file) message.nodesUrl = dataUrl(nodes.file);
     else message.nodeUrls = await urlsFor(nodes);
-    if (folded.length >= 2) {
+    if (searchReady(query)) {
       if (pubs.file) message.pubsUrl = dataUrl(pubs.file);
       else message.pubUrls = await urlsFor(pubs);
       const arxiv = search.arxiv || {};
@@ -657,12 +830,12 @@
       if (spec.file) return [dataUrl(spec.file)];
       let shards = spec.shards || {};
       if (typeof shards === "string") shards = await loadJson(shards);
-      const keys = suggestShardKeys(folded, spec.prefix);
+      const keys = suggestShardKeys(query, spec.prefix);
       return keys.flatMap((key) => refList(shards[key]).map(dataUrl));
     }
     if (nodes.file) message.nodesUrl = dataUrl(nodes.file);
     else message.nodeUrls = await urlsFor(nodes);
-    if (folded.length >= 2) {
+    if (searchReady(query)) {
       if (pubs.file) message.pubsUrl = dataUrl(pubs.file);
       else message.pubUrls = await urlsFor(pubs);
       const arxiv = search.arxiv || {};
@@ -693,14 +866,20 @@
     if (path === "/api/photos") {
       try { return jsonResponse(await file("photos")); } catch (_) { return jsonResponse({}); }
     }
+    if (path === "/api/graph-photos") {
+      const country = q.get("country") || "all";
+      const rel = ((await manifest()).graph_photos || {})[country];
+      if (!rel) return jsonResponse({});
+      try { return jsonResponse(await loadJson(rel)); } catch (_) { return jsonResponse({}); }
+    }
     if (path === "/api/stats") return jsonResponse((await file("meta")).stats);
     if (path === "/api/topics") return jsonResponse((await file("meta")).topics);
     if (path === "/api/countries") {
       const stats = (await file("meta")).stats || {};
-      return jsonResponse((stats.countries || []).map((row) => ({
-        country: (row.country || "").trim() ? row.country : "Без страны",
-        count: row.count,
-      })));
+      return jsonResponse((stats.countries || []).map((row) => {
+        const name = (row.country || "").trim();
+        return { country: name || "Без страны", count: row.count };
+      }));
     }
     if (path === "/api/topic-library") {
       try { return jsonResponse(await file("topic_library")); }
@@ -802,10 +981,14 @@
       const offset = Number(q.get("offset") || 0);
       const man = await manifest();
       const feed = man.feed || {};
-      const fast = !query && !country && !labId && !onlyNew && !pubType && (!source || source === "site");
-      const years = fast ? windowKey(since, feed.windows) : null;
-      if (years && limit === (feed.page_size || 40) && offset % limit === 0) {
-        const win = feed.windows[years];
+      const standard = !query && !labId && !onlyNew && !pubType && (!source || source === "site");
+      let win = null;
+      if (standard && limit === (feed.page_size || 40) && offset % limit === 0) {
+        const table = country ? (await countryFeedTable(feed))[country] : feed.windows;
+        const years = windowKey(since, table);
+        if (years) win = table[years];
+      }
+      if (win) {
         const refs = win[bucket] || [];
         const rel = refs[offset / limit];
         const items = rel ? asRows(await loadJson(rel)) : [];
@@ -816,16 +999,17 @@
           total: bucket === "publications" ? win.publications_total : win.updates_total,
           updates_total: win.updates_total,
           publications_total: win.publications_total,
+          other_channels: win.other || {},
           channel: "site",
           bucket,
         });
       }
       const labels = await labLabels();
       let items = await allPubs();
-      if (country) items = items.filter((p) => countryMatches(p.country, country));
+      if (country) items = items.filter((p) => countrySelected(pubCountries(p), country));
       if (labId) items = items.filter((p) => (p.lab_ids || []).includes(labId));
       if (onlyNew) items = items.filter((p) => p.is_new);
-      if (query) items = items.filter((p) => (p.title + " " + (p.authors || "")).toLowerCase().includes(query));
+      if (query) items = items.filter((p) => hasAllTokens((p.title || "") + " " + (p.authors || ""), query));
       if (!source || source === "site") {
         const updates = [];
         const papers = [];
@@ -846,6 +1030,17 @@
         updates.sort((a, b) => (a.published < b.published ? 1 : -1));
         const papersSorted = sortPubs(papers);
         const chosen = bucket === "publications" ? papersSorted : updates;
+        const other = {};
+        if (country && !updates.length && !papersSorted.length) {
+          items.forEach((p) => {
+            if (!pubInWindow(p, since, until, false)) return;
+            (p.sources || []).forEach((src) => {
+              if (src === "openalex" || src === "dblp" || src === "arxiv" || src === "openalex_affiliation") {
+                other[src] = (other[src] || 0) + 1;
+              }
+            });
+          });
+        }
         return jsonResponse({
           items: withLabs(chosen.slice(offset, offset + limit), labels),
           offset,
@@ -853,6 +1048,7 @@
           total: chosen.length,
           updates_total: updates.length,
           publications_total: papersSorted.length,
+          other_channels: other,
           channel: "site",
           bucket,
         });
@@ -1000,9 +1196,4 @@
     }
     return orig(input, init);
   };
-
-  if ("serviceWorker" in navigator) {
-    const sw = new URL("../sw.js", document.currentScript.src);
-    navigator.serviceWorker.register(sw).catch(() => {});
-  }
 })();
