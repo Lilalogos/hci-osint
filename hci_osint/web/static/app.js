@@ -1160,6 +1160,7 @@ async function loadGraph() {
     }
     applyTopicColors();
     schedulePhotos();
+    attachPhotoLayer();
   } catch (err) {
     if (st) st.textContent = "Не удалось загрузить граф";
     console.warn("loadGraph", err);
@@ -2787,7 +2788,54 @@ $$("[data-leaders]").forEach((b) => {
   };
 });
 
+function createPhotoLayer(cy, loadPack) {
+  const MIN_ZOOM = 0.5;
+  const BATCH = 150;
+  let pack = null;
+  let timer = 0;
+
+  async function apply() {
+    if (cy.destroyed() || cy.zoom() < MIN_ZOOM) return;
+    if (!pack) pack = await loadPack().catch(() => ({}));
+    const ext = cy.extent();
+    const todo = [];
+    cy.nodes(":visible").forEach((n) => {
+      if (n.data("photo") || !pack[n.id()]) return;
+      const p = n.position();
+      if (p.x < ext.x1 || p.x > ext.x2 || p.y < ext.y1 || p.y > ext.y2) return;
+      todo.push(n);
+    });
+    cy.batch(() => todo.slice(0, BATCH).forEach((n) => n.data("photo", pack[n.id()])));
+    if (todo.length > BATCH) schedule();
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(apply, 120);
+  }
+
+  cy.on("viewport layoutstop", schedule);
+  schedule();
+  return { refresh: schedule, reset() { pack = null; schedule(); } };
+}
+
+let photoLayer = null;
+
+function loadGraphPhotoPack() {
+  const country = $("#countrySelect").value || "all";
+  return fetch(`/api/graph-photos?country=${encodeURIComponent(country)}`)
+    .then((response) => response.json())
+    .then((data) => (data && !Array.isArray(data) ? data : {}));
+}
+
+function attachPhotoLayer() {
+  if (!window.HCI_PAGES || !cy) return;
+  if (!photoLayer) photoLayer = createPhotoLayer(cy, loadGraphPhotoPack);
+  else photoLayer.reset();
+}
+
 function paintNodePhoto(node) {
+  if (window.HCI_PAGES) return false;
   const url = photoById[node.id()];
   if (!url || node.data("photo") === url) return false;
   node.data("photo", url);
@@ -2796,7 +2844,7 @@ function paintNodePhoto(node) {
 }
 
 function applyVisiblePhotos() {
-  if (!cy) return 0;
+  if (window.HCI_PAGES || !cy) return 0;
   const zoom = cy.zoom();
   const ext = cy.extent();
   const pad = 48 / zoom;
@@ -3145,8 +3193,8 @@ function volumeHtml(book) {
   const width = tall ? 112 : 86;
   const author = (book.authors || "").split(",")[0].trim();
   const cover = coverUrl(book);
-  const photo = cover
-    ? `<img alt="" src="${escapeHtml(cover)}" referrerpolicy="no-referrer" />`
+    const photo = cover
+    ? `<img alt="" src="${escapeHtml(cover)}" width="${width}" height="${height}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`
     : "";
   const tag = book.url ? "a" : "button";
   const href = book.url ? ` href="${escapeHtml(book.url)}" target="_blank" rel="noopener"` : ` type="button"`;

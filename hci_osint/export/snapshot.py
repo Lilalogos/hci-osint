@@ -69,6 +69,7 @@ _OWNED_DIRS = (
     "topic-library",
     "journal-works",
     "arxiv-abs",
+    "graph-photos",
 )
 _OWNED_ROOT = (
     "nodes.json",
@@ -104,6 +105,18 @@ def _dumps(obj) -> bytes:
 
 def _loads(blob: bytes):
     return json.loads(blob.decode("utf-8"))
+
+
+def _rewrite_paths(obj, mapping: dict):
+    if not mapping:
+        return obj
+    if isinstance(obj, str):
+        return mapping.get(obj, obj)
+    if isinstance(obj, list):
+        return [_rewrite_paths(value, mapping) for value in obj]
+    if isinstance(obj, dict):
+        return {key: _rewrite_paths(value, mapping) for key, value in obj.items()}
+    return obj
 
 
 def fold(value) -> str:
@@ -153,19 +166,12 @@ class Writer:
         self.data = data
         self.files: dict[str, str] = {}
 
-    def write(self, logical: str, obj) -> str:
+    def write(self, logical: str, obj, limit: int = 2_000_000) -> str:
         body = _dumps(obj)
-        if len(body) > 2_000_000:
-            raise RuntimeError(f"{logical} is {len(body)} bytes")
-        rel = _hashed(logical, body)
-        path = self.data / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(body)
-        self.files[logical] = rel
-        return rel
+        return self.write_bytes(logical, body, limit=limit)
 
-    def write_bytes(self, logical: str, body: bytes) -> str:
-        if len(body) > 2_000_000:
+    def write_bytes(self, logical: str, body: bytes, limit: int = 2_000_000) -> str:
+        if len(body) > limit:
             raise RuntimeError(f"{logical} is {len(body)} bytes")
         rel = _hashed(logical, body)
         path = self.data / rel
@@ -1059,9 +1065,24 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         )
     files["map"] = writer.write("map.json", {"items": map_items, "missing": missing, "total": len(labs_only)})
 
+    print("photos…", flush=True)
+    from hci_osint.export.photo_pack import compress_display_images, write_photo_pack
+
+    site_root = data.parent
+    photos = {
+        n["id"]: n["data"]["photo"]
+        for n in nodes
+        if n["type"] in ("Individual", "Organization", "Lab") and (n.get("data") or {}).get("photo")
+    }
+    display_paths = compress_display_images(site_root)
+    if display_paths:
+        photos = {node_id: display_paths.get(rel, rel) for node_id, rel in photos.items()}
+        print(f"  display webp={len(display_paths)}", flush=True)
+
     print("graphs…", flush=True)
     used = set(graph_names.values())
     graphs = {}
+    graph_photos: dict[str, str] = {}
 
     def write_graph(key: str, filename: str, lab_nodes: list) -> None:
         typed = [
@@ -1073,7 +1094,19 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         packed = pack_graph(payload)
         rel = writer.write(f"graphs/{filename}", packed)
         graphs[key] = rel
-        print(f"  {key}: labs={len(typed)} nodes={len(payload['nodes'])} edges={len(payload['edges'])}", flush=True)
+        node_ids = [item["id"] for item in payload.get("nodes") or [] if item.get("id")]
+        tmp = data / "graph-photos" / "_build.json"
+        packed_n = write_photo_pack(node_ids, photos, site_root, tmp)
+        body = tmp.read_bytes()
+        tmp.unlink(missing_ok=True)
+        stem = "all" if key == "all" else hashlib.sha1(key.encode("utf-8")).hexdigest()[:10]
+        # One pack per graph. Small faces only, but a country can still pass 2 MB.
+        photo_rel = writer.write_bytes(f"graph-photos/{stem}.json", body, limit=12_000_000)
+        graph_photos[key] = photo_rel
+        print(
+            f"  {key}: labs={len(typed)} nodes={len(payload['nodes'])} edges={len(payload['edges'])} photos={packed_n} pack={len(body)/1024:.0f}KB",
+            flush=True,
+        )
 
     write_graph("all", "all.json", labs_only)
     countries = sorted({(lab["data"].get("country") or "").strip() for lab in labs_only if (lab["data"].get("country") or "").strip()})
@@ -1105,11 +1138,6 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         flush=True,
     )
     print("catalogs…", flush=True)
-    photos = {
-        n["id"]: n["data"]["photo"]
-        for n in nodes
-        if n["type"] in ("Individual", "Organization", "Lab") and (n.get("data") or {}).get("photo")
-    }
     files["photos"] = writer.write("photos.json", photos)
     files["meta"] = writer.write(
         "meta.json",
@@ -1127,7 +1155,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         library = _loads(blobs["topic_library"]) if blobs.get("topic_library") else {"sections": [], "popular": []}
     files["topic_library"] = _write_capped(writer, "topic-library", library)
     if blobs.get("books"):
-        files["books"] = _write_capped(writer, "books", _loads(blobs["books"]))
+        files["books"] = _write_capped(writer, "books", _rewrite_paths(_loads(blobs["books"]), display_paths))
     if blobs.get("journals"):
         files["journals"] = _write_capped(writer, "journals", _loads(blobs["journals"]))
     if blobs.get("arxiv"):
@@ -1146,6 +1174,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
     manifest = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "graphs": graphs,
+        "graph_photos": graph_photos,
         "files": files,
         "search": search,
         "feed": {

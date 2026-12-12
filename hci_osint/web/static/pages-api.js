@@ -734,6 +734,12 @@
     if (path === "/api/photos") {
       try { return jsonResponse(await file("photos")); } catch (_) { return jsonResponse({}); }
     }
+    if (path === "/api/graph-photos") {
+      const country = q.get("country") || "all";
+      const rel = ((await manifest()).graph_photos || {})[country];
+      if (!rel) return jsonResponse({});
+      try { return jsonResponse(await loadJson(rel)); } catch (_) { return jsonResponse({}); }
+    }
     if (path === "/api/stats") return jsonResponse((await file("meta")).stats);
     if (path === "/api/topics") return jsonResponse((await file("meta")).topics);
     if (path === "/api/countries") {
