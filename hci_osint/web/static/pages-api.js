@@ -123,8 +123,8 @@
   function queryVariants(query) {
     const seen = new Set();
     const out = [];
-    [query, swapLayout(query)].forEach((text) => {
-      const tokens = tokenize(text);
+    const swapped = tokenize(swapLayout(query)).filter((token) => token.length >= 3);
+    [tokenize(query), swapped].forEach((tokens) => {
       const key = tokens.join(" ");
       if (tokens.length && !seen.has(key)) {
         seen.add(key);
@@ -497,8 +497,8 @@
     function queryVariants(query) {
       const seen = new Set();
       const out = [];
-      [query, swapLayout(query)].forEach((text) => {
-        const tokens = tokenize(text);
+      const swapped = tokenize(swapLayout(query)).filter((token) => token.length >= 3);
+      [tokenize(query), swapped].forEach((tokens) => {
         const key = tokens.join(" ");
         if (tokens.length && !seen.has(key)) {
           seen.add(key);

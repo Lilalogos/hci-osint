@@ -31,8 +31,10 @@ def tokenize(text: str) -> list[str]:
 def query_variants(query: str) -> list[list[str]]:
     seen: set[str] = set()
     out: list[list[str]] = []
-    for text in (query or "", swap_layout(query or "")):
-        tokens = tokenize(text)
+    # The layout map includes punctuation, so э becomes an apostrophe and
+    # «Лэмп» would split into the fragments k and vg. Keep swapped words only.
+    swapped = [token for token in tokenize(swap_layout(query or "")) if len(token) >= 3]
+    for tokens in (tokenize(query or ""), swapped):
         key = " ".join(tokens)
         if tokens and key not in seen:
             seen.add(key)
