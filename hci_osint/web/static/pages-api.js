@@ -221,6 +221,36 @@
     return have === wanted;
   }
 
+  function splitCountry(value) {
+    const text = (value || "").trim();
+    if (!text || text === "Без страны" || text === "__none__" || text === "—" || text === "-") return [];
+    const seen = new Set();
+    const parts = [];
+    text.split("/").forEach((bit) => {
+      const name = bit.trim();
+      if (!name || name === "Без страны" || name === "__none__" || seen.has(name)) return;
+      seen.add(name);
+      parts.push(name);
+    });
+    return parts;
+  }
+
+  function countrySelected(countries, wanted) {
+    const want = (wanted || "").trim();
+    if (!want) return true;
+    const have = (countries || []).map((name) => (name || "").trim()).filter(Boolean);
+    if (want === "Без страны" || want === "__none__" || want === "—" || want === "-") return !have.length;
+    const parts = splitCountry(want);
+    if (!parts.length) return !have.length;
+    if (parts.length === 1) return have.indexOf(parts[0]) >= 0;
+    return parts.every((part) => have.indexOf(part) >= 0);
+  }
+
+  function pubCountries(p) {
+    if (Array.isArray(p.countries)) return p.countries;
+    return splitCountry(p.country);
+  }
+
   function graphFile(man, country) {
     const graphs = man.graphs || {};
     if (!country) return graphs.all;
@@ -340,6 +370,17 @@
       }
     });
     return bestDelta <= 0.2 * 365 * 86400000 ? best : null;
+  }
+
+  let countryFeedP = null;
+  function countryFeedTable(feed) {
+    const map = feed && feed.by_country;
+    if (!map) return Promise.resolve({});
+    if (typeof map === "string") {
+      if (!countryFeedP) countryFeedP = loadJson(map);
+      return countryFeedP;
+    }
+    return Promise.resolve(map);
   }
 
   let pubsP = null;
@@ -697,10 +738,10 @@
     if (path === "/api/topics") return jsonResponse((await file("meta")).topics);
     if (path === "/api/countries") {
       const stats = (await file("meta")).stats || {};
-      return jsonResponse((stats.countries || []).map((row) => ({
-        country: (row.country || "").trim() ? row.country : "Без страны",
-        count: row.count,
-      })));
+      return jsonResponse((stats.countries || []).map((row) => {
+        const name = (row.country || "").trim();
+        return { country: name || "Без страны", count: row.count };
+      }));
     }
     if (path === "/api/topic-library") {
       try { return jsonResponse(await file("topic_library")); }
@@ -802,10 +843,14 @@
       const offset = Number(q.get("offset") || 0);
       const man = await manifest();
       const feed = man.feed || {};
-      const fast = !query && !country && !labId && !onlyNew && !pubType && (!source || source === "site");
-      const years = fast ? windowKey(since, feed.windows) : null;
-      if (years && limit === (feed.page_size || 40) && offset % limit === 0) {
-        const win = feed.windows[years];
+      const standard = !query && !labId && !onlyNew && !pubType && (!source || source === "site");
+      let win = null;
+      if (standard && limit === (feed.page_size || 40) && offset % limit === 0) {
+        const table = country ? (await countryFeedTable(feed))[country] : feed.windows;
+        const years = windowKey(since, table);
+        if (years) win = table[years];
+      }
+      if (win) {
         const refs = win[bucket] || [];
         const rel = refs[offset / limit];
         const items = rel ? asRows(await loadJson(rel)) : [];
@@ -816,13 +861,14 @@
           total: bucket === "publications" ? win.publications_total : win.updates_total,
           updates_total: win.updates_total,
           publications_total: win.publications_total,
+          other_channels: win.other || {},
           channel: "site",
           bucket,
         });
       }
       const labels = await labLabels();
       let items = await allPubs();
-      if (country) items = items.filter((p) => countryMatches(p.country, country));
+      if (country) items = items.filter((p) => countrySelected(pubCountries(p), country));
       if (labId) items = items.filter((p) => (p.lab_ids || []).includes(labId));
       if (onlyNew) items = items.filter((p) => p.is_new);
       if (query) items = items.filter((p) => (p.title + " " + (p.authors || "")).toLowerCase().includes(query));
@@ -846,6 +892,17 @@
         updates.sort((a, b) => (a.published < b.published ? 1 : -1));
         const papersSorted = sortPubs(papers);
         const chosen = bucket === "publications" ? papersSorted : updates;
+        const other = {};
+        if (country && !updates.length && !papersSorted.length) {
+          items.forEach((p) => {
+            if (!pubInWindow(p, since, until, false)) return;
+            (p.sources || []).forEach((src) => {
+              if (src === "openalex" || src === "dblp" || src === "arxiv" || src === "openalex_affiliation") {
+                other[src] = (other[src] || 0) + 1;
+              }
+            });
+          });
+        }
         return jsonResponse({
           items: withLabs(chosen.slice(offset, offset + limit), labels),
           offset,
@@ -853,6 +910,7 @@
           total: chosen.length,
           updates_total: updates.length,
           publications_total: papersSorted.length,
+          other_channels: other,
           channel: "site",
           bucket,
         });

@@ -2500,7 +2500,7 @@ function renderFeedCard(p) {
     <div class="meta">
       <span>${p.published || "без даты"}</span>
       <span class="badge">${escapeHtml(p.pub_type)}</span>
-      <span>${escapeHtml(p.country || "")}</span>
+      <span>${escapeHtml((p.countries && p.countries.length ? p.countries.join(" / ") : p.country) || "")}</span>
       ${badgeNew}
     </div>
     <h3>${p.url ? `<a href="${p.url}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>` : escapeHtml(p.title)}</h3>
@@ -2520,6 +2520,52 @@ function appendFeedCards(host, items) {
 }
 
 let feedMode = "updates";
+let feedSeq = 0;
+let feedQTimer = 0;
+
+const FEED_SOURCE_LABEL = {
+  openalex: "OpenAlex",
+  dblp: "DBLP",
+  arxiv: "arXiv",
+  openalex_affiliation: "аффилиации OpenAlex",
+};
+
+function paintFeedModeCounts(updates, papers) {
+  const updatesBtn = document.querySelector('[data-feed-mode="updates"]');
+  const papersBtn = document.querySelector('[data-feed-mode="publications"]');
+  if (updatesBtn && updates != null) updatesBtn.textContent = `Обновления (${updates})`;
+  if (papersBtn && papers != null) papersBtn.textContent = `Публикации (${papers})`;
+}
+
+function wireFeedSwitch(host) {
+  host.querySelectorAll("[data-feed-switch]").forEach((btn) => {
+    btn.onclick = () => {
+      const sel = $("#feedSource");
+      if (sel) sel.value = btn.dataset.feedSwitch || "";
+      loadFeed(true);
+    };
+  });
+}
+
+function feedEmptyHtml(data, siteMode) {
+  const updates = data.updates_total || 0;
+  const papers = data.publications_total || 0;
+  const other = data.other_channels || {};
+  const bits = Object.entries(other).filter(([, n]) => n);
+  if (siteMode && !updates && !papers && bits.length) {
+    const lines = bits
+      .map(([src, n]) => `В ${src === "openalex_affiliation" ? "аффилиациях OpenAlex" : FEED_SOURCE_LABEL[src] || src} — ${n} публикаций`)
+      .join(". ");
+    const buttons = bits
+      .map(([src]) => {
+        const label = FEED_SOURCE_LABEL[src] || src;
+        return `<button type="button" class="btn ghost" data-feed-switch="${src}">Открыть ${label}</button>`;
+      })
+      .join("");
+    return `<div class="feed-empty"><p>На сайтах лабораторий ничего не найдено. ${lines}.</p><div class="btn-row">${buttons}</div></div>`;
+  }
+  return `<p class="muted">Ничего не найдено</p>`;
+}
 
 function syncFeedModeControls() {
   const siteMode = !$("#feedSource")?.value;
@@ -2530,9 +2576,13 @@ function syncFeedModeControls() {
 }
 
 async function loadFeed(reset = false) {
+  const seq = ++feedSeq;
+  const host = $("#feedList");
   if (reset) {
     feedOffset = 0;
-    $("#feedList").innerHTML = `<p class="muted">Загрузка…</p>`;
+    if (host) host.innerHTML = `<p class="muted">Загрузка…</p>`;
+    const more = $("#feedMore");
+    if (more) more.hidden = true;
     refreshFeedCoverage();
   }
   syncFeedModeControls();
@@ -2551,25 +2601,62 @@ async function loadFeed(reset = false) {
   if (since) params.set("since", since);
   if (siteMode) params.set("bucket", feedMode === "publications" ? "publications" : "updates");
 
-  const data = await fetch(`/api/feed?${params}`).then((r) => r.json());
-  if (reset) $("#feedList").innerHTML = "";
-  appendFeedCards($("#feedList"), data.items || []);
-  feedOffset += (data.items || []).length;
-  const total = data.total ?? feedOffset;
-  $("#feedMore").hidden = feedOffset >= total || !(data.items || []).length;
-  const countEl = $("#feedCount");
-  if (countEl) {
-    const y = $("#feedYears")?.value;
-    const period = !y || y === "0" ? "все даты" : `${y} г.`;
-    const kind = siteMode
-      ? feedMode === "publications"
-        ? "публикации со страниц"
-        : "обновления на сайтах"
-      : "записи";
-    countEl.textContent = `${kind}: ${total} · показано ${feedOffset} · ${period}`;
+  try {
+    const res = await fetch(`/api/feed?${params}`);
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    if (seq !== feedSeq) return;
+    if (data.detail && !Array.isArray(data.items)) throw new Error(String(data.detail));
+    const items = data.items || [];
+    if (reset && host) host.innerHTML = "";
+    if (reset && !items.length && host) {
+      host.innerHTML = feedEmptyHtml(data, siteMode);
+      wireFeedSwitch(host);
+    } else if (host) {
+      appendFeedCards(host, items);
+    }
+    feedOffset += items.length;
+    const total = data.total ?? feedOffset;
+    const more = $("#feedMore");
+    if (more) more.hidden = feedOffset >= total || !items.length;
+    const countEl = $("#feedCount");
+    if (countEl) {
+      const y = $("#feedYears")?.value;
+      const period = !y || y === "0" ? "все даты" : `${y} г.`;
+      const kind = siteMode
+        ? feedMode === "publications"
+          ? "публикации со страниц"
+          : "обновления на сайтах"
+        : "записи";
+      countEl.textContent = `${kind}: ${total} · показано ${feedOffset} · ${period}`;
+    }
+    if (siteMode) paintFeedModeCounts(data.updates_total, data.publications_total);
+  } catch (err) {
+    if (seq !== feedSeq) return;
+    if (host) {
+      host.innerHTML = `<div class="feed-empty"><p>Не удалось загрузить ленту.</p><button type="button" class="btn" id="feedRetry">Повторить</button></div>`;
+      const retry = $("#feedRetry");
+      if (retry) retry.onclick = () => loadFeed(true);
+    }
+    const more = $("#feedMore");
+    if (more) more.hidden = true;
+    const countEl = $("#feedCount");
+    if (countEl) countEl.textContent = "";
   }
 }
 $("#feedLoad").onclick = () => loadFeed(true);
+$("#feedQ") &&
+  $("#feedQ").addEventListener("input", () => {
+    clearTimeout(feedQTimer);
+    feedQTimer = setTimeout(() => loadFeed(true), 300);
+  });
+$("#feedQ") &&
+  $("#feedQ").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    clearTimeout(feedQTimer);
+    loadFeed(true);
+  });
 $("#feedMore").onclick = () => loadFeed(false);
 $("#feedCountry") && ($("#feedCountry").onchange = () => loadFeed(true));
 $("#feedYears") && ($("#feedYears").onchange = () => loadFeed(true));

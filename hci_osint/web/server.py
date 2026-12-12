@@ -12,6 +12,13 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from hci_osint.enrichers.leader_photos import published_photo
+from hci_osint.feed_countries import (
+    OTHER_SOURCES,
+    countries_of_labs,
+    country_selected,
+    site_buckets,
+    split_country,
+)
 from hci_osint.store import Store
 from hci_osint.types import NodeType
 from hci_osint.utils import fold_same_institutions
@@ -1034,6 +1041,31 @@ def create_app(store: Store) -> FastAPI:
             it["labs"] = labels
         return items
 
+    def _lab_country_map() -> dict[str, list[str]]:
+        cached = getattr(app.state, "lab_country_map", None)
+        if cached is None:
+            cached = {}
+            for lab in store.get_nodes(type=NodeType.LAB, limit=100_000):
+                cached[lab.id] = split_country((lab.data or {}).get("country") or "")
+            app.state.lab_country_map = cached
+        return cached
+
+    def _other_channels(country: str, since: Optional[str], until: str) -> dict[str, int]:
+        """How many dated rows each bibliographic source has for this country."""
+        lab_map = _lab_country_map()
+        rows = store.get_publications(since=since, until=until, limit=100_000)
+        counts = {src: 0 for src in OTHER_SOURCES}
+        for row in rows:
+            if not country_selected(
+                countries_of_labs(row.get("lab_ids") or [], lab_map),
+                country,
+            ):
+                continue
+            for src in row.get("sources") or []:
+                if src in counts:
+                    counts[src] += 1
+        return {src: n for src, n in counts.items() if n}
+
     _site_pool_cache: dict[str, Any] = {}
 
     def _site_pools(
@@ -1062,45 +1094,27 @@ def create_app(store: Store) -> FastAPI:
             return hit
         raw = store.get_publications(
             q=q,
-            country=country,
             lab_id=lab_id,
             source="site_crawl",
             only_new=only_new,
             limit=100_000,
         )
-        updates: list[dict] = []
-        papers: list[dict] = []
-        for it in raw:
-            if _is_aggregator(it.get("url") or ""):
-                continue
-            if _placeholder_title(it.get("title") or ""):
-                continue
-            published = it.get("published") or ""
-            kind = it.get("pub_type") or ""
-            is_paper = kind in ("статья", "препринт")
-            if pub_type and kind != pub_type:
-                continue
-            if published and published > until:
-                continue
-            if is_paper:
-                if published and since and published < since:
-                    continue
-                papers.append(it)
-            else:
-                if not published:
-                    continue
-                if since and published < since:
-                    continue
-                updates.append(it)
-        updates.sort(key=lambda p: p.get("published") or "", reverse=True)
-        dated = [p for p in papers if p.get("published")]
-        undated = [p for p in papers if not p.get("published")]
-        dated.sort(key=lambda p: p.get("published") or "", reverse=True)
-        papers_sorted = dated + undated
+        if pub_type:
+            raw = [it for it in raw if (it.get("pub_type") or "") == pub_type]
+        if country:
+            lab_map = _lab_country_map()
+            kept = []
+            for it in raw:
+                countries = countries_of_labs(it.get("lab_ids") or [], lab_map)
+                it["countries"] = countries
+                if country_selected(countries, country):
+                    kept.append(it)
+            raw = kept
+        updates, papers = site_buckets(raw, "", since or "", until)
         if len(_site_pool_cache) > 8:
             _site_pool_cache.clear()
-        _site_pool_cache[cache_key] = (updates, papers_sorted)
-        return updates, papers_sorted
+        _site_pool_cache[cache_key] = (updates, papers)
+        return updates, papers
 
     @app.get("/api/feed")
     def feed(
@@ -1131,7 +1145,7 @@ def create_app(store: Store) -> FastAPI:
                 chosen = updates
                 bucket = "updates"
             page = chosen[offset : offset + limit]
-            return {
+            body = {
                 "items": _with_labs(page),
                 "offset": offset,
                 "limit": limit,
@@ -1141,10 +1155,42 @@ def create_app(store: Store) -> FastAPI:
                 "channel": "site",
                 "bucket": bucket,
             }
+            if country and not updates and not papers:
+                body["other_channels"] = _other_channels(country, since, until)
+            return body
+
+        if country:
+            lab_map = _lab_country_map()
+            rows = store.get_publications(
+                q=q,
+                lab_id=lab_id,
+                source=source,
+                pub_type=pub_type,
+                only_new=only_new,
+                since=since,
+                until=until,
+                limit=100_000,
+                offset=0,
+            )
+            rows = [
+                row
+                for row in rows
+                if country_selected(
+                    countries_of_labs(row.get("lab_ids") or [], lab_map),
+                    country,
+                )
+            ]
+            page = rows[offset : offset + limit]
+            return {
+                "items": _with_labs(page),
+                "offset": offset,
+                "limit": limit,
+                "total": len(rows),
+                "channel": "source",
+            }
 
         items = store.get_publications(
             q=q,
-            country=country,
             lab_id=lab_id,
             source=source,
             pub_type=pub_type,

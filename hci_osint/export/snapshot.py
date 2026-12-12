@@ -16,6 +16,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
+from hci_osint.feed_countries import BLANK, country_code, country_feed, countries_of_labs, split_country
+
 MAX_FILE = 1_800_000
 NODE_TARGET = 180_000
 CARD_BUDGET = 200_000
@@ -503,6 +505,7 @@ def _feed_item(pub: dict, labels: dict[str, str]) -> dict:
         "doi": pub.get("doi") or "",
         "url": pub.get("url") or "",
         "country": pub.get("country") or "",
+        "countries": list(pub.get("countries") or []),
         "is_new": bool(pub.get("is_new")),
         "abstract": pub.get("abstract") or "",
         "labs": [{"id": lid, "label": labels.get(lid) or lid} for lid in pub.get("lab_ids") or []],
@@ -686,6 +689,13 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
 
     print("publications…", flush=True)
     pubs = [_slim_pub(p) for p in store.get_publications(limit=200_000)]
+    lab_countries = {
+        node["id"]: split_country((node.get("data") or {}).get("country") or "")
+        for node in nodes
+        if node["type"] == "Lab"
+    }
+    for pub in pubs:
+        pub["countries"] = countries_of_labs(pub.get("lab_ids") or [], lab_countries)
     pubs.sort(key=lambda p: p.get("published") or "", reverse=True)
     by_lab: dict[str, list] = defaultdict(list)
     for pub in pubs:
@@ -967,6 +977,40 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
             "updates_total": len(picked_u),
             "publications_total": len(picked_p),
         }
+    option_names = set()
+    for node in nodes:
+        if node["type"] != "Lab":
+            continue
+        raw = ((node.get("data") or {}).get("country") or "").strip()
+        option_names.add(raw or BLANK)
+    print(f"country feed… {len(option_names)}", flush=True)
+    by_country: dict[str, dict] = {}
+    for name in sorted(option_names):
+        packed = country_feed(pubs, name, today, until)
+        code = country_code(name)
+        years_map: dict[str, dict] = {}
+        for years, bucket in packed.items():
+            def write_pages(items: list, kind: str, years: int = years, code: str = code) -> list[str]:
+                refs = []
+                for i in range(0, len(items), FEED_PAGE):
+                    refs.append(
+                        writer.write(
+                            f"feed/country/{code}/{kind}-{years}-{i // FEED_PAGE}.json",
+                            [_feed_item(p, labels) for p in items[i : i + FEED_PAGE]],
+                        )
+                    )
+                return refs
+
+            years_map[str(years)] = {
+                "since": bucket["since"],
+                "updates": write_pages(bucket["updates"], "updates") if bucket["updates"] else [],
+                "publications": write_pages(bucket["papers"], "publications") if bucket["papers"] else [],
+                "updates_total": len(bucket["updates"]),
+                "publications_total": len(bucket["papers"]),
+                "other": bucket["other"],
+            }
+        by_country[name] = years_map
+    country_feed_ref = writer.write("feed/by-country.json", by_country)
     year_bags: dict[str, list] = defaultdict(list)
     for pub in pubs:
         published = pub.get("published") or ""
@@ -1104,7 +1148,12 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         "graphs": graphs,
         "files": files,
         "search": search,
-        "feed": {"page_size": FEED_PAGE, "until": until, "windows": windows},
+        "feed": {
+            "page_size": FEED_PAGE,
+            "until": until,
+            "windows": windows,
+            "by_country": country_feed_ref,
+        },
         "pubs_years": pubs_years,
         "nodes": node_map,
         "lab_pubs": lab_map,
