@@ -86,7 +86,9 @@ def _baked_graph(country: Optional[str], level: Optional[str]) -> Optional[dict]
     path = root / "docs" / "data" / rel
     if not path.exists():
         return None
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    from hci_osint.export.graph_pack import expand_graph
+
+    payload = expand_graph(json.loads(path.read_text(encoding="utf-8")))
     if payload.get("layout") != "fcose":
         return None
     if not level:
