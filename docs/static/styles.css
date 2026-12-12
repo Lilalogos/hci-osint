@@ -48,6 +48,22 @@ body { display: flex; flex-direction: column; }
 }
 .finder-go svg { width: 1.05rem; height: 1.05rem; }
 .finder-go:hover { border-color: var(--accent); color: var(--accent); }
+.finder-enter {
+  flex: none; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer;
+}
+.finder-enter kbd, .finder-more kbd {
+  display: inline-block; font-family: inherit; font-size: 0.72rem; font-weight: 650;
+  color: var(--text); background: #0c1016; border: 1px solid var(--border);
+  border-bottom-width: 2px; border-radius: 5px; padding: 0.32rem 0.48rem;
+}
+.finder-enter:hover kbd, .finder-more:hover kbd { border-color: var(--accent); color: var(--accent); }
+.finder-more {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+  width: calc(100% - 0.7rem); margin: 0.3rem 0.35rem 0.45rem; padding: 0.45rem 0.55rem;
+  border-radius: 6px; border: 1px dashed var(--border); background: transparent;
+  color: var(--text); cursor: pointer; font-size: 0.9rem;
+}
+.finder-more.active, .finder-more:hover { background: #121820; }
 .finder-suggest {
   position: absolute; z-index: 30; left: 1rem; right: 1rem; top: calc(100% - 4px);
   background: var(--panel); border: 1px solid var(--border); border-radius: 10px;

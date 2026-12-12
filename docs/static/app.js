@@ -1953,7 +1953,25 @@ function renderSuggest(box, data) {
     box.appendChild(group);
   });
   if (!any) {
-    box.innerHTML = `<p class="finder-empty">Ничего не нашлось. Можно писать по-русски или по-английски: имя, вуз или тему.</p>`;
+    const empty = document.createElement("p");
+    empty.className = "finder-empty";
+    empty.textContent = "Ничего не нашлось. Можно писать по-русски или по-английски: имя, вуз или тему.";
+    box.appendChild(empty);
+  }
+  const query = (data.q || "").trim();
+  if (query) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "finder-more";
+    more.innerHTML = `<span>Ещё</span><kbd>Enter</kbd>`;
+    more.onclick = () => {
+      box.hidden = true;
+      const finder = $("#finderInput");
+      if (finder) finder.setAttribute("aria-expanded", "false");
+      openSearchPage(query, "", 0);
+    };
+    suggestItems.push(more);
+    box.appendChild(more);
   }
   box.hidden = false;
   suggestActive = -1;
@@ -2039,10 +2057,12 @@ function bindSuggest(input, box, { emptyShowsTopics }) {
 
 bindSuggest($("#finderInput"), $("#finderSuggest"), { emptyShowsTopics: true });
 bindSuggest($("#searchInput"), $("#searchResults"), { emptyShowsTopics: false });
-$("#finderGo")?.addEventListener("click", () => {
+function openFinderResults() {
   closeSuggest();
   openSearchPage(($("#finderInput")?.value || "").trim(), "", 0);
-});
+}
+$("#finderGo")?.addEventListener("click", openFinderResults);
+$("#finderEnter")?.addEventListener("click", openFinderResults);
 
 const SEARCH_KINDS = [
   ["", "Все"],
@@ -2551,6 +2571,7 @@ async function loadFeed(reset = false) {
 }
 $("#feedLoad").onclick = () => loadFeed(true);
 $("#feedMore").onclick = () => loadFeed(false);
+$("#feedCountry") && ($("#feedCountry").onchange = () => loadFeed(true));
 $("#feedYears") && ($("#feedYears").onchange = () => loadFeed(true));
 $("#feedSource") && ($("#feedSource").onchange = () => loadFeed(true));
 $("#feedType") && ($("#feedType").onchange = () => loadFeed(true));
