@@ -1208,7 +1208,7 @@ function renderLabsList(items) {
   const tb = $("#labsListTable tbody");
   const countEl = $("#listCount");
   if (!tb) return;
-  const q = ($("#listQ")?.value || "").trim().toLowerCase();
+  const q = ($("#listQ")?.value || "").trim();
   let rows = items || [];
   const topicFilter = topicsEnabled
     ? ($("#topicSelect")?.value || "").trim()
@@ -1222,7 +1222,7 @@ function renderLabsList(items) {
       );
     });
   }
-  if (q) {
+  if (searchTokens(q).length) {
     rows = rows.filter((n) => {
       const hay = [
         n.label,
@@ -1232,10 +1232,8 @@ function renderLabsList(items) {
         n.data?.level,
         ...(n.data?.tags || []),
         n.data?.primary_tag,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
+      ].join(" ");
+      return hasAllTokens(hay, q);
     });
   }
   tb.innerHTML = "";
@@ -2952,14 +2950,13 @@ function topicHay(item) {
 
 function renderTopicNav() {
   if (!topicLibrary) return;
-  const q = ($("#topicQ")?.value || "").trim().toLowerCase();
+  const q = ($("#topicQ")?.value || "").trim();
   const paint = (el, items) => {
     if (!el) return;
     el.innerHTML = "";
     const frag = document.createDocumentFragment();
-    const needle = q.replace(/ё/g, "е");
     items.forEach((item) => {
-      if (needle && !topicHay(item).includes(needle)) return;
+      if (searchTokens(q).length && !hasAllTokens(topicHay(item), q)) return;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "topic-link" + (item.id === topicCurrent ? " active" : "");
@@ -3059,22 +3056,20 @@ function shelfMatchesTopic(book, item) {
 }
 
 function shelfFiltered() {
-  const q = ($("#shelfQ")?.value || "").trim().toLowerCase();
+  const q = ($("#shelfQ")?.value || "").trim();
   const item = shelfTopic ? findTopic(shelfTopic) : null;
   return (shelfBooks?.books || []).filter((book) => {
     if (shelfKind !== "all" && book.kind !== shelfKind) return false;
     if (!shelfMatchesTopic(book, item)) return false;
-    if (!q) return true;
+    if (!searchTokens(q).length) return true;
     const hay = [
       book.title,
       book.authors,
       book.venue,
       ...(book.labs || []).map((lab) => `${lab.label} ${lab.organization}`),
       ...(book.people || []).map((person) => person.label),
-    ]
-      .join(" ")
-      .toLowerCase();
-    return hay.includes(q);
+    ].join(" ");
+    return hasAllTokens(hay, q);
   });
 }
 
@@ -3490,11 +3485,11 @@ function preloadSections() {
 }
 
 function renderJournals() {
-  const q = ($("#journalQ")?.value || "").trim().toLowerCase();
+  const q = ($("#journalQ")?.value || "").trim();
   const quartile = $("#journalQart")?.value || "";
   const kind = $("#journalType")?.value || "";
   const rows = (journalRows || []).filter((row) => {
-    if (q && !(row.title || "").toLowerCase().includes(q)) return false;
+    if (searchTokens(q).length && !hasAllTokens(row.title || "", q)) return false;
     if (quartile === "none") return !row.quartile;
     if (quartile && row.quartile !== quartile) return false;
     if (kind && row.type !== kind) return false;
@@ -3583,7 +3578,21 @@ function ruDate(iso) {
 }
 
 function foldSearch(value) {
-  return (value || "").toLowerCase().replace(/ё/g, "е");
+  return String(value || "")
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/ё/g, "е");
+}
+
+function searchTokens(value) {
+  return foldSearch(value).match(/[a-z0-9\u0400-\u04ff]+/g) || [];
+}
+
+function hasAllTokens(text, query) {
+  const tokens = searchTokens(query);
+  if (!tokens.length) return true;
+  return tokens.every((token) => foldSearch(text).includes(token));
 }
 
 async function loadArxiv() {
@@ -3696,7 +3705,7 @@ function fillVisibleAbstracts() {
 
 function arxivMatches(paper, query, topic) {
   if (topic && !(paper.topics || []).includes(topic)) return false;
-  if (query && !paper._hay.includes(query)) return false;
+  if (query && !hasAllTokens(paper._hay || "", query)) return false;
   return true;
 }
 
@@ -3841,7 +3850,7 @@ function renderArxiv(options = {}) {
   if (topicsBox) {
     const visible = topics.filter((topic) => {
       const blob = foldSearch(`${topic.label} ${topic.label_en || ""} ${topic.id}`);
-      return !topicQuery || blob.includes(topicQuery);
+      return !searchTokens(topicQuery).length || hasAllTokens(blob, topicQuery);
     });
     const chips = [arxivTopicButton(null, papers.length)];
     if (arxivTopicsOpen) {

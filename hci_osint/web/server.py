@@ -1068,6 +1068,17 @@ def create_app(store: Store) -> FastAPI:
 
     _site_pool_cache: dict[str, Any] = {}
 
+    def _match_query(items, q):
+        if not q:
+            return items
+        from hci_osint.search import text_has_all_tokens
+
+        return [
+            it
+            for it in items
+            if text_has_all_tokens(f"{it.get('title') or ''} {it.get('authors') or ''}", q)
+        ]
+
     def _site_pools(
         q: Optional[str],
         country: Optional[str],
@@ -1093,12 +1104,12 @@ def create_app(store: Store) -> FastAPI:
         if hit:
             return hit
         raw = store.get_publications(
-            q=q,
             lab_id=lab_id,
             source="site_crawl",
             only_new=only_new,
             limit=100_000,
         )
+        raw = _match_query(raw, q)
         if pub_type:
             raw = [it for it in raw if (it.get("pub_type") or "") == pub_type]
         if country:
@@ -1162,7 +1173,6 @@ def create_app(store: Store) -> FastAPI:
         if country:
             lab_map = _lab_country_map()
             rows = store.get_publications(
-                q=q,
                 lab_id=lab_id,
                 source=source,
                 pub_type=pub_type,
@@ -1172,6 +1182,7 @@ def create_app(store: Store) -> FastAPI:
                 limit=100_000,
                 offset=0,
             )
+            rows = _match_query(rows, q)
             rows = [
                 row
                 for row in rows
@@ -1189,8 +1200,26 @@ def create_app(store: Store) -> FastAPI:
                 "channel": "source",
             }
 
+        if q:
+            rows = store.get_publications(
+                lab_id=lab_id,
+                source=source,
+                pub_type=pub_type,
+                only_new=only_new,
+                since=since,
+                until=until,
+                limit=100_000,
+                offset=0,
+            )
+            rows = _match_query(rows, q)
+            return {
+                "items": _with_labs(rows[offset : offset + limit]),
+                "offset": offset,
+                "limit": limit,
+                "total": len(rows),
+                "channel": "source",
+            }
         items = store.get_publications(
-            q=q,
             lab_id=lab_id,
             source=source,
             pub_type=pub_type,

@@ -259,8 +259,8 @@ def _index_ref(writer: Writer, stem: str, mapping: dict) -> str | dict:
 
 
 def _search_row(row: dict) -> dict:
-    """Drop the folded blob. The worker rebuilds it from the visible fields."""
-    item = {k: v for k, v in row.items() if k != "hay" and v not in ("", None, False)}
+    """Keep hay and titleFold. The worker scores those fields and does not rebuild them."""
+    item = {k: v for k, v in row.items() if v not in ("", None, False)}
     if row.get("sighci"):
         item["sighci"] = True
     return item
@@ -808,6 +808,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
             "type": node["type"],
             "label": node.get("label") or "",
             "hay": fold(" ".join(bit for bit in (node.get("label"), data_n.get("name_ru"), org, data_n.get("country")) if bit)),
+            "titleFold": fold(node.get("label") or ""),
         }
         if data_n.get("name_ru"):
             row["name_ru"] = data_n["name_ru"]
@@ -856,10 +857,10 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
     for row in pub_rows:
         authors_full = row.pop("_authors", "")
         title_ru = ru.get(row["id"]) or ""
-        if not title_ru:
-            continue
-        row["title_ru"] = title_ru
-        row["hay"] = fold(f"{row['title']} {title_ru} {authors_full}")
+        if title_ru:
+            row["title_ru"] = title_ru
+            row["hay"] = fold(f"{row['title']} {title_ru} {authors_full}")
+        row["titleFold"] = fold(f"{row['title']} {title_ru}")
     arxiv_rows = []
     arxiv_blob = (state.get("blobs") or {}).get("arxiv")
     if arxiv_blob:
@@ -887,6 +888,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
                     "url": paper.get("url") or (f"https://arxiv.org/abs/{paper_id}" if paper_id else ""),
                     "pub_type": "arxiv",
                     "hay": fold(f"{title} {title_ru} {authors} {paper_id}"),
+                    "titleFold": fold(f"{title} {title_ru}"),
                 }
             )
     search = {

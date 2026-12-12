@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from hci_osint.sighci_topics import catalog, fold
@@ -12,6 +13,109 @@ from hci_osint.types import NodeType
 TOPICS_PATH = Path(__file__).resolve().parents[1] / "docs" / "data" / "sighci-topics.json"
 
 _KINDS = (NodeType.INDIVIDUAL, NodeType.LAB, NodeType.ORGANIZATION)
+_EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`"
+_RU = "йцукенгшщзхъфывапролджэячсмитьбюё"
+_TO_RU = dict(zip(_EN, _RU))
+_TO_EN = dict(zip(_RU, _EN))
+_TOKEN = re.compile(r"[a-z0-9\u0400-\u04ff]+")
+
+
+def swap_layout(text: str) -> str:
+    return "".join(_TO_RU.get(ch) or _TO_EN.get(ch) or ch for ch in (text or "").lower())
+
+
+def tokenize(text: str) -> list[str]:
+    return _TOKEN.findall(fold(text or ""))
+
+
+def query_variants(query: str) -> list[list[str]]:
+    seen: set[str] = set()
+    out: list[list[str]] = []
+    for text in (query or "", swap_layout(query or "")):
+        tokens = tokenize(text)
+        key = " ".join(tokens)
+        if tokens and key not in seen:
+            seen.add(key)
+            out.append(tokens)
+    return out
+
+
+def score_row(title_fold: str, hay: str, tokens: list[str]) -> int:
+    title = " " + (title_fold or "")
+    whole = " " + (hay or "")
+    score = 0
+    for token in tokens:
+        if (" " + token) in title:
+            score += 8
+        elif token in title:
+            score += 5
+        elif (" " + token) in whole:
+            score += 3
+        elif token in whole:
+            score += 1
+        else:
+            return -1
+    phrase = " ".join(tokens)
+    if (title_fold or "") == phrase:
+        score += 20
+    elif (title_fold or "").startswith(phrase):
+        score += 10
+    return score
+
+
+def best_score(title_fold: str, hay: str, variants: list[list[str]]) -> int:
+    best = -1
+    for index, tokens in enumerate(variants):
+        score = score_row(title_fold, hay, tokens)
+        if score >= 0:
+            best = max(best, score - index)
+    return best
+
+
+def text_has_all_tokens(text: str, query: str) -> bool:
+    tokens = tokenize(query)
+    if not tokens:
+        return True
+    hay = fold(text or "")
+    return all(token in hay for token in tokens)
+
+
+def _row_title(row: dict) -> str:
+    return row.get("title_fold") or row.get("titleFold") or ""
+
+
+def _row_hay(row: dict) -> str:
+    return row.get("hay") or ""
+
+
+def _searchable(variants: list[list[str]]) -> bool:
+    return any(any(len(token) >= 2 for token in tokens) for tokens in variants)
+
+
+def _hit(kind: str, row_id: str, title: str, subtitle: str, url: str, score: int, sighci: bool, published: str, title_fold: str) -> dict:
+    return {
+        "type": kind,
+        "id": row_id,
+        "title": title,
+        "subtitle": subtitle,
+        "url": url or "",
+        "_score": score,
+        "_sighci": 0 if sighci else 1,
+        "_date": published or "",
+        "_title": title_fold or "",
+    }
+
+
+def _hit_key(item: dict) -> tuple:
+    published = item.get("_date") or ""
+    date_key = (1, "") if not published else (0, "".join(chr(255 - ord(ch)) for ch in published))
+    return (-item["_score"], item["_sighci"], date_key, item["_title"])
+
+
+def _strip_hit(item: dict) -> dict:
+    for key in ("_score", "_sighci", "_date", "_title"):
+        item.pop(key, None)
+    return item
 
 
 def build_index(store: Store) -> list[dict]:
@@ -41,6 +145,7 @@ def build_index(store: Store) -> list[dict]:
                     "country": data.get("country") or "",
                     "sighci": bool(data.get("sighci") or data.get("source_sighci")),
                     "hay": fold(" ".join(str(bit) for bit in bits if bit)),
+                    "title_fold": fold(node.label or ""),
                 }
             )
     return rows
@@ -176,39 +281,61 @@ def build_arxiv_index(papers: list[dict] | None = None) -> list[dict]:
     return rows
 
 
+def _topic_card(topic: dict) -> dict:
+    return {
+        "id": topic["id"],
+        "ru": topic.get("ru") or "",
+        "en": topic.get("en") or "",
+        "color": topic.get("color") or "",
+    }
+
+
+def _topic_score(topic: dict, variants: list[list[str]]) -> int:
+    phrases = [topic.get("ru") or "", topic.get("en") or "", *(topic.get("aliases") or [])]
+    title = fold(topic.get("ru") or topic.get("en") or "")
+    hay = fold(" ".join(bit for bit in phrases if bit))
+    return best_score(title, hay, variants)
+
+
+def _pub_card(row: dict, kind: str = "") -> dict:
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "title_ru": row["title_ru"],
+        "authors": row["authors"],
+        "published": row["published"],
+        "url": row["url"],
+        "pub_type": kind or row["pub_type"],
+    }
+
+
 def suggest(index: list[dict], query: str, limit: int = 6, pubs: list[dict] | None = None, arxiv: list[dict] | None = None) -> dict:
-    folded = fold(query)
+    variants = query_variants(query)
     topics = []
-    for topic in search_topics():
-        phrases = [topic.get("ru") or "", topic.get("en") or "", *(topic.get("aliases") or [])]
-        blob = fold(" ".join(phrases))
-        if not folded:
-            pass
-        elif len(folded) < 2:
-            if not (fold(topic.get("ru")).startswith(folded) or fold(topic.get("en")).startswith(folded)):
+    if not variants:
+        topics = [_topic_card(topic) for topic in search_topics()]
+    else:
+        ranked_topics = []
+        for topic in search_topics():
+            score = _topic_score(topic, variants)
+            if score < 0:
                 continue
-        elif folded not in blob:
-            continue
-        topics.append(
-            {
-                "id": topic["id"],
-                "ru": topic.get("ru") or "",
-                "en": topic.get("en") or "",
-                "color": topic.get("color") or "",
-            }
-        )
-    people, labs, orgs, papers = [], [], [], []
-    if len(folded) >= 2:
+            title = fold(topic.get("ru") or topic.get("en") or "")
+            ranked_topics.append((_hit("topics", topic["id"], title, "", "", score, False, "", title), topic))
+        ranked_topics.sort(key=lambda item: _hit_key(item[0]))
+        topics = [_topic_card(topic) for _hit_row, topic in ranked_topics]
+    people, labs, orgs, papers, arxiv_hits = [], [], [], [], []
+    if _searchable(variants):
         ranked = []
         for row in index:
-            if folded not in row["hay"]:
+            title = _row_title(row)
+            score = best_score(title, _row_hay(row), variants)
+            if score < 0:
                 continue
-            label = fold(row["label"])
-            ru = fold(row["name_ru"])
-            starts = label.startswith(folded) or ru.startswith(folded)
-            ranked.append((0 if row["sighci"] else 1, 0 if starts else 1, label, row))
-        ranked.sort(key=lambda item: (item[0], item[1], item[2]))
-        for _sig, _start, _label, row in ranked:
+            ranked.append(_hit(row["type"], row["id"], row.get("label") or "", "", "", score, bool(row.get("sighci")), "", title) | {"row": row})
+        ranked.sort(key=_hit_key)
+        for item in ranked:
+            row = item["row"]
             bucket = people if row["type"] == "Individual" else labs if row["type"] == "Lab" else orgs
             if len(bucket) >= limit:
                 continue
@@ -217,47 +344,22 @@ def suggest(index: list[dict], query: str, limit: int = 6, pubs: list[dict] | No
                 break
         ranked_pubs = []
         for row in pubs or []:
-            if folded not in row["hay"]:
+            title = _row_title(row)
+            score = best_score(title, _row_hay(row), variants)
+            if score < 0:
                 continue
-            in_title = folded in row["title_fold"]
-            starts = row["title_fold"].startswith(folded)
-            ranked_pubs.append((0 if in_title else 1, 0 if starts else 1, row["title_fold"], row))
-        ranked_pubs.sort(key=lambda item: (item[0], item[1], item[2]))
-        for _title, _start, _name, row in ranked_pubs[:limit]:
-            papers.append(
-                {
-                    "id": row["id"],
-                    "title": row["title"],
-                    "title_ru": row["title_ru"],
-                    "authors": row["authors"],
-                    "published": row["published"],
-                    "url": row["url"],
-                    "pub_type": row["pub_type"],
-                }
-            )
+            ranked_pubs.append(_hit("publications", row["id"], row.get("title") or "", "", "", score, False, row.get("published") or "", title) | {"row": row})
+        ranked_pubs.sort(key=_hit_key)
+        papers = [_pub_card(item["row"]) for item in ranked_pubs[:limit]]
         ranked_arxiv = []
         for row in arxiv or []:
-            if folded not in row["hay"]:
+            title = _row_title(row)
+            score = best_score(title, _row_hay(row), variants)
+            if score < 0:
                 continue
-            in_title = folded in row["title_fold"]
-            starts = row["title_fold"].startswith(folded)
-            ranked_arxiv.append((0 if in_title else 1, 0 if starts else 1, row["title_fold"], row))
-        ranked_arxiv.sort(key=lambda item: (item[0], item[1], item[2]))
-        arxiv_hits = []
-        for _title, _start, _name, row in ranked_arxiv[:limit]:
-            arxiv_hits.append(
-                {
-                    "id": row["id"],
-                    "title": row["title"],
-                    "title_ru": row["title_ru"],
-                    "authors": row["authors"],
-                    "published": row["published"],
-                    "url": row["url"],
-                    "pub_type": "arxiv",
-                }
-            )
-    else:
-        arxiv_hits = []
+            ranked_arxiv.append(_hit("arxiv", row["id"], row.get("title") or "", "", "", score, False, row.get("published") or "", title) | {"row": row})
+        ranked_arxiv.sort(key=_hit_key)
+        arxiv_hits = [_pub_card(item["row"], "arxiv") for item in ranked_arxiv[:limit]]
     return {
         "q": query,
         "topics": topics[:12],
@@ -272,97 +374,74 @@ def suggest(index: list[dict], query: str, limit: int = 6, pubs: list[dict] | No
 _RESULT_TYPES = ("people", "labs", "organizations", "topics", "publications", "arxiv")
 
 
-def _rank_band(title: str, extra: str, folded: str) -> int:
-    folded_title = fold(title)
-    if folded and folded_title.startswith(folded):
-        return 0
-    if folded and folded in folded_title:
-        return 1
-    if folded and folded in fold(extra):
-        return 2
-    return 9
-
-
-def _result_item(kind: str, row_id: str, title: str, subtitle: str, rank_text: str, url: str, folded: str, sighci: bool = False) -> dict:
-    return {
-        "type": kind,
-        "id": row_id,
-        "title": title,
-        "subtitle": subtitle,
-        "url": url or "",
-        "_rank": (_rank_band(rank_text, subtitle, folded), 0 if sighci else 1, fold(title)),
-    }
-
-
 def _collect_results(index: list[dict], query: str, pubs: list[dict] | None, arxiv: list[dict] | None) -> dict[str, list[dict]]:
-    folded = fold(query)
+    variants = query_variants(query)
     groups = {name: [] for name in _RESULT_TYPES}
-    for topic in search_topics():
-        phrases = [topic.get("ru") or "", topic.get("en") or "", *(topic.get("aliases") or [])]
-        blob = fold(" ".join(phrases))
-        if not folded:
-            continue
-        if len(folded) < 2:
-            if not (fold(topic.get("ru")).startswith(folded) or fold(topic.get("en")).startswith(folded)):
+    if variants:
+        for topic in search_topics():
+            score = _topic_score(topic, variants)
+            if score < 0:
                 continue
-        elif folded not in blob:
-            continue
-        groups["topics"].append(
-            _result_item(
-                "topics",
-                topic["id"],
-                topic.get("ru") or topic.get("en") or "",
-                topic.get("en") or "",
-                " ".join(phrases),
-                "",
-                folded,
+            title = fold(topic.get("ru") or topic.get("en") or "")
+            groups["topics"].append(
+                _hit(
+                    "topics",
+                    topic["id"],
+                    topic.get("ru") or topic.get("en") or "",
+                    topic.get("en") or "",
+                    "",
+                    score,
+                    False,
+                    "",
+                    title,
+                )
             )
-        )
-    if len(folded) < 2:
+    if not _searchable(variants):
         return groups
     for row in index:
-        if folded not in row["hay"]:
+        title = _row_title(row)
+        score = best_score(title, _row_hay(row), variants)
+        if score < 0:
             continue
         kind = "people" if row["type"] == "Individual" else "labs" if row["type"] == "Lab" else "organizations"
         subtitle = " · ".join(bit for bit in (row.get("name_ru") or "", row.get("organization") or "", row.get("country") or "") if bit)
         groups[kind].append(
-            _result_item(
-                kind,
-                row["id"],
-                row.get("label") or "",
-                subtitle,
-                f"{row.get('label') or ''} {row.get('name_ru') or ''}",
-                "",
-                folded,
-                bool(row.get("sighci")),
-            )
+            _hit(kind, row["id"], row.get("label") or "", subtitle, "", score, bool(row.get("sighci")), "", title)
         )
     for row in pubs or []:
-        if folded not in row["hay"]:
+        title = _row_title(row)
+        score = best_score(title, _row_hay(row), variants)
+        if score < 0:
             continue
         groups["publications"].append(
-            _result_item(
+            _hit(
                 "publications",
                 row["id"],
                 row.get("title") or "",
                 " · ".join(bit for bit in (row.get("authors") or "", (row.get("published") or "")[:4]) if bit),
-                f"{row.get('title') or ''} {row.get('title_ru') or ''}",
                 row.get("url") or "",
-                folded,
+                score,
+                False,
+                row.get("published") or "",
+                title,
             )
         )
     for row in arxiv or []:
-        if folded not in row["hay"]:
+        title = _row_title(row)
+        score = best_score(title, _row_hay(row), variants)
+        if score < 0:
             continue
         groups["arxiv"].append(
-            _result_item(
+            _hit(
                 "arxiv",
                 row["id"],
                 row.get("title") or "",
                 " · ".join(bit for bit in (row.get("authors") or "", (row.get("published") or "")[:4], "arXiv") if bit),
-                f"{row.get('title') or ''} {row.get('title_ru') or ''}",
                 row.get("url") or "",
-                folded,
+                score,
+                False,
+                row.get("published") or "",
+                title,
             )
         )
     return groups
@@ -370,9 +449,9 @@ def _collect_results(index: list[dict], query: str, pubs: list[dict] | None, arx
 
 def _flatten_results(groups: dict[str, list[dict]]) -> list[dict]:
     rows = [item for name in _RESULT_TYPES for item in groups.get(name) or []]
-    rows.sort(key=lambda item: item["_rank"])
+    rows.sort(key=_hit_key)
     for item in rows:
-        item.pop("_rank", None)
+        _strip_hit(item)
     return rows
 
 
@@ -391,18 +470,12 @@ def search_results(
     groups = _collect_results(index, query, pubs, arxiv)
     counts = {name: len(groups[name]) for name in _RESULT_TYPES}
     chosen = groups[kind] if kind in groups else [item for name in _RESULT_TYPES for item in groups[name]]
-    if kind not in groups:
-        chosen.sort(key=lambda item: item["_rank"])
-    else:
-        chosen.sort(key=lambda item: item["_rank"])
+    chosen.sort(key=_hit_key)
     near: list[dict] = []
     if not any(counts.values()) and len(fold(query)) > 3:
         shorter = _collect_results(index, query[:-1], pubs, arxiv)
         near = _flatten_results(shorter)[:6]
-    page = []
-    for item in chosen[offset : offset + limit]:
-        item.pop("_rank", None)
-        page.append(item)
+    page = [_strip_hit(item) for item in chosen[offset : offset + limit]]
     return {
         "q": query,
         "total": len(chosen),
