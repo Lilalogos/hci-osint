@@ -301,6 +301,8 @@ window.addEventListener("hashchange", () => applyRoute());
 function initCy() {
   cy = cytoscape({
     container: $("#cy"),
+    textureOnViewport: false,
+    hideEdgesOnViewport: false,
     style: [
       {
         selector: "node",
@@ -569,10 +571,10 @@ function initCy() {
     node.style("z-index", 999);
   });
   cy.on("mouseout", "node", () => {
-    updateLabelDensity();
+    scheduleLabelDensity();
   });
   cy.on("zoom pan", () => {
-    updateLabelDensity();
+    scheduleLabelDensity();
     scheduleVisiblePhotos();
   });
   buildLegend();
@@ -880,6 +882,23 @@ function toElements(payload) {
   return [...nodes, ...edges];
 }
 
+let labelFrame = 0;
+function scheduleLabelDensity() {
+  if (labelFrame) return;
+  labelFrame = requestAnimationFrame(() => {
+    labelFrame = 0;
+    updateLabelDensity();
+  });
+}
+
+function setAllGraphMotion(on) {
+  if (!cy || typeof cy.renderer !== "function") return;
+  const renderer = cy.renderer();
+  if (!renderer) return;
+  renderer.textureOnViewport = !!on;
+  renderer.hideEdgesOnViewport = !!on;
+}
+
 function updateLabelDensity() {
   if (!cy) return;
   const zoom = cy.zoom();
@@ -1139,6 +1158,7 @@ async function loadGraph() {
   try {
     await ensureCytoscape();
     if (!cy) initCy();
+    setAllGraphMotion(!country);
     const data = await fetch(`/api/graph?${params}`).then((r) => r.json());
     labsListCache = [];
     labsListKey = "";
@@ -1154,6 +1174,7 @@ async function loadGraph() {
     buildLegend();
     applyLegendFilter();
     applyLayout();
+    requestAnimationFrame(() => finishBoot());
     if (graphViewMode === "list") loadLabsList();
     if (st) {
       st.textContent = `паутина · орг: ${orgCount} · лаб: ${labCount} · люди: ${peopleCount} · рёбер: ${(data.edges || []).length} · темы: ${byType.SAME_TOPIC || 0} · город-мостов: ${byType.SAME_CITY || 0}`;
@@ -1164,6 +1185,7 @@ async function loadGraph() {
   } catch (err) {
     if (st) st.textContent = "Не удалось загрузить граф";
     console.warn("loadGraph", err);
+    finishBoot();
   }
 }
 
@@ -1236,9 +1258,7 @@ function renderLabsList(items) {
       return hasAllTokens(hay, q);
     });
   }
-  tb.innerHTML = "";
-  const frag = document.createDocumentFragment();
-  rows.forEach((n) => {
+  paintRows(tb, rows, (n) => {
     const tr = document.createElement("tr");
     const site = n.data?.website
       ? `<a href="${escapeHtml(n.data.website)}" target="_blank" rel="noopener">сайт</a>`
@@ -1258,10 +1278,39 @@ function renderLabsList(items) {
       e.preventDefault();
       focusNode(n.id);
     };
-    frag.appendChild(tr);
+    return tr;
   });
-  tb.appendChild(frag);
   if (countEl) countEl.textContent = `показано ${rows.length} из ${(items || []).length}`;
+}
+
+function paintHtml(host, htmlRows, chunk) {
+  const size = chunk || 150;
+  const token = (host._paintToken = (host._paintToken || 0) + 1);
+  host.innerHTML = "";
+  let index = 0;
+  const step = () => {
+    if (!host.isConnected || host._paintToken !== token) return;
+    host.insertAdjacentHTML("beforeend", htmlRows.slice(index, index + size).join(""));
+    index += size;
+    if (index < htmlRows.length) requestAnimationFrame(step);
+  };
+  step();
+}
+
+function paintRows(host, rows, draw, chunk) {
+  const size = chunk || 150;
+  const token = (host._paintToken = (host._paintToken || 0) + 1);
+  host.replaceChildren();
+  let index = 0;
+  const step = () => {
+    if (!host.isConnected || host._paintToken !== token) return;
+    const frag = document.createDocumentFragment();
+    const end = Math.min(rows.length, index + size);
+    for (; index < end; index++) frag.appendChild(draw(rows[index]));
+    host.appendChild(frag);
+    if (index < rows.length) requestAnimationFrame(step);
+  };
+  step();
 }
 
 function ringNewNodes(data, aroundId) {
@@ -2687,8 +2736,7 @@ async function loadSites() {
   if ($("#siteCountry").value) params.set("country", $("#siteCountry").value);
   const rows = await fetch(`/api/checks/sites?${params}`).then((r) => r.json());
   const tb = $("#sitesTable tbody");
-  tb.innerHTML = "";
-  rows.forEach((r) => {
+  paintRows(tb, rows, (r) => {
     const tr = document.createElement("tr");
     const badge =
       r.site_status === "жив"
@@ -2707,7 +2755,7 @@ async function loadSites() {
       e.preventDefault();
       focusNode(r.id);
     };
-    tb.appendChild(tr);
+    return tr;
   });
 }
 $("#sitesLoad").onclick = loadSites;
@@ -2722,9 +2770,7 @@ function renderLeaders() {
   const rows = leadersFilter === "moved" ? moved : all;
   const tb = $("#leadersTable tbody");
   if (!tb) return;
-  tb.innerHTML = "";
-  const frag = document.createDocumentFragment();
-  rows.forEach((r) => {
+  paintRows(tb, rows, (r) => {
     const tr = document.createElement("tr");
     const oa = r.openalex_id
       ? `<a href="${r.openalex_id}" target="_blank">${r.openalex_id.split("/").pop()}</a>`
@@ -2741,9 +2787,8 @@ function renderLeaders() {
       e.preventDefault();
       focusNode(r.id);
     };
-    frag.appendChild(tr);
+    return tr;
   });
-  tb.appendChild(frag);
   const hint = $("#leadersHint");
   if (hint) {
     hint.textContent = leadersFilter === "moved"
@@ -3497,8 +3542,7 @@ function renderJournals() {
   });
   const body = $("#journalsTable tbody");
   if (!body) return;
-  body.innerHTML = rows
-    .map((row) => {
+  const htmlRows = rows.map((row) => {
       const qart = row.quartile ? `<span class="badge q-${row.quartile}">${row.quartile}</span>` : "";
       const href = `https://www.scimagojr.com/journalsearch.php?q=${encodeURIComponent(row.title)}&tip=jou`;
       const sjr = row.sjr == null ? "" : Number(row.sjr).toFixed(3);
@@ -3515,8 +3559,8 @@ function renderJournals() {
         <td class="num">${Number(row.cites_per_doc_2y).toFixed(2)}</td>
         <td><button type="button" class="hci-btn" data-rank="${row.rank}">статьи${n}</button></td>
       </tr>`;
-    })
-    .join("");
+  });
+  paintHtml(body, htmlRows);
   const count = $("#journalCount");
   if (count) count.textContent = `${rows.length} из ${(journalRows || []).length}`;
 }
@@ -4034,7 +4078,6 @@ setGraphViewMode("web");
 
 renderOsintGlossary();
 connectEvents();
-finishBoot();
 
 if (window.HCI_PAGES && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -4050,6 +4093,7 @@ if (window.HCI_PAGES && "serviceWorker" in navigator) {
   } catch (err) {
     console.warn("cytoscape", err);
     if (st) st.textContent = "Cytoscape не загрузился";
+    finishBoot();
     return;
   }
   await Promise.all([loadCountries(), loadTopics()]);
