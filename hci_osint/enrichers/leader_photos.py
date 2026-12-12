@@ -27,6 +27,28 @@ from hci_osint.types import NodeType
 
 PHOTOS_DIR = Path(__file__).resolve().parents[1] / "web" / "static" / "photos"
 
+
+def published_photo(url: str) -> str:
+    """Point a stored portrait path at the file that is actually on disk.
+
+    Portraits were converted to WebP, while the database still names the old JPEG.
+    """
+    text = str(url or "").strip()
+    if not text or text.startswith(("http://", "https://", "data:")):
+        return text
+    path, _, query = text.partition("?")
+    name = path.rsplit("/", 1)[-1]
+    if not name or "." not in name:
+        return text
+    if (PHOTOS_DIR / name).is_file():
+        return text
+    webp = PHOTOS_DIR / f"{Path(name).stem}.webp"
+    if not webp.is_file():
+        return text
+    prefix = path[: -len(name)] if path.endswith(name) else ""
+    fixed = prefix + webp.name
+    return f"{fixed}?{query}" if query else fixed
+
 UA = "HCI-OSINT/1.0 (leader portraits; https://github.com/Lilalogos/hci-osint)"
 ORCID_RE = re.compile(r"(\d{4}-\d{4}-\d{4}-\d{3}[\dX])", re.I)
 

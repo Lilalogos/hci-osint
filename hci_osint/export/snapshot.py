@@ -632,6 +632,20 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         for n in store.get_nodes(limit=100_000)
     ]
     nodes.sort(key=lambda n: (n["label"] or "").lower())
+    from hci_osint.enrichers.leader_photos import published_photo
+
+    retargeted = 0
+    for node in nodes:
+        data_n = node.get("data") or {}
+        photo = data_n.get("photo")
+        if not photo:
+            continue
+        fixed = published_photo(photo)
+        if fixed != photo:
+            data_n["photo"] = fixed
+            retargeted += 1
+    if retargeted:
+        print(f"  portraits retargeted to webp: {retargeted}", flush=True)
     by_id = {n["id"]: n for n in nodes}
     edges = []
     with store.connect() as conn:

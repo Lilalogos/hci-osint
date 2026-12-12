@@ -11,6 +11,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from hci_osint.enrichers.leader_photos import published_photo
 from hci_osint.store import Store
 from hci_osint.types import NodeType
 from hci_osint.utils import fold_same_institutions
@@ -605,7 +606,7 @@ def create_app(store: Store) -> FastAPI:
         out = {}
         for kind in (NodeType.INDIVIDUAL, NodeType.ORGANIZATION, NodeType.LAB):
             for n in store.get_nodes(type=kind, limit=100_000):
-                url = n.data.get("photo")
+                url = published_photo(n.data.get("photo") or "")
                 if url:
                     out[n.id] = url
         return out
@@ -795,11 +796,14 @@ def create_app(store: Store) -> FastAPI:
         elif n.type == NodeType.INDIVIDUAL:
             for lid in n.data.get("labs") or []:
                 pubs.extend(_preview_pubs(lid, 8))
+        data = dict(n.data or {})
+        if data.get("photo"):
+            data["photo"] = published_photo(data["photo"])
         return {
             "id": n.id,
             "type": n.type.value,
             "label": n.label,
-            "data": n.data,
+            "data": data,
             "findings": findings,
             "publications": pubs[:12],
             "publications_total_hint": len(pubs),
@@ -1177,7 +1181,7 @@ def create_app(store: Store) -> FastAPI:
                     "cited_by_count": p.data.get("cited_by_count"),
                     "last_affiliation": p.data.get("last_affiliation"),
                     "possibly_moved": p.data.get("possibly_moved"),
-                    "photo": p.data.get("photo") or "",
+                    "photo": published_photo(p.data.get("photo") or ""),
                     "labs": p.data.get("labs") or [],
                     "status": p.data.get("openalex_status"),
                 }

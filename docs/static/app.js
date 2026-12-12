@@ -546,6 +546,7 @@ function initCy() {
     hideEdgePanel();
     highlightNeighborhood(node);
     showNode(node.id());
+    paintNodePhoto(node);
   });
   cy.on("dbltap", "node", (evt) => {
     expandNode(evt.target.id());
@@ -570,7 +571,10 @@ function initCy() {
   cy.on("mouseout", "node", () => {
     updateLabelDensity();
   });
-  cy.on("zoom pan", () => updateLabelDensity());
+  cy.on("zoom pan", () => {
+    updateLabelDensity();
+    scheduleVisiblePhotos();
+  });
   buildLegend();
 }
 
@@ -838,25 +842,11 @@ function showEdge(edge) {
   edge.select();
 }
 
-/** Cap photo textures on the cobweb — monograms for the rest (Phase B). */
-const GRAPH_PHOTO_BUDGET = 72;
+/** On-screen pixels before a portrait is worth a request. The overview stays monograms. */
+const FACE_MIN_PX = 12;
 
 function toElements(payload) {
-  const ranked = (payload.nodes || []).map((n, idx) => {
-    const photo = (n.data && n.data.photo) || photoById[n.id] || "";
-    const rank =
-      n.type === "Individual" ? 0 : n.type === "Lab" ? 1 : n.type === "Organization" ? 2 : 3;
-    return { n, photo, rank, idx };
-  });
-  ranked.sort((a, b) => a.rank - b.rank || a.idx - b.idx);
-  const allowPhoto = new Set();
-  for (const row of ranked) {
-    if (!row.photo) continue;
-    if (allowPhoto.size >= GRAPH_PHOTO_BUDGET) break;
-    allowPhoto.add(row.n.id);
-  }
   const nodes = (payload.nodes || []).map((n) => {
-    const photo = allowPhoto.has(n.id) ? (n.data && n.data.photo) || photoById[n.id] || "" : "";
     const data = {
       id: n.id,
       label: n.label.length > 40 ? n.label.slice(0, 38) + "…" : n.label,
@@ -865,15 +855,10 @@ function toElements(payload) {
       color: COLORS[n.type] || "#94a3b8",
       ...n.data,
     };
-    if (photo) {
-      data.photo = photo;
-      delete data.mark;
-    } else {
-      delete data.photo;
-      if (n.type === "Organization" || n.type === "Lab" || n.type === "Individual") {
-        data.mark = monogramUri(n.label);
-      } else delete data.mark;
-    }
+    delete data.photo;
+    if (n.type === "Organization" || n.type === "Lab" || n.type === "Individual") {
+      data.mark = monogramUri(n.label);
+    } else delete data.mark;
     const element = { data };
     if (Number.isFinite(n.data?.x) && Number.isFinite(n.data?.y)) {
       element.position = { x: n.data.x, y: n.data.y };
@@ -2480,6 +2465,42 @@ $$("[data-leaders]").forEach((b) => {
   };
 });
 
+function paintNodePhoto(node) {
+  const url = photoById[node.id()];
+  if (!url || node.data("photo") === url) return false;
+  node.data("photo", url);
+  node.removeData("mark");
+  return true;
+}
+
+function applyVisiblePhotos() {
+  if (!cy) return 0;
+  const zoom = cy.zoom();
+  const ext = cy.extent();
+  const pad = 48 / zoom;
+  let shown = 0;
+  cy.batch(() => {
+    cy.nodes(":visible").forEach((node) => {
+      const type = node.data("type");
+      if (type !== "Individual" && type !== "Lab" && type !== "Organization") return;
+      const pos = node.position();
+      if (pos.x < ext.x1 - pad || pos.x > ext.x2 + pad || pos.y < ext.y1 - pad || pos.y > ext.y2 + pad) return;
+      const fallback = type === "Organization" ? 36 : type === "Lab" ? 32 : 22;
+      const width = parseFloat(node.style("width")) || fallback;
+      if (width * zoom < FACE_MIN_PX) return;
+      if (paintNodePhoto(node)) shown += 1;
+    });
+  });
+  return shown;
+}
+
+let visiblePhotoTimer = 0;
+function scheduleVisiblePhotos() {
+  if (!photosReady) return;
+  clearTimeout(visiblePhotoTimer);
+  visiblePhotoTimer = setTimeout(() => applyVisiblePhotos(), 140);
+}
+
 async function loadPhotos() {
   try {
     const data = await fetch("/api/photos").then((r) => r.json());
@@ -2487,29 +2508,18 @@ async function loadPhotos() {
   } catch {
     photoById = {};
   }
-  if (cy) {
-    const ranked = cy.nodes().map((n, idx) => {
-      const type = n.data("type");
-      const rank =
-        type === "Individual" ? 0 : type === "Lab" ? 1 : type === "Organization" ? 2 : 3;
-      return { n, url: photoById[n.id()] || "", rank, idx };
-    });
-    ranked.sort((a, b) => a.rank - b.rank || a.idx - b.idx);
-    let used = 0;
-    cy.batch(() => {
-      ranked.forEach((row) => {
-        if (!row.url || used >= GRAPH_PHOTO_BUDGET) return;
-        row.n.data("photo", row.url);
-        row.n.removeData("mark");
-        used += 1;
-      });
-    });
-  }
+  photosReady = true;
+  applyVisiblePhotos();
   if (leadersCache) renderLeaders();
 }
 
 let photosScheduled = false;
+let photosReady = false;
 function schedulePhotos() {
+  if (photosReady) {
+    applyVisiblePhotos();
+    return;
+  }
   if (photosScheduled) return;
   photosScheduled = true;
   // After the graph is on screen. requestIdleCallback at parse time used to
