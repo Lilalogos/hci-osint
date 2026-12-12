@@ -611,24 +611,49 @@ def create_app(store: Store) -> FastAPI:
                     out[n.id] = url
         return out
 
-    @app.get("/api/search")
-    def search(q: str = Query("", min_length=1), limit: int = 30):
-        from hci_osint.search import build_index, build_pub_index, suggest
+    def _arxiv_ready():
+        from hci_osint.search import build_arxiv_index, load_arxiv_catalog
+
+        if getattr(app.state, "arxiv_catalog", None) is None:
+            app.state.arxiv_catalog = load_arxiv_catalog()
+            app.state.arxiv_index = build_arxiv_index(app.state.arxiv_catalog.get("papers") or [])
+        return app.state.arxiv_catalog
+
+    def _search_ready():
+        from hci_osint.search import build_index, build_pub_index
 
         if getattr(app.state, "search_index", None) is None:
             app.state.search_index = build_index(store)
             app.state.pub_index = build_pub_index(store)
-        payload = suggest(app.state.search_index, q, limit=limit, pubs=app.state.pub_index)
+        _arxiv_ready()
+        return app.state.search_index, app.state.pub_index, app.state.arxiv_index
+
+    @app.get("/api/search")
+    def search(q: str = Query("", min_length=1), limit: int = 30):
+        from hci_osint.search import suggest
+
+        index, pubs, _arxiv = _search_ready()
+        payload = suggest(index, q, limit=limit, pubs=pubs)
         return [*payload["people"], *payload["labs"], *payload["organizations"]]
 
     @app.get("/api/suggest")
     def suggest_query(q: str = ""):
-        from hci_osint.search import build_index, build_pub_index, suggest
+        from hci_osint.search import suggest
 
-        if getattr(app.state, "search_index", None) is None:
-            app.state.search_index = build_index(store)
-            app.state.pub_index = build_pub_index(store)
-        return suggest(app.state.search_index, q, pubs=app.state.pub_index)
+        index, pubs, arxiv = _search_ready()
+        return suggest(index, q, pubs=pubs, arxiv=arxiv)
+
+    @app.get("/api/search/results")
+    def search_results_query(
+        q: str = "",
+        type: str = "",
+        offset: int = Query(0, ge=0),
+        limit: int = Query(24, ge=1, le=50),
+    ):
+        from hci_osint.search import search_results
+
+        index, pubs, arxiv = _search_ready()
+        return search_results(index, q, pubs=pubs, arxiv=arxiv, kind=type, offset=offset, limit=limit)
 
     # More specific /node/.../suffix routes BEFORE /node/{path} catch-all
     @app.get("/api/node/{node_id:path}/publications")
@@ -1248,17 +1273,23 @@ def create_app(store: Store) -> FastAPI:
 
     @app.get("/api/arxiv")
     def arxiv():
-        path = Path(__file__).resolve().parents[2] / "docs" / "data" / "arxiv-index.json"
-        if not path.exists():
-            return {"count": 0, "year": 2026, "topics": [], "papers": []}
-        return json.loads(path.read_text(encoding="utf-8"))
+        return _arxiv_ready()
 
     @app.get("/api/arxiv/abstracts")
     def arxiv_abstracts(page: int = 1):
         if page < 1:
             return {}
-        path = Path(__file__).resolve().parents[2] / "docs" / "data" / "arxiv-abs" / f"{page}.json"
-        if not path.exists():
+        root = Path(__file__).resolve().parents[2] / "docs" / "data"
+        rel = None
+        manifest_path = root / "manifest.json"
+        if manifest_path.is_file():
+            try:
+                listed = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                listed = {}
+            rel = ((listed.get("files") or {}).get("arxiv_abs") or {}).get(str(page))
+        path = root / rel if isinstance(rel, str) else root / "arxiv-abs" / f"{page}.json"
+        if not path.is_file():
             return {}
         return json.loads(path.read_text(encoding="utf-8"))
 

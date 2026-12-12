@@ -402,7 +402,77 @@
       }));
       return [...byId.values()];
     }
-    function suggest(query, limit, nodes, pubs, topicRows) {
+    function paperHay(row) {
+      const id = row.pub_type === "arxiv" ? row.id : "";
+      return row.hay || foldText([row.title, row.title_ru, row.authors, id].filter(Boolean).join(" "));
+    }
+    function rankBand(title, extra, folded) {
+      const foldedTitle = foldText(title);
+      if (folded && foldedTitle.indexOf(folded) === 0) return 0;
+      if (folded && foldedTitle.indexOf(folded) >= 0) return 1;
+      if (folded && foldText(extra).indexOf(folded) >= 0) return 2;
+      return 9;
+    }
+    function byRank(a, b) {
+      return a._rank[0] - b._rank[0] || a._rank[1] - b._rank[1] || (a._rank[2] < b._rank[2] ? -1 : a._rank[2] > b._rank[2] ? 1 : 0);
+    }
+    function resultItem(kind, id, title, subtitle, rankText, url, folded, sighci) {
+      return {
+        type: kind,
+        id: id,
+        title: title,
+        subtitle: subtitle,
+        url: url || "",
+        _rank: [rankBand(rankText, subtitle, folded), sighci ? 0 : 1, foldText(title)],
+      };
+    }
+    function collectResults(query, nodes, pubs, arxivRows, topicRows) {
+      const folded = foldText(query);
+      const groups = { people: [], labs: [], organizations: [], topics: [], publications: [], arxiv: [] };
+      (topicRows || []).forEach((topic) => {
+        const phrases = [topic.ru, topic.en].concat(topic.aliases || []);
+        const blob = foldText(phrases.join(" "));
+        let hit = false;
+        if (folded && folded.length < 2) hit = foldText(topic.ru).indexOf(folded) === 0 || foldText(topic.en).indexOf(folded) === 0;
+        else if (folded) hit = blob.indexOf(folded) >= 0;
+        if (!hit) return;
+        groups.topics.push(resultItem("topics", topic.id, topic.ru || topic.en || "", topic.en || "", phrases.join(" "), "", folded, false));
+      });
+      if (folded.length < 2) return groups;
+      (nodes || []).forEach((row) => {
+        const hay = row.hay || foldText([row.label, row.name_ru, row.organization, row.country].filter(Boolean).join(" "));
+        if (hay.indexOf(folded) < 0) return;
+        const kind = row.type === "Individual" ? "people" : row.type === "Lab" ? "labs" : "organizations";
+        const subtitle = [row.name_ru, row.organization, row.country].filter(Boolean).join(" · ");
+        groups[kind].push(resultItem(kind, row.id, row.label || "", subtitle, [row.label, row.name_ru].filter(Boolean).join(" "), "", folded, !!row.sighci));
+      });
+      (pubs || []).forEach((row) => {
+        if (paperHay(row).indexOf(folded) < 0) return;
+        const year = (row.published || "").slice(0, 4);
+        groups.publications.push(resultItem("publications", row.id, row.title || "", [row.authors, year].filter(Boolean).join(" · "), [row.title, row.title_ru].filter(Boolean).join(" "), row.url || "", folded, false));
+      });
+      (arxivRows || []).forEach((row) => {
+        if (paperHay(row).indexOf(folded) < 0) return;
+        const year = (row.published || "").slice(0, 4);
+        groups.arxiv.push(resultItem("arxiv", row.id, row.title || "", [row.authors, year, "arXiv"].filter(Boolean).join(" · "), [row.title, row.title_ru].filter(Boolean).join(" "), row.url || "", folded, false));
+      });
+      return groups;
+    }
+    function pageResults(query, kind, offset, limit, nodes, pubs, arxivRows, topicRows) {
+      const order = ["people", "labs", "organizations", "topics", "publications", "arxiv"];
+      const groups = collectResults(query, nodes, pubs, arxivRows, topicRows);
+      const counts = {};
+      order.forEach((name) => { counts[name] = groups[name].length; });
+      const chosen = order.indexOf(kind) >= 0 ? groups[kind].slice() : order.reduce((acc, name) => acc.concat(groups[name]), []);
+      chosen.sort(byRank);
+      const start = Math.max(0, offset || 0);
+      const size = Math.min(50, Math.max(1, limit || 24));
+      const items = chosen.slice(start, start + size).map((item) => ({
+        type: item.type, id: item.id, title: item.title, subtitle: item.subtitle, url: item.url,
+      }));
+      return { q: query, total: chosen.length, counts: counts, items: items, offset: start, limit: size, near: [] };
+    }
+    function suggest(query, limit, nodes, pubs, topicRows, arxivRows) {
       const folded = foldText(query);
       const topicsOut = [];
       (topicRows || []).forEach((topic) => {
@@ -448,7 +518,22 @@
           publications.push({ id: row.id, title: row.title, title_ru: row.title_ru || "", authors: row.authors || "", published: row.published || "", url: row.url || "", pub_type: row.pub_type || "" });
         });
       }
-      return { q: query, topics: topicsOut.slice(0, 12), people, labs, organizations, publications };
+      const arxiv = [];
+      if (folded.length >= 2) {
+        const rankedArxiv = [];
+        (arxivRows || []).forEach((row) => {
+          const hay = paperHay(row);
+          if (hay.indexOf(folded) < 0) return;
+          const titleFold = foldText((row.title || "") + " " + (row.title_ru || ""));
+          rankedArxiv.push([titleFold.indexOf(folded) >= 0 ? 0 : 1, titleFold.indexOf(folded) === 0 ? 0 : 1, titleFold, row]);
+        });
+        rankedArxiv.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : 1));
+        rankedArxiv.slice(0, limit).forEach((item) => {
+          const row = item[3];
+          arxiv.push({ id: row.id, title: row.title, title_ru: row.title_ru || "", authors: row.authors || "", published: row.published || "", url: row.url || "", pub_type: "arxiv" });
+        });
+      }
+      return { q: query, topics: topicsOut.slice(0, 12), people, labs, organizations, publications, arxiv };
     }
     self.onmessage = async (ev) => {
       const msg = ev.data || {};
@@ -474,7 +559,11 @@
         }
         const nodes = msg.nodeUrls ? await rowsFrom(null, msg.nodeUrls) : (msg.nodesUrl ? rowsOf(await load(msg.nodesUrl)) : monoNodes);
         const pubs = msg.pubUrls ? await rowsFrom(null, msg.pubUrls) : (msg.pubsUrl ? rowsOf(await load(msg.pubsUrl)) : monoPubs);
-        self.postMessage({ type: "result", id: msg.id, payload: suggest(msg.q || "", msg.limit || 6, nodes, pubs, topics) });
+        const arxivRows = msg.arxivUrls ? await rowsFrom(null, msg.arxivUrls) : (msg.arxivUrl ? rowsOf(await load(msg.arxivUrl)) : []);
+        const payload = msg.type === "results"
+          ? pageResults(msg.q || "", msg.kind || "", msg.offset || 0, msg.limit || 24, nodes, pubs, arxivRows, topics)
+          : suggest(msg.q || "", msg.limit || 6, nodes, pubs, topics, arxivRows);
+        self.postMessage({ type: "result", id: msg.id, payload: payload });
       } catch (err) {
         self.postMessage({ type: "error", id: msg.id, detail: String(err && err.message ? err.message : err) });
       }
@@ -549,8 +638,44 @@
     if (folded.length >= 2) {
       if (pubs.file) message.pubsUrl = dataUrl(pubs.file);
       else message.pubUrls = await urlsFor(pubs);
+      const arxiv = search.arxiv || {};
+      if (arxiv.file) message.arxivUrl = dataUrl(arxiv.file);
+      else if (arxiv.shards || arxiv.prefix) message.arxivUrls = await urlsFor(arxiv);
     }
     return askWorker(message);
+  }
+
+  async function resultsPayload(query, kind, offset, limit, withNear) {
+    await warmSearch();
+    const man = await manifest();
+    const search = man.search || {};
+    const folded = foldText(query);
+    const message = { type: "results", q: query, kind: kind || "", offset: offset || 0, limit: limit || 24 };
+    const nodes = search.nodes || {};
+    const pubs = search.pubs || {};
+    async function urlsFor(spec) {
+      if (spec.file) return [dataUrl(spec.file)];
+      let shards = spec.shards || {};
+      if (typeof shards === "string") shards = await loadJson(shards);
+      const keys = suggestShardKeys(folded, spec.prefix);
+      return keys.flatMap((key) => refList(shards[key]).map(dataUrl));
+    }
+    if (nodes.file) message.nodesUrl = dataUrl(nodes.file);
+    else message.nodeUrls = await urlsFor(nodes);
+    if (folded.length >= 2) {
+      if (pubs.file) message.pubsUrl = dataUrl(pubs.file);
+      else message.pubUrls = await urlsFor(pubs);
+      const arxiv = search.arxiv || {};
+      if (arxiv.file) message.arxivUrl = dataUrl(arxiv.file);
+      else if (arxiv.shards || arxiv.prefix) message.arxivUrls = await urlsFor(arxiv);
+    }
+    const payload = await askWorker(message);
+    const total = Object.keys(payload.counts || {}).reduce((sum, key) => sum + (payload.counts[key] || 0), 0);
+    if (withNear !== false && !total && folded.length > 3) {
+      const shorter = await resultsPayload(query.slice(0, -1), "", 0, 6, false);
+      payload.near = shorter.items || [];
+    }
+    return payload;
   }
 
   async function handle(url, init) {
@@ -607,6 +732,13 @@
       const ref = ((man.files || {}).arxiv_abs || {})[page];
       if (!ref) return jsonResponse({});
       return jsonResponse(await loadRef(ref));
+    }
+    if (path === "/api/search/results") {
+      const query = q.get("q") || "";
+      const kind = q.get("type") || "";
+      const offset = Math.max(0, Number(q.get("offset") || 0) || 0);
+      const limit = Math.min(50, Math.max(1, Number(q.get("limit") || 24) || 24));
+      return jsonResponse(await resultsPayload(query, kind, offset, limit));
     }
     if (path === "/api/search" || path === "/api/suggest") {
       const query = q.get("q") || "";

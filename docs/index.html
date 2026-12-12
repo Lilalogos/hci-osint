@@ -12,10 +12,10 @@
     .boot{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(15,20,25,.94)}
     .boot.boot-done{opacity:0;visibility:hidden;pointer-events:none}
   </style>
-  <link rel="stylesheet" href="static/styles.css?v=hci21" />
-  <link rel="preload" href="data/manifest.json?t=2026-12-12T09:02:39Z" as="fetch" crossorigin>
+  <link rel="stylesheet" href="static/styles.css?v=hci24" />
+  <link rel="preload" href="data/manifest.json?t=2026-12-12T16:51:12Z" as="fetch" crossorigin>
   <link rel="preload" href="data/graphs/064.db928b36.json" as="fetch" crossorigin>
-  <meta name="hci-build" content="2026-12-12T09:02:39Z">
+  <meta name="hci-build" content="2026-12-12T16:51:12Z">
 </head>
 <body>
   <div id="boot" class="boot" role="status" aria-live="polite" aria-busy="true">
@@ -49,7 +49,12 @@
     </div>
   </header>
   <div class="finder-bar">
-    <input id="finderInput" type="search" placeholder="Поиск: публикация, тема, человек — по-русски или по-английски" autocomplete="off" aria-label="Поиск" aria-controls="finderSuggest" aria-expanded="false" />
+    <div class="finder-row">
+      <input id="finderInput" type="search" placeholder="Поиск: публикация, тема, человек, arXiv — по-русски или по-английски" autocomplete="off" aria-label="Поиск" aria-controls="finderSuggest" aria-expanded="false" />
+      <button type="button" id="finderGo" class="finder-go" aria-label="Найти">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      </button>
+    </div>
     <div id="finderSuggest" class="finder-suggest" hidden></div>
   </div>
 
@@ -396,6 +401,12 @@
       </div>
       <pre id="summaryJson" class="code"></pre>
     </section>
+
+    <section id="tab-search" class="tab">
+      <div class="search-page" id="searchPage">
+        <p class="search-empty">Введите запрос и нажмите Enter.</p>
+      </div>
+    </section>
   </main>
 
   <div id="appModal" class="modal" hidden>
@@ -411,7 +422,7 @@
     </div>
   </div>
 
-  <script defer src="static/pages-api.js?v=hci22"></script>
-  <script defer src="static/app.js?v=hci22"></script>
+  <script defer src="static/pages-api.js?v=hci24"></script>
+  <script defer src="static/app.js?v=hci24"></script>
 </body>
 </html>

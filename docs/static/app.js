@@ -286,16 +286,16 @@ $$("#tabs button").forEach((btn) => {
         setTimeout(() => labMap && labMap.invalidateSize(), 120);
       }, 40);
     }
-    location.hash = btn.dataset.tab;
+    if (!routeLock) location.hash = btn.dataset.tab;
   });
 });
+let routeLock = false;
 if (location.hash) {
-  const t = location.hash.slice(1);
-  const btn = $(`#tabs button[data-tab="${t}"]`);
   // Wait until the rest of the script has initialized. A click here would
   // call loaders that are declared further down.
-  if (btn) setTimeout(() => btn.click(), 0);
+  setTimeout(() => applyRoute(), 0);
 }
+window.addEventListener("hashchange", () => applyRoute());
 
 // ---- cytoscape ----
 function initCy() {
@@ -1894,7 +1894,7 @@ function suggestButton(item) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "finder-item";
-  const kind = item.kind === "topic" ? "topic" : item.kind === "pub" ? "journal" : entityKind(item.type);
+  const kind = item.kind === "topic" ? "topic" : item.kind === "pub" || item.kind === "arxiv" ? "journal" : entityKind(item.type);
   const title = item.label || item.title || item.ru || "";
   const face = faceHtml(title, (item.id && photoById[item.id]) || "", kind, "tiny");
   if (item.kind === "topic") {
@@ -1903,12 +1903,14 @@ function suggestButton(item) {
       closeSuggest();
       openTopic(item.id);
     };
-  } else if (item.kind === "pub") {
+  } else if (item.kind === "pub" || item.kind === "arxiv") {
     const year = item.published ? item.published.slice(0, 4) : "";
-    btn.innerHTML = `${face}<span>${escapeHtml(item.title)}</span><small>${escapeHtml([item.authors, year].filter(Boolean).join(" · "))}</small>`;
+    const tail = item.kind === "arxiv" ? [item.authors, year, "arXiv"] : [item.authors, year];
+    btn.innerHTML = `${face}<span>${escapeHtml(item.title)}</span><small>${escapeHtml(tail.filter(Boolean).join(" · "))}</small>`;
     btn.onclick = () => {
       closeSuggest();
-      if (item.url) window.open(item.url, "_blank", "noopener");
+      if (item.kind === "arxiv") openArxivPaper(item.id);
+      else if (item.url) window.open(item.url, "_blank", "noopener");
     };
   } else {
     const extra = item.name_ru && item.name_ru !== item.label ? item.name_ru : item.organization || item.country || "";
@@ -1929,6 +1931,7 @@ function renderSuggest(box, data) {
   const groups = [
     ["Темы", (data.topics || []).map((topic) => ({ ...topic, kind: "topic" }))],
     ["Публикации", (data.publications || []).map((pub) => ({ ...pub, kind: "pub" }))],
+    ["arXiv", (data.arxiv || []).map((paper) => ({ ...paper, kind: "arxiv" }))],
     ["Лауреаты и люди", data.people || []],
     ["Лаборатории", data.labs || []],
     ["Организации", data.organizations || []],
@@ -1969,18 +1972,23 @@ function closeSuggest() {
   if (input) input.setAttribute("aria-expanded", "false");
 }
 
+let suggestSeq = 0;
 async function runSuggest(q, box) {
   if (!box) return;
+  const seq = ++suggestSeq;
   box.hidden = false;
   box.innerHTML = `<p class="finder-empty">ищу…</p>`;
   const input = $("#finderInput");
   if (input && box.id === "finderSuggest") input.setAttribute("aria-expanded", "true");
   try {
     const response = await fetch(`/api/suggest?q=${encodeURIComponent(q)}`);
+    if (seq !== suggestSeq) return;
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
+    if (seq !== suggestSeq) return;
     renderSuggest(box, data);
   } catch (err) {
+    if (seq !== suggestSeq) return;
     box.innerHTML = `<p class="finder-empty">Поиск не ответил. Попробуйте ещё раз.</p>`;
     console.warn("suggest", err);
   }
@@ -2004,24 +2012,230 @@ function bindSuggest(input, box, { emptyShowsTopics }) {
     if (emptyShowsTopics && !input.value.trim()) runSuggest("", box);
   });
   input.addEventListener("keydown", (event) => {
-    if (box.hidden || !suggestItems.length) return;
-    if (event.key === "ArrowDown") {
+    const open = !box.hidden && suggestItems.length;
+    if (event.key === "ArrowDown" && open) {
       event.preventDefault();
       markSuggest(Math.min(suggestItems.length - 1, suggestActive + 1));
-    } else if (event.key === "ArrowUp") {
+    } else if (event.key === "ArrowUp" && open) {
       event.preventDefault();
       markSuggest(Math.max(0, suggestActive - 1));
-    } else if (event.key === "Enter" && suggestActive >= 0) {
+    } else if (event.key === "Enter") {
       event.preventDefault();
-      suggestItems[suggestActive].click();
+      if (!box.hidden && suggestActive >= 0 && suggestItems[suggestActive]) {
+        suggestItems[suggestActive].click();
+      } else {
+        closeSuggest();
+        const other = input.id === "finderInput" ? $("#searchInput") : $("#finderInput");
+        if (other) other.value = input.value;
+        openSearchPage(input.value.trim(), "", 0);
+      }
     } else if (event.key === "Escape") {
+      event.preventDefault();
       box.hidden = true;
+      input.setAttribute("aria-expanded", "false");
     }
   });
 }
 
 bindSuggest($("#finderInput"), $("#finderSuggest"), { emptyShowsTopics: true });
 bindSuggest($("#searchInput"), $("#searchResults"), { emptyShowsTopics: false });
+$("#finderGo")?.addEventListener("click", () => {
+  closeSuggest();
+  openSearchPage(($("#finderInput")?.value || "").trim(), "", 0);
+});
+
+const SEARCH_KINDS = [
+  ["", "Все"],
+  ["people", "Люди"],
+  ["labs", "Лаборатории"],
+  ["organizations", "Организации"],
+  ["topics", "Темы"],
+  ["publications", "Публикации"],
+  ["arxiv", "arXiv"],
+];
+const SEARCH_KIND_LABEL = {
+  people: "человек",
+  labs: "лаборатория",
+  organizations: "организация",
+  topics: "тема",
+  publications: "публикация",
+  arxiv: "arXiv",
+};
+let searchSeq = 0;
+
+function readRoute() {
+  const raw = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+  if (raw === "search" || raw.startsWith("search?")) {
+    const params = new URLSearchParams(raw.includes("?") ? raw.slice(raw.indexOf("?") + 1) : "");
+    return {
+      tab: "search",
+      q: params.get("q") || "",
+      type: params.get("type") || "",
+      offset: Math.max(0, Number(params.get("offset") || 0) || 0),
+    };
+  }
+  return { tab: raw.split("?")[0] || "graph" };
+}
+
+function searchHash(q, type, offset) {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (type) params.set("type", type);
+  if (offset) params.set("offset", String(offset));
+  return "#search?" + params.toString();
+}
+
+function showTab(name) {
+  $$("#tabs button").forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === name));
+  $$(".tab").forEach((pane) => pane.classList.remove("active"));
+  const pane = $(`#tab-${name}`);
+  if (pane) pane.classList.add("active");
+}
+
+function applyRoute() {
+  const route = readRoute();
+  if (route.tab === "search") {
+    showTab("search");
+    renderSearch(route);
+    return;
+  }
+  const btn = $(`#tabs button[data-tab="${route.tab}"]`);
+  if (!btn) return;
+  if (!btn.classList.contains("active")) {
+    routeLock = true;
+    btn.click();
+    routeLock = false;
+  }
+}
+
+function openSearchPage(q, type, offset) {
+  const next = searchHash(q, type || "", offset || 0);
+  if (location.hash === next) renderSearch(readRoute());
+  else location.hash = next;
+}
+
+function highlightQuery(text, query) {
+  const raw = text || "";
+  const needle = foldSearch(query);
+  if (!needle) return escapeHtml(raw);
+  const at = foldSearch(raw).indexOf(needle);
+  if (at < 0) return escapeHtml(raw);
+  return (
+    escapeHtml(raw.slice(0, at)) +
+    "<mark>" +
+    escapeHtml(raw.slice(at, at + needle.length)) +
+    "</mark>" +
+    escapeHtml(raw.slice(at + needle.length))
+  );
+}
+
+function openSearchHit(item) {
+  if (!item) return;
+  if (item.type === "people" || item.type === "labs" || item.type === "organizations") focusNode(item.id);
+  else if (item.type === "topics") openTopic(item.id);
+  else if (item.type === "arxiv") openArxivPaper(item.id);
+  else if (item.url) window.open(item.url, "_blank", "noopener");
+}
+
+function openArxivPaper(id) {
+  const input = $("#arxivQ");
+  if (input) input.value = id || "";
+  const tab = $(`#tabs button[data-tab="arxiv"]`);
+  if (tab) tab.click();
+  else loadArxiv();
+}
+
+async function renderSearch(route) {
+  const root = $("#searchPage");
+  if (!root) return;
+  const seq = ++searchSeq;
+  const q = route.q || "";
+  const finder = $("#finderInput");
+  const side = $("#searchInput");
+  if (finder && finder.value !== q && document.activeElement !== finder) finder.value = q;
+  if (side && side.value !== q && document.activeElement !== side) side.value = q;
+  if (!q) {
+    root.innerHTML = `<p class="search-empty">Введите запрос и нажмите Enter.</p>`;
+    return;
+  }
+  root.innerHTML = `<p class="search-empty">Ищу «${escapeHtml(q)}»…</p>`;
+  let data;
+  try {
+    const params = new URLSearchParams({ q, offset: String(route.offset || 0), limit: "24" });
+    if (route.type) params.set("type", route.type);
+    const response = await fetch(`/api/search/results?${params}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    data = await response.json();
+  } catch (err) {
+    if (seq !== searchSeq) return;
+    root.innerHTML = `<p class="search-empty">Поиск не ответил. Попробуйте ещё раз.</p>`;
+    console.warn("search results", err);
+    return;
+  }
+  if (seq !== searchSeq) return;
+  const counts = data.counts || {};
+  const totalAll = SEARCH_KINDS.reduce((sum, [key]) => sum + (key ? counts[key] || 0 : 0), 0);
+  const chips = SEARCH_KINDS.map(([key, label]) => {
+    const n = key ? counts[key] || 0 : totalAll;
+    const active = (route.type || "") === key ? " active" : "";
+    return `<button type="button" class="search-chip${active}" data-search-type="${escapeHtml(key)}">${escapeHtml(label)} <span>${n}</span></button>`;
+  }).join("");
+  const rows = (data.items || [])
+    .map((item) => {
+      const kind = SEARCH_KIND_LABEL[item.type] || item.type || "";
+      return `<button type="button" class="search-row" data-search-id="${escapeHtml(item.id || "")}">
+        <span class="search-kind">${escapeHtml(kind)}</span>
+        <span><strong>${highlightQuery(item.title, q)}</strong><small>${highlightQuery(item.subtitle || "", q)}</small></span>
+      </button>`;
+    })
+    .join("");
+  const near = (data.near || [])
+    .map((item) => {
+      const kind = SEARCH_KIND_LABEL[item.type] || "";
+      return `<button type="button" class="search-row" data-search-id="${escapeHtml(item.id || "")}" data-search-near="1">
+        <span class="search-kind">${escapeHtml(kind)}</span>
+        <span><strong>${highlightQuery(item.title, q.slice(0, -1))}</strong><small>${escapeHtml(item.subtitle || "")}</small></span>
+      </button>`;
+    })
+    .join("");
+  const more =
+    (route.offset || 0) + (data.items || []).length < (data.total || 0)
+      ? `<button type="button" class="btn search-more" data-search-more>Ещё</button>`
+      : "";
+  const back =
+    (route.offset || 0) > 0
+      ? `<button type="button" class="btn ghost search-more" data-search-back>Назад</button>`
+      : "";
+  const body = data.total
+    ? rows || `<p class="search-empty">На этой странице записей нет.</p>`
+    : totalAll
+      ? `<p class="search-empty">В этом типе ничего нет</p>`
+      : `<p class="search-empty">Ничего не найдено</p>${near ? `<p class="search-note">Ближайшие варианты</p>${near}` : ""}`;
+  root.innerHTML = `
+    <div class="search-head">
+      <h2>${escapeHtml(q)}</h2>
+      <span class="muted">${data.total || 0}</span>
+    </div>
+    <div class="search-types">${chips}</div>
+    ${body}
+    <div class="search-pager">${back}${more}</div>
+  `;
+  const byId = new Map();
+  (data.items || []).forEach((item) => byId.set(item.id, item));
+  (data.near || []).forEach((item) => byId.set(item.id, item));
+  root.querySelectorAll("[data-search-type]").forEach((btn) => {
+    btn.onclick = () => openSearchPage(q, btn.dataset.searchType || "", 0);
+  });
+  root.querySelector("[data-search-more]")?.addEventListener("click", () => {
+    openSearchPage(q, route.type, (route.offset || 0) + (data.limit || 24));
+  });
+  root.querySelector("[data-search-back]")?.addEventListener("click", () => {
+    openSearchPage(q, route.type, Math.max(0, (route.offset || 0) - (data.limit || 24)));
+  });
+  root.querySelectorAll(".search-row").forEach((btn) => {
+    btn.onclick = () => openSearchHit(byId.get(btn.dataset.searchId));
+  });
+}
 document.addEventListener("click", (event) => {
   const bar = document.querySelector(".finder-bar");
   if (bar && !bar.contains(event.target)) closeSuggest();
@@ -3239,9 +3453,10 @@ async function loadArxiv() {
       paper._absPage = Math.floor(index / ARXIV_PAGE) + 1;
       paper._hayBase = foldSearch(
         [
+          paper.id,
           paper.title,
           paper.title_ru,
-          (paper.authors || []).join(" "),
+          (Array.isArray(paper.authors) ? paper.authors : [paper.authors || ""]).join(" "),
           (paper.subjects || []).map((subject) => `${subject.code} ${subject.name}`).join(" "),
           (paper.keywords || []).join(" "),
           (paper.topics || []).map((tag) => `${tag} ${labelById[tag] || ""} ${(labelEn[tag] || "")}`).join(" "),
