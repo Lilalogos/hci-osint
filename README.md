@@ -82,11 +82,11 @@ npx --yes @lhci/cli@0.14.x autorun --config=lighthouserc.json
 2. DNS: CNAME на `lilalogos.github.io` (proxied, оранжевое облако). Для project pages удобнее Custom Domain в GitHub Pages + тот же CNAME.
 3. SSL/TLS: **Full** (GitHub Pages отдаёт HTTPS).
 4. Speed → Optimization: **Brotli** on (по умолчанию), Early Hints по желанию.
-5. Caching → Cache Rules (пример):
-   - URI Path contains `/hci-osint/static/` → Edge TTL **1 month**, Browser TTL **1 week** (имена с `?v=hciN` / versioned vendor).
-   - URI Path contains `/hci-osint/data/` → Edge TTL **1 day** (данные обновляются реже UI).
-   - `shell.html` / `index.html` → Edge TTL **1 hour** или bypass под деплой.
-6. Не кэшируйте HTML агрессивно без versioning, иначе после push гости увидят старый `?v=`.
+5. Caching → Cache Rules (пример). Имена файлов в `/data/` содержат хеш содержимого (`name.<8 hex>.json`), кроме `manifest.json`:
+   - URI Path contains `/hci-osint/static/vendor/` или `/hci-osint/static/` с `?v=` → Edge TTL **1 year**.
+   - URI Path matches `*.[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].json` под `/hci-osint/data/` → Edge TTL **1 year**. Содержимое по этому имени больше не меняется.
+   - `manifest.json` и `index.html` → Edge TTL **2 minutes** или bypass. Страница забирает манифест как `manifest.json?t=<время сборки>`.
+6. Без своего домена Cloudflare не встанет перед `*.github.io`. Длинный кэш хешированных `/data/` и `/static/vendor/` включается только на custom domain.
 7. Проверка: `curl -sI https://<ваш-домен>/hci-osint/static/app.js?v=hci21 | rg -i 'cf-cache|content-encoding|age'`.
 
 ## Команды
