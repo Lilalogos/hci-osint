@@ -981,8 +981,8 @@ function ensureFcose() {
   if (fcoseReady) return Promise.resolve();
   if (!fcoseLoading) {
     fcoseLoading = ensureCytoscape()
-      .then(() => loadScript(staticAsset("vendor/layout-base.min.js")))
-      .then(() => loadScript(staticAsset("vendor/cose-base.min.js")))
+      .then(() => loadScript(staticAsset("vendor/layout-base-2.0.1.min.js")))
+      .then(() => loadScript(staticAsset("vendor/cose-base-2.2.0.min.js")))
       .then(() => loadScript(staticAsset("vendor/cytoscape-fcose-2.1.0.js")))
       .then(() => {
         fcoseReady = true;
@@ -1174,6 +1174,7 @@ async function loadGraph() {
       st.textContent = `паутина · орг: ${orgCount} · лаб: ${labCount} · люди: ${peopleCount} · рёбер: ${(data.edges || []).length} · темы: ${byType.SAME_TOPIC || 0} · город-мостов: ${byType.SAME_CITY || 0}`;
     }
     applyTopicColors();
+    schedulePhotos();
   } catch (err) {
     if (st) st.textContent = "Не удалось загрузить граф";
     console.warn("loadGraph", err);
@@ -2312,7 +2313,7 @@ function syncFeedModeControls() {
 async function loadFeed(reset = false) {
   if (reset) {
     feedOffset = 0;
-    $("#feedList").innerHTML = "";
+    $("#feedList").innerHTML = `<p class="muted">Загрузка…</p>`;
     refreshFeedCoverage();
   }
   syncFeedModeControls();
@@ -2332,6 +2333,7 @@ async function loadFeed(reset = false) {
   if (siteMode) params.set("bucket", feedMode === "publications" ? "publications" : "updates");
 
   const data = await fetch(`/api/feed?${params}`).then((r) => r.json());
+  if (reset) $("#feedList").innerHTML = "";
   appendFeedCards($("#feedList"), data.items || []);
   feedOffset += (data.items || []).length;
   const total = data.total ?? feedOffset;
@@ -2372,6 +2374,8 @@ $$("[data-feed-mode]").forEach((b) => {
 
 // ---- tables ----
 async function loadSites() {
+  const tb0 = $("#sitesTable tbody");
+  if (tb0) tb0.innerHTML = `<tr><td colspan="6" class="muted">Загрузка…</td></tr>`;
   const params = new URLSearchParams({ limit: "10000" });
   if ($("#siteStatus").value) params.set("status", $("#siteStatus").value);
   if ($("#siteCountry").value) params.set("country", $("#siteCountry").value);
@@ -2504,9 +2508,16 @@ async function loadPhotos() {
   if (leadersCache) renderLeaders();
 }
 
-whenIdle(() => {
-  loadPhotos().catch(() => {});
-}, 2500);
+let photosScheduled = false;
+function schedulePhotos() {
+  if (photosScheduled) return;
+  photosScheduled = true;
+  // After the graph is on screen. requestIdleCallback at parse time used to
+  // start these downloads in parallel with the graph.
+  setTimeout(() => {
+    loadPhotos().catch(() => {});
+  }, 2000);
+}
 
 let topicLibrary = null;
 let topicLibraryLoading = null;
@@ -2939,6 +2950,8 @@ $("#shelfMore") &&
   });
 
 async function loadOsint() {
+  const tb0 = $("#osintTable tbody");
+  if (tb0) tb0.innerHTML = `<tr><td colspan="5" class="muted">Загрузка…</td></tr>`;
   const rows = await fetch("/api/checks/osint").then((r) => r.json());
   const tb = $("#osintTable tbody");
   const thead = $("#osintTable thead tr");
@@ -2990,6 +3003,8 @@ document.addEventListener("keydown", (e) => {
 });
 
 async function loadDupes() {
+  const tb0 = $("#dupesTable tbody");
+  if (tb0) tb0.innerHTML = `<tr><td colspan="4" class="muted">Загрузка…</td></tr>`;
   const rows = await fetch("/api/checks/duplicates").then((r) => r.json());
   const tb = $("#dupesTable tbody");
   tb.innerHTML = "";

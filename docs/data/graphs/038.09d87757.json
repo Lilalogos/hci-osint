@@ -1,0 +1,1 @@
+{"layout":"fcose","total_labs":0,"scope":"core","projection":"web","ids":["org:b0cc2ca0933e","person:f2c14528a6ea"],"types":["LEADS"],"nodes":[["Organization","University of Costa Rica",{"c":"Коста-Рика","lc":1,"x":-147,"y":2821}],["Individual","Gustavo Lopez",{"o":"University of Costa Rica","x":-258,"y":2836}]],"edges":[[1,0,0,0,"SIGCHI"]]}
