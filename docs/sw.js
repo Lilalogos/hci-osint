@@ -1,58 +1,46 @@
-/**
- * Cache hashed snapshot files. index.html and manifest.json stay fresh.
- * Scope is the site root because this file is served from docs/sw.js.
- */
-const CACHE = "hci-pages-v1";
+const VERSION = "hci-v1";
+const HASHED = /\.[0-9a-f]{8}\.(json|js|css|webp|jpg|png)$/;
 
-function hashed(url) {
-  const path = url.pathname;
-  if (/\/data\/.+\.[a-f0-9]{8}\.json$/.test(path)) return true;
-  if (/\/static\/vendor\//.test(path)) return true;
-  if (/[?&]v=/.test(url.search) && /\/static\//.test(path)) return true;
-  return false;
-}
-
-self.addEventListener("install", (event) => {
-  self.skipWaiting();
-  event.waitUntil(caches.open(CACHE));
-});
+self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))
-    ).then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
+
+async function cacheFirst(request) {
+  const cache = await caches.open(VERSION);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const response = await fetch(request);
+  if (response.ok) cache.put(request, response.clone());
+  return response;
+}
+
+async function networkFirst(request) {
+  const cache = await caches.open(VERSION);
+  try {
+    const response = await fetch(request);
+    if (response.ok) cache.put(request, response.clone());
+    return response;
+  } catch (err) {
+    const hit = await cache.match(request);
+    if (hit) return hit;
+    throw err;
+  }
+}
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-  if (hashed(url)) {
-    event.respondWith(
-      caches.open(CACHE).then(async (cache) => {
-        const hit = await cache.match(request);
-        if (hit) return hit;
-        const response = await fetch(request);
-        if (response.ok) cache.put(request, response.clone());
-        return response;
-      })
-    );
-    return;
-  }
-  const fresh = url.pathname.endsWith("/manifest.json") || url.pathname.endsWith("/index.html") || url.pathname.endsWith("/");
-  if (!fresh) return;
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      })
-      .catch(() => caches.match(request))
-  );
+  if (url.origin !== location.origin) return;
+  const immutable =
+    HASHED.test(url.pathname) ||
+    url.pathname.includes("/static/photos/") ||
+    url.pathname.includes("/static/vendor/");
+  event.respondWith(immutable ? cacheFirst(request) : networkFirst(request));
 });
