@@ -61,9 +61,13 @@ def _copy_ui(out: Path) -> None:
     at = html.find(token)
     if at != -1:
         version = html[at + len(token):].split('"', 1)[0]
+    needle = '<script defer src="static/app.js'
+    if needle not in html:
+        needle = '<script src="static/app.js'
     html = html.replace(
-        '<script src="static/app.js',
-        f'<script src="static/pages-api.js?v={version}"></script>\n  <script src="static/app.js',
+        needle,
+        f'<script defer src="static/pages-api.js?v={version}"></script>\n  <script defer src="static/app.js',
+        1,
     )
     (out / "index.html").write_text(html, encoding="utf-8")
 
