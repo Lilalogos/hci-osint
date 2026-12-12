@@ -18,11 +18,12 @@ from urllib.parse import urlparse
 
 MAX_FILE = 1_800_000
 NODE_TARGET = 180_000
+CARD_BUDGET = 200_000
 FEED_PAGE = 40
 CARD_PUBS = 12
 OSINT_CAP = 2000
 SEARCH_NODE_BUDGET = 1_600_000
-SEARCH_PUB_BUDGET = 1_100_000
+SEARCH_PUB_BUDGET = 1_200_000
 
 _AGGREGATORS = {
     "habr.com",
@@ -53,6 +54,7 @@ _NEIGHBOR_KEYS = (
 _OWNED_DIRS = (
     "graphs",
     "nodes",
+    "neighbors",
     "feed",
     "lab-pubs",
     "search",
@@ -86,6 +88,7 @@ _OWNED_ROOT = (
     "search-index.json",
     "nodes-index.json",
     "lab-pubs-index.json",
+    "neighbors-index.json",
     "labs.json",
     "sites.json",
     "leaders.json",
@@ -222,37 +225,65 @@ _STOP = {
 }
 
 
-def _index_keys(text: str) -> set[str]:
+def _index_keys(text: str, prefix: int) -> set[str]:
     tokens = re.findall(r"[a-z0-9\u0400-\u04ff]{2,}", fold(text))
     keys = set()
     for tok in tokens:
         if tok in _STOP:
             if len(tok) >= 4:
                 keys.add(tok[:4])
-        else:
-            keys.add(tok[:2])
+        elif len(tok) >= 2:
+            keys.add(tok[:prefix])
     if not keys and text:
-        keys.add((fold(text)[:2] or "##"))
+        keys.add((fold(text)[:prefix] or "##"))
     return keys
 
 
+def _index_ref(writer: Writer, stem: str, mapping: dict) -> str | dict:
+    """One file when the map is small, otherwise a file per first character."""
+    if len(_dumps(mapping)) <= 60_000:
+        return writer.write(f"{stem}.json", mapping)
+    slices: dict[str, dict] = defaultdict(dict)
+    for key, rel in mapping.items():
+        slices[(key[:1] or "#")][key] = rel
+    return {part: writer.write(f"{stem}/{part}.json", body) for part, body in sorted(slices.items())}
+
+
+def _search_row(row: dict) -> dict:
+    """Drop the folded blob. The worker rebuilds it from the visible fields."""
+    item = {k: v for k, v in row.items() if k != "hay" and v not in ("", None, False)}
+    if row.get("sighci"):
+        item["sighci"] = True
+    return item
+
+
 def _write_index(writer: Writer, rows: list, stem: str, budget: int) -> dict:
-    if len(_dumps(rows)) <= budget:
-        return {"file": writer.write(f"{stem}.json", rows)}
-    buckets: dict[str, list] = defaultdict(list)
-    seen: dict[str, set] = defaultdict(set)
-    for row in rows:
-        hay = row.get("hay") or row.get("label") or row.get("title") or ""
-        keys = _index_keys(hay)
-        for key in keys:
-            if row.get("id") in seen[key]:
-                continue
-            seen[key].add(row.get("id"))
-            buckets[key].append(row)
+    slim = [_search_row(row) for row in rows]
+    raw = len(_dumps(slim))
+    print(f"  {stem} rows={len(slim)} slim={raw/1024:.0f} KB", flush=True)
+    if raw <= budget:
+        return {"file": writer.write(f"{stem}.json", slim)}
+    prefix = 2
     shards: dict[str, str | list] = {}
-    for key, part in sorted(buckets.items()):
-        shards[key] = _write_capped(writer, f"{stem}/{key}", part)
-    return {"shards": shards}
+    while prefix <= 3:
+        buckets: dict[str, list] = defaultdict(list)
+        seen: dict[str, set] = defaultdict(set)
+        for row, item in zip(rows, slim):
+            hay = row.get("hay") or row.get("label") or row.get("title") or ""
+            for key in _index_keys(hay, prefix):
+                if row.get("id") in seen[key]:
+                    continue
+                seen[key].add(row.get("id"))
+                buckets[key].append(item)
+        heaviest = max((len(_dumps(part)) for part in buckets.values()), default=0)
+        print(f"  {stem} prefix={prefix} shards={len(buckets)} heaviest={heaviest/1024:.0f} KB", flush=True)
+        # Leave room for the matching name shard and the topic list inside 3 MB.
+        if heaviest <= 1_400_000 or prefix == 3:
+            for key, part in sorted(buckets.items()):
+                shards[key] = _write_capped(writer, f"{stem}/{key}", part)
+            break
+        prefix += 1
+    return {"shards": writer.write(f"{stem}-map.json", shards), "prefix": prefix}
 
 
 def _merge_json(parts: list) -> dict | list:
@@ -673,9 +704,11 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
                 "data": node.get("data") or {},
                 "findings": grouped.get(node["id"]) or [],
                 "publications": preview,
-                "neighbors": _neighbor(node["id"], incident.get(node["id"]) or [], by_id),
             }
         )
+    neighbor_of = {
+        node["id"]: _neighbor(node["id"], incident.get(node["id"]) or [], by_id) for node in nodes
+    }
 
     def bucket_nodes(width: int) -> dict[str, dict]:
         bags: dict[str, dict] = defaultdict(dict)
@@ -686,18 +719,29 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
     width = 2
     bags = bucket_nodes(2)
     largest = max((len(_dumps(bag)) for bag in bags.values()), default=0)
-    if largest > NODE_TARGET:
-        width = 3
-        bags = bucket_nodes(3)
-        largest = max((len(_dumps(bag)) for bag in bags.values()), default=0)
-    if largest > MAX_FILE:
-        width = 4
-        bags = bucket_nodes(4)
+    # Wider prefixes shrink a shard. The name map is sliced later, so it must not push the width up.
+    while width < 4 and largest > NODE_TARGET:
+        width += 1
+        bags = bucket_nodes(width)
         largest = max((len(_dumps(bag)) for bag in bags.values()), default=0)
     print(f"  node shards width={width} max={largest/1024:.0f} KB", flush=True)
     node_map = {}
     for key, bag in bags.items():
         node_map[key] = writer.write(f"nodes/{key}.json", bag)
+
+    print("neighbor shards…", flush=True)
+    neighbor_width = 2
+    neighbor_bags: dict[str, dict] = {}
+    while neighbor_width <= 4:
+        neighbor_bags = defaultdict(dict)
+        for nid, payload in neighbor_of.items():
+            neighbor_bags[_shard_key(nid, neighbor_width)][nid] = payload
+        biggest = max((len(_dumps(bag)) for bag in neighbor_bags.values()), default=0)
+        if biggest <= MAX_FILE or neighbor_width == 4:
+            break
+        neighbor_width += 1
+    neighbor_map = {key: writer.write(f"neighbors/{key}.json", bag) for key, bag in neighbor_bags.items()}
+    print(f"  neighbor shards width={neighbor_width} files={len(neighbor_map)}", flush=True)
 
     print("lab publication shards…", flush=True)
     lab_width = 2
@@ -963,6 +1007,12 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
             used.add(stem)
         write_graph("Без страны", f"{stem}.json", blank)
 
+    print(
+        "preserved",
+        sorted((state.get("blobs") or {})),
+        sorted((state.get("dirs") or {})),
+        flush=True,
+    )
     print("catalogs…", flush=True)
     photos = {
         n["id"]: n["data"]["photo"]
@@ -1011,6 +1061,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         "pubs_years": pubs_years,
         "nodes": node_map,
         "lab_pubs": lab_map,
+        "neighbors_index": _index_ref(writer, "neighbors-index", neighbor_map),
         "map_missing": missing,
         "counts": {
             "nodes": len(nodes),
@@ -1022,11 +1073,12 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
     # Keep the boot manifest small: shard maps move aside when they get heavy.
     boot = _dumps({k: v for k, v in manifest.items() if k not in ("nodes", "lab_pubs")})
     extra = _dumps({"nodes": node_map, "lab_pubs": lab_map})
-    if len(boot) + len(extra) > 80_000:
-        manifest.pop("nodes")
-        manifest.pop("lab_pubs")
-        manifest["nodes_index"] = writer.write("nodes-index.json", node_map)
-        manifest["lab_pubs_index"] = writer.write("lab-pubs-index.json", lab_map)
+    if len(boot) + len(extra) > 80_000 or len(_dumps(node_map)) > 60_000:
+        manifest.pop("nodes", None)
+        manifest["nodes_index"] = _index_ref(writer, "nodes-index", node_map)
+    if len(_dumps(manifest)) > 80_000 or len(_dumps(lab_map)) > 60_000:
+        manifest.pop("lab_pubs", None)
+        manifest["lab_pubs_index"] = _index_ref(writer, "lab-pubs-index", lab_map)
     man_path = data / "manifest.json"
     man_path.write_bytes(_dumps(manifest))
     print(

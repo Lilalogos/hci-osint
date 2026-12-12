@@ -107,13 +107,14 @@
       .replace(/ё/g, "е");
   }
 
-  function suggestShardKeys(folded) {
+  function suggestShardKeys(folded, prefix) {
+    const width = prefix || 2;
     const tokens = folded.match(/[a-z0-9\u0400-\u04ff]{2,}/g) || [];
     const keys = new Set();
     const addTok = (tok) => {
       if (SUGGEST_STOP.has(tok)) {
         if (tok.length >= 4) keys.add(tok.slice(0, 4));
-      } else if (tok.length >= 2) keys.add(tok.slice(0, 2));
+      } else if (tok.length >= 2) keys.add(tok.slice(0, width));
     };
     if (tokens.length) tokens.forEach(addTok);
     else if (folded.length >= 2) keys.add(folded.slice(0, 2));
@@ -131,34 +132,23 @@
     return (part.slice(0, width) || "##").toLowerCase();
   }
 
-  let nodeMapP = null;
-  function nodeMap() {
-    if (!nodeMapP) {
-      nodeMapP = manifest().then((man) => {
-        if (man.nodes) return man.nodes;
-        if (!man.nodes_index) return {};
-        return loadJson(man.nodes_index);
-      });
-    }
-    return nodeMapP;
+  async function tableFor(inline, index, id) {
+    if (inline) return inline;
+    if (!index) return {};
+    if (typeof index === "string") return loadJson(index);
+    const rel = index[nodeKey(id, 1)];
+    return rel ? loadJson(rel) : {};
   }
 
-  let labMapP = null;
-  function labMap() {
-    if (!labMapP) {
-      labMapP = manifest().then((man) => {
-        if (man.lab_pubs) return man.lab_pubs;
-        if (!man.lab_pubs_index) return {};
-        return loadJson(man.lab_pubs_index);
-      });
-    }
-    return labMapP;
+  async function mappedRel(inline, index, id) {
+    const table = await tableFor(inline, index, id);
+    return table[nodeKey(id, shardWidth(table))] || null;
   }
 
   const shardCache = new Map();
   async function nodeRecord(id) {
-    const map = await nodeMap();
-    const rel = map[nodeKey(id, shardWidth(map))];
+    const man = await manifest();
+    const rel = await mappedRel(man.nodes, man.nodes_index, id);
     if (!rel) return null;
     if (!shardCache.has(rel)) shardCache.set(rel, loadJson(rel));
     const shard = await shardCache.get(rel);
@@ -368,9 +358,8 @@
   }
 
   async function labPubs(labIds) {
-    const map = await labMap();
-    const width = shardWidth(map);
-    const rels = [...new Set(labIds.map((id) => map[nodeKey(id, width)]).filter(Boolean))];
+    const man = await manifest();
+    const rels = [...new Set((await Promise.all(labIds.map((id) => mappedRel(man.lab_pubs, man.lab_pubs_index, id)))).filter(Boolean))];
     const parts = await Promise.all(rels.map((rel) => loadRows(rel)));
     const want = new Set(labIds);
     const seen = new Set();
@@ -545,15 +534,21 @@
     const man = await manifest();
     const search = man.search || {};
     const folded = foldText(query);
-    const keys = suggestShardKeys(folded);
     const message = { type: "suggest", q: query, limit };
     const nodes = search.nodes || {};
     const pubs = search.pubs || {};
+    async function urlsFor(spec) {
+      if (spec.file) return [dataUrl(spec.file)];
+      let shards = spec.shards || {};
+      if (typeof shards === "string") shards = await loadJson(shards);
+      const keys = suggestShardKeys(folded, spec.prefix);
+      return keys.flatMap((key) => refList(shards[key]).map(dataUrl));
+    }
     if (nodes.file) message.nodesUrl = dataUrl(nodes.file);
-    else message.nodeUrls = keys.flatMap((key) => refList((nodes.shards || {})[key]).map(dataUrl));
+    else message.nodeUrls = await urlsFor(nodes);
     if (folded.length >= 2) {
       if (pubs.file) message.pubsUrl = dataUrl(pubs.file);
-      else message.pubUrls = keys.flatMap((key) => refList((pubs.shards || {})[key]).map(dataUrl));
+      else message.pubUrls = await urlsFor(pubs);
     }
     return askWorker(message);
   }
@@ -820,9 +815,15 @@
 
     const neighMatch = path.match(/^\/api\/node\/(.+)\/neighbors$/);
     if (neighMatch) {
-      const node = await nodeRecord(neighMatch[1]);
+      const id = neighMatch[1];
+      const node = await nodeRecord(id);
       if (!node) return jsonResponse({ detail: "Node not found" }, 404);
-      return jsonResponse(node.neighbors || { nodes: [], edges: [] });
+      if (node.neighbors) return jsonResponse(node.neighbors);
+      const man = await manifest();
+      const rel = await mappedRel(man.neighbors, man.neighbors_index, id);
+      if (!rel) return jsonResponse({ nodes: [], edges: [] });
+      const shard = await loadJson(rel);
+      return jsonResponse((shard && shard[id]) || { nodes: [], edges: [] });
     }
 
     const extrasMatch = path.match(/^\/api\/node\/(.+)\/extras$/);
