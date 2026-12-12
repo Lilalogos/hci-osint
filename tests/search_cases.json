@@ -1,0 +1,60 @@
+{
+  "about": "Запросы для единого поиска. expect — запись, которая должна быть первой. ids перечисляет идентификаторы одной и той же записи в локальном каталоге тем и в снимке Pages, если они разошлись. Пустой ids и label null — запрос не должен ничего находить.",
+  "cases": [
+    {"id": "exact-person", "check": "exact", "q": "Cliff Lampe", "expect": {"type": "Individual", "ids": ["person:9832aab2b920"], "label": "Cliff Lampe"}},
+    {"id": "exact-lab", "check": "exact", "q": "WInE Lab", "expect": {"type": "Lab", "ids": ["lab:1e5a5fbc6e8c"], "label": "WInE Lab"}},
+    {"id": "exact-rogers", "check": "exact", "q": "Yvonne Rogers", "expect": {"type": "Individual", "ids": ["person:41090f6092ab"], "label": "Yvonne Rogers"}},
+    {"id": "exact-bahrain", "check": "exact", "q": "Faculty of Computer Studies", "expect": {"type": "Lab", "ids": ["lab:d9c679333708"], "label": "Faculty of Computer Studies"}},
+    {"id": "exact-paper", "check": "exact", "q": "A Face (book) in the crowd: Social searching vs. social browsing", "expect": {"type": "publication", "ids": ["sighci:c5065414081d40f4"], "label": "A Face (book) in the crowd: Social searching vs. social browsing"}},
+    {"id": "exact-topic", "check": "topic", "q": "Визуализация", "expect": {"type": "topic", "ids": ["tag:Visualization", "sighci:vis"], "label": "Визуализация"}},
+    {"id": "exact-topic-en", "check": "topic", "q": "information visualization", "expect": {"type": "topic", "ids": ["tag:Visualization", "sighci:vis"], "label": "Визуализация"}},
+    {"id": "exact-topic-hri", "check": "topic", "q": "human-robot interaction", "expect": {"type": "topic", "ids": ["tag:HRI_Robotics", "sighci:hri"], "label": "Роботы и автопилот"}},
+    {"id": "exact-topic-search", "check": "topic", "q": "информационный поиск", "expect": {"type": "topic", "ids": ["oa:information-retrieval", "sighci:search"], "label": "Поиск"}},
+
+    {"id": "reverse-person", "check": "order", "q": "Lampe Cliff", "expect": {"type": "Individual", "ids": ["person:9832aab2b920"], "label": "Cliff Lampe"}},
+    {"id": "reverse-rogers", "check": "order", "q": "Rogers Yvonne", "expect": {"type": "Individual", "ids": ["person:41090f6092ab"], "label": "Yvonne Rogers"}},
+    {"id": "reverse-lab", "check": "order", "q": "xReality Lab", "expect": {"type": "Lab", "ids": ["lab:1b648a66698f"], "label": "Lab of xReality (ITI / Instituto Superior Técnico)"}},
+    {"id": "reverse-topic", "check": "order", "q": "visualization information", "expect": {"type": "topic", "ids": ["tag:Visualization", "sighci:vis"], "label": "Визуализация"}},
+    {"id": "reverse-hri", "check": "order", "q": "robot human", "expect": {"type": "topic", "ids": ["tag:HRI_Robotics", "sighci:hri"], "label": "Роботы и автопилот"}},
+    {"id": "reverse-paper", "check": "order", "q": "Facebook perception", "expect": {"type": "publication", "ids": ["sighci:a5a6a2602691a78c"], "label": "Changes in use and perception of Facebook"}},
+
+    {"id": "typo-person", "check": "typo", "q": "Clif Lampe", "expect": {"type": "Individual", "ids": ["person:9832aab2b920"], "label": "Cliff Lampe"}},
+    {"id": "typo-long", "check": "typo", "q": "Billinghurts", "expect": {"type": "Individual", "ids": ["person:ecf629e2877b"], "label": "Mark Billinghurst"}},
+
+    {"id": "layout-en", "check": "layout", "q": "Сдшаа Дфьзу", "expect": {"type": "Individual", "ids": ["person:9832aab2b920"], "label": "Cliff Lampe"}},
+    {"id": "layout-ru", "check": "layout", "q": "Vfhr ,bkkbyu[`hcn", "expect": {"type": "Individual", "ids": ["person:ecf629e2877b"], "label": "Mark Billinghurst"}},
+
+    {"id": "ru-natural", "check": "ru-name", "q": "Клифф Лампе", "expect": {"type": "Individual", "ids": ["person:9832aab2b920"], "label": "Cliff Lampe"}},
+    {"id": "ru-stored", "check": "ru-name", "q": "Ивонн Роджерс", "expect": {"type": "Individual", "ids": ["person:41090f6092ab"], "label": "Yvonne Rogers"}},
+    {"id": "yo-folded", "check": "yo", "q": "Марк Биллингхерст", "expect": {"type": "Individual", "ids": ["person:ecf629e2877b"], "label": "Mark Billinghurst"}},
+    {"id": "yo-source", "check": "yo", "q": "Марк Биллингхёрст", "expect": {"type": "Individual", "ids": ["person:ecf629e2877b"], "label": "Mark Billinghurst"}},
+
+    {"id": "dia-u", "check": "diacritic", "q": "Jurgen Steimle", "expect": {"type": "Individual", "ids": ["person:c7497904da24"], "label": "Jürgen Steimle"}},
+    {"id": "dia-g", "check": "diacritic", "q": "Hilda Tellioglu", "expect": {"type": "Individual", "ids": ["person:ed59d964648f"], "label": "Hilda Tellioğlu"}},
+    {"id": "dia-reverse", "check": "diacritic", "q": "Steimle Jurgen", "expect": {"type": "Individual", "ids": ["person:c7497904da24"], "label": "Jürgen Steimle"}},
+    {"id": "dia-l", "check": "diacritic", "q": "Pawel Wozniak", "expect": {"type": "Individual", "ids": ["person:6f8f21583ed9"], "label": "Paweł W. Woźniak"}},
+    {"id": "dia-token", "check": "diacritic", "q": "Wozniak", "expect": {"type": "Individual", "ids": ["person:6f8f21583ed9"], "label": "Paweł W. Woźniak"}},
+    {"id": "dia-ae", "check": "diacritic", "q": "Hornbaek", "expect": {"type": "Individual", "ids": ["person:69f6a7f21ee6"], "label": "Kasper Hornbæk"}},
+
+    {"id": "stop-lab", "check": "stop", "q": "lab", "expect": {"type": "Lab", "ids": ["lab:1b648a66698f"], "label": "Lab of xReality (ITI / Instituto Superior Técnico)"}},
+
+    {"id": "book", "check": "book", "q": "Sketching User Experiences: The Workbook", "expect": {"type": "book", "ids": ["doi:10.1016/c2009-0-61147-8"], "label": "Sketching User Experiences: The Workbook"}},
+    {"id": "book-robots", "check": "book", "q": "Designing Interactions with Robots: Methods and Perspectives", "expect": {"type": "book", "ids": ["doi:10.1201/9781003371021"], "label": "Designing Interactions with Robots: Methods and Perspectives"}},
+    {"id": "chapter", "check": "book", "q": "Designing Interactions for Navigation in 3D Mobile Maps", "expect": {"type": "chapter", "ids": ["doi:10.1007/978-3-540-37110-6_10"], "label": "Designing Interactions for Navigation in 3D Mobile Maps"}},
+
+    {"id": "journal", "check": "journal", "q": "ACM Transactions on Computer-Human Interaction", "expect": {"type": "journal", "ids": ["journal:73"], "label": "ACM Transactions on Computer-Human Interaction"}},
+    {"id": "arxiv", "check": "arxiv", "q": "DuplexOmni", "expect": {"type": "arxiv", "ids": ["2606.09186"], "label": "DuplexOmni: Real-Time Listening, Seeing, Thinking, and Speaking for Full-Duplex Interaction"}},
+    {"id": "section", "check": "topic", "q": "Когнитивная инженерия", "expect": {"type": "section", "ids": ["tag:Cognitive_Engineering"], "label": "Когнитивная инженерия"}},
+    {"id": "popular", "check": "topic", "q": "Explainable Artificial Intelligence", "expect": {"type": "popular", "ids": ["oa:explainable-artificial-intelligence-xai"], "label": "Explainable Artificial Intelligence (XAI)"}},
+
+    {"id": "news", "check": "news", "q": "Edible Interactions", "expect": {"type": "news", "ids": ["feed:18f31e2511a6d32c"], "label": "DIS 2026 Workshop: Edible Interactions"}},
+    {"id": "news-token", "check": "news", "q": "Clonezilla", "expect": {"type": "news", "ids": ["feed:3cab197b99907bc0"], "label": "Релиз Clonezilla Live 3.3.5-3 на базе ядра Linux 7.3"}},
+
+    {"id": "city", "check": "city", "q": "Anqing", "expect": {"type": "Organization", "ids": ["org:49e1bdbd6971"], "label": "Anqing Normal University"}},
+    {"id": "country-is", "check": "country", "q": "Исландия", "expect": {"type": "Lab", "ids": ["lab:f086917cdd02"], "label": "School of Computer Science"}},
+    {"id": "country-kg", "check": "country", "q": "Кыргызстан", "expect": {"type": "Lab", "ids": ["lab:509415062254"], "label": "Institute of Economics and Management"}},
+    {"id": "country-mt", "check": "country", "q": "Мальта", "expect": {"type": "Lab", "ids": ["lab:a2db507d64b8"], "label": "Institute of Digital Games"}},
+
+    {"id": "none", "check": "none", "q": "zzzzqqqq", "expect": {"type": null, "ids": [], "label": null}}
+  ]
+}

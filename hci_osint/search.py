@@ -89,7 +89,94 @@ def build_pub_index(store: Store) -> list[dict]:
     return rows
 
 
-def suggest(index: list[dict], query: str, limit: int = 6, pubs: list[dict] | None = None) -> dict:
+def load_arxiv_catalog() -> dict:
+    """The cs.HC 2026 list, from the Pages snapshot the arXiv tab already uses."""
+    docs = Path(__file__).resolve().parents[1] / "docs" / "data"
+    refs: list[str] = []
+    manifest_path = docs / "manifest.json"
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            manifest = {}
+        listed = (manifest.get("files") or {}).get("arxiv")
+        if isinstance(listed, list):
+            refs = [item for item in listed if isinstance(item, str)]
+        elif isinstance(listed, str):
+            refs = [listed]
+    if not refs and (docs / "arxiv-index.json").is_file():
+        refs = ["arxiv-index.json"]
+    papers: list[dict] = []
+    topics: list[dict] = []
+    seen_papers: set[str] = set()
+    seen_topics: set[str] = set()
+    year = 2026
+    source = ""
+    for rel in refs:
+        path = docs / rel
+        if not path.is_file():
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            continue
+        year = payload.get("year") or year
+        source = payload.get("source") or source
+        for topic in payload.get("topics") or []:
+            topic_id = str(topic.get("id") or "")
+            if topic_id in seen_topics:
+                continue
+            seen_topics.add(topic_id)
+            topics.append(topic)
+        for paper in payload.get("papers") or []:
+            paper_id = str(paper.get("id") or "")
+            if paper_id and paper_id in seen_papers:
+                continue
+            if paper_id:
+                seen_papers.add(paper_id)
+            papers.append(paper)
+    pages = (len(papers) + 99) // 100
+    return {
+        "count": len(papers),
+        "year": year,
+        "source": source,
+        "page_size": 100,
+        "pages": pages,
+        "topics": topics,
+        "papers": papers,
+    }
+
+
+def build_arxiv_index(papers: list[dict] | None = None) -> list[dict]:
+    rows = []
+    source = papers if papers is not None else load_arxiv_catalog().get("papers") or []
+    for paper in source:
+        title = (paper.get("title") or "").strip()
+        if not title:
+            continue
+        title_ru = (paper.get("title_ru") or "").strip()
+        authors = paper.get("authors") or ""
+        if isinstance(authors, list):
+            authors = ", ".join(str(name) for name in authors if name)
+        authors = str(authors)
+        paper_id = str(paper.get("id") or "")
+        rows.append(
+            {
+                "id": paper_id,
+                "title": title,
+                "title_ru": title_ru,
+                "authors": authors[:180],
+                "published": (paper.get("published") or "")[:10],
+                "url": paper.get("url") or (f"https://arxiv.org/abs/{paper_id}" if paper_id else ""),
+                "pub_type": "arxiv",
+                "hay": fold(f"{title} {title_ru} {authors} {paper_id}"),
+                "title_fold": fold(f"{title} {title_ru}"),
+            }
+        )
+    return rows
+
+
+def suggest(index: list[dict], query: str, limit: int = 6, pubs: list[dict] | None = None, arxiv: list[dict] | None = None) -> dict:
     folded = fold(query)
     topics = []
     for topic in search_topics():
@@ -148,6 +235,29 @@ def suggest(index: list[dict], query: str, limit: int = 6, pubs: list[dict] | No
                     "pub_type": row["pub_type"],
                 }
             )
+        ranked_arxiv = []
+        for row in arxiv or []:
+            if folded not in row["hay"]:
+                continue
+            in_title = folded in row["title_fold"]
+            starts = row["title_fold"].startswith(folded)
+            ranked_arxiv.append((0 if in_title else 1, 0 if starts else 1, row["title_fold"], row))
+        ranked_arxiv.sort(key=lambda item: (item[0], item[1], item[2]))
+        arxiv_hits = []
+        for _title, _start, _name, row in ranked_arxiv[:limit]:
+            arxiv_hits.append(
+                {
+                    "id": row["id"],
+                    "title": row["title"],
+                    "title_ru": row["title_ru"],
+                    "authors": row["authors"],
+                    "published": row["published"],
+                    "url": row["url"],
+                    "pub_type": "arxiv",
+                }
+            )
+    else:
+        arxiv_hits = []
     return {
         "q": query,
         "topics": topics[:12],
@@ -155,4 +265,150 @@ def suggest(index: list[dict], query: str, limit: int = 6, pubs: list[dict] | No
         "labs": labs,
         "organizations": orgs,
         "publications": papers,
+        "arxiv": arxiv_hits,
+    }
+
+
+_RESULT_TYPES = ("people", "labs", "organizations", "topics", "publications", "arxiv")
+
+
+def _rank_band(title: str, extra: str, folded: str) -> int:
+    folded_title = fold(title)
+    if folded and folded_title.startswith(folded):
+        return 0
+    if folded and folded in folded_title:
+        return 1
+    if folded and folded in fold(extra):
+        return 2
+    return 9
+
+
+def _result_item(kind: str, row_id: str, title: str, subtitle: str, rank_text: str, url: str, folded: str, sighci: bool = False) -> dict:
+    return {
+        "type": kind,
+        "id": row_id,
+        "title": title,
+        "subtitle": subtitle,
+        "url": url or "",
+        "_rank": (_rank_band(rank_text, subtitle, folded), 0 if sighci else 1, fold(title)),
+    }
+
+
+def _collect_results(index: list[dict], query: str, pubs: list[dict] | None, arxiv: list[dict] | None) -> dict[str, list[dict]]:
+    folded = fold(query)
+    groups = {name: [] for name in _RESULT_TYPES}
+    for topic in search_topics():
+        phrases = [topic.get("ru") or "", topic.get("en") or "", *(topic.get("aliases") or [])]
+        blob = fold(" ".join(phrases))
+        if not folded:
+            continue
+        if len(folded) < 2:
+            if not (fold(topic.get("ru")).startswith(folded) or fold(topic.get("en")).startswith(folded)):
+                continue
+        elif folded not in blob:
+            continue
+        groups["topics"].append(
+            _result_item(
+                "topics",
+                topic["id"],
+                topic.get("ru") or topic.get("en") or "",
+                topic.get("en") or "",
+                " ".join(phrases),
+                "",
+                folded,
+            )
+        )
+    if len(folded) < 2:
+        return groups
+    for row in index:
+        if folded not in row["hay"]:
+            continue
+        kind = "people" if row["type"] == "Individual" else "labs" if row["type"] == "Lab" else "organizations"
+        subtitle = " · ".join(bit for bit in (row.get("name_ru") or "", row.get("organization") or "", row.get("country") or "") if bit)
+        groups[kind].append(
+            _result_item(
+                kind,
+                row["id"],
+                row.get("label") or "",
+                subtitle,
+                f"{row.get('label') or ''} {row.get('name_ru') or ''}",
+                "",
+                folded,
+                bool(row.get("sighci")),
+            )
+        )
+    for row in pubs or []:
+        if folded not in row["hay"]:
+            continue
+        groups["publications"].append(
+            _result_item(
+                "publications",
+                row["id"],
+                row.get("title") or "",
+                " · ".join(bit for bit in (row.get("authors") or "", (row.get("published") or "")[:4]) if bit),
+                f"{row.get('title') or ''} {row.get('title_ru') or ''}",
+                row.get("url") or "",
+                folded,
+            )
+        )
+    for row in arxiv or []:
+        if folded not in row["hay"]:
+            continue
+        groups["arxiv"].append(
+            _result_item(
+                "arxiv",
+                row["id"],
+                row.get("title") or "",
+                " · ".join(bit for bit in (row.get("authors") or "", (row.get("published") or "")[:4], "arXiv") if bit),
+                f"{row.get('title') or ''} {row.get('title_ru') or ''}",
+                row.get("url") or "",
+                folded,
+            )
+        )
+    return groups
+
+
+def _flatten_results(groups: dict[str, list[dict]]) -> list[dict]:
+    rows = [item for name in _RESULT_TYPES for item in groups.get(name) or []]
+    rows.sort(key=lambda item: item["_rank"])
+    for item in rows:
+        item.pop("_rank", None)
+    return rows
+
+
+def search_results(
+    index: list[dict],
+    query: str,
+    pubs: list[dict] | None = None,
+    arxiv: list[dict] | None = None,
+    kind: str = "",
+    offset: int = 0,
+    limit: int = 24,
+) -> dict:
+    """One page of the site-wide results list. Suggest keeps its own short groups."""
+    offset = max(0, int(offset or 0))
+    limit = min(50, max(1, int(limit or 24)))
+    groups = _collect_results(index, query, pubs, arxiv)
+    counts = {name: len(groups[name]) for name in _RESULT_TYPES}
+    chosen = groups[kind] if kind in groups else [item for name in _RESULT_TYPES for item in groups[name]]
+    if kind not in groups:
+        chosen.sort(key=lambda item: item["_rank"])
+    else:
+        chosen.sort(key=lambda item: item["_rank"])
+    near: list[dict] = []
+    if not any(counts.values()) and len(fold(query)) > 3:
+        shorter = _collect_results(index, query[:-1], pubs, arxiv)
+        near = _flatten_results(shorter)[:6]
+    page = []
+    for item in chosen[offset : offset + limit]:
+        item.pop("_rank", None)
+        page.append(item)
+    return {
+        "q": query,
+        "total": len(chosen),
+        "counts": counts,
+        "items": page,
+        "offset": offset,
+        "limit": limit,
+        "near": near,
     }

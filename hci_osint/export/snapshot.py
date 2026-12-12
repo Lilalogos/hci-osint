@@ -63,6 +63,7 @@ _OWNED_DIRS = (
     "pubs",
     "suggest",
     "arxiv",
+    "arxiv-search",
     "topic-library",
     "journal-works",
     "arxiv-abs",
@@ -843,10 +844,42 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
             continue
         row["title_ru"] = title_ru
         row["hay"] = fold(f"{row['title']} {title_ru} {authors_full}")
+    arxiv_rows = []
+    arxiv_blob = (state.get("blobs") or {}).get("arxiv")
+    if arxiv_blob:
+        try:
+            arxiv_catalog = json.loads(arxiv_blob)
+        except json.JSONDecodeError:
+            arxiv_catalog = {}
+        for paper in arxiv_catalog.get("papers") or []:
+            title = (paper.get("title") or "").strip()
+            if not title:
+                continue
+            title_ru = (paper.get("title_ru") or "").strip()
+            authors = paper.get("authors") or ""
+            if isinstance(authors, list):
+                authors = ", ".join(str(name) for name in authors if name)
+            authors = str(authors)
+            paper_id = str(paper.get("id") or "")
+            arxiv_rows.append(
+                {
+                    "id": paper_id,
+                    "title": title,
+                    "title_ru": title_ru,
+                    "authors": authors[:180],
+                    "published": (paper.get("published") or "")[:10],
+                    "url": paper.get("url") or (f"https://arxiv.org/abs/{paper_id}" if paper_id else ""),
+                    "pub_type": "arxiv",
+                    "hay": fold(f"{title} {title_ru} {authors} {paper_id}"),
+                }
+            )
     search = {
         "nodes": _write_index(writer, search_rows, "search-index", SEARCH_NODE_BUDGET),
         "pubs": _write_index(writer, pub_rows, "pub-index", SEARCH_PUB_BUDGET),
     }
+    if arxiv_rows:
+        search["arxiv"] = _write_index(writer, arxiv_rows, "arxiv-search", SEARCH_PUB_BUDGET)
+        print(f"  arxiv search rows={len(arxiv_rows)}", flush=True)
 
     print("tables…", flush=True)
     labels = {n["id"]: n["label"] for n in nodes if n["type"] == "Lab"}
