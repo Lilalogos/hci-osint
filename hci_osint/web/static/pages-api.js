@@ -1064,9 +1064,4 @@
     }
     return orig(input, init);
   };
-
-  if ("serviceWorker" in navigator) {
-    const sw = new URL("../sw.js", document.currentScript.src);
-    navigator.serviceWorker.register(sw).catch(() => {});
-  }
 })();

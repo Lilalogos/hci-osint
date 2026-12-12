@@ -4027,6 +4027,12 @@ renderOsintGlossary();
 connectEvents();
 finishBoot();
 
+if (window.HCI_PAGES && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register(new URL("sw.js", document.baseURI)).catch(() => {});
+  });
+}
+
 (async function bootApp() {
   const st = $("#jobStatus");
   try {
