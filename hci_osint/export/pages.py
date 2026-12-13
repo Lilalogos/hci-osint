@@ -34,8 +34,7 @@ def _copy_ui(out: Path) -> None:
         needle = '<script src="static/app.js'
     html = html.replace(
         needle,
-        '<script defer src="static/graph-loader.js?v=hci1"></script>\n'
-        f'  <script defer src="static/pages-api.js?v={version}"></script>\n  <script defer src="static/app.js',
+        f'<script defer src="static/pages-api.js?v={version}"></script>\n  <script defer src="static/app.js',
         1,
     )
     (out / "index.html").write_text(html, encoding="utf-8")
