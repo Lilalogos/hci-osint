@@ -1113,7 +1113,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
     files["map"] = writer.write("map.json", {"items": map_items, "missing": missing, "total": len(labs_only)})
 
     print("photos…", flush=True)
-    from hci_osint.export.photo_pack import compress_display_images, write_photo_pack
+    from hci_osint.export.photo_pack import compress_display_images, localize_remote_photos, write_photo_pack
 
     site_root = data.parent
     photos = {
@@ -1121,6 +1121,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         for n in nodes
         if n["type"] in ("Individual", "Organization", "Lab") and (n.get("data") or {}).get("photo")
     }
+    photos = localize_remote_photos(photos, site_root)
     display_paths = compress_display_images(site_root)
     if display_paths:
         photos = {node_id: display_paths.get(rel, rel) for node_id, rel in photos.items()}

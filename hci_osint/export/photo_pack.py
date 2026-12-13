@@ -1,19 +1,89 @@
-"""Pack small node photos into one JSON of data URIs per graph."""
+"""Pack node photos into one JSON of data URIs per graph."""
 from __future__ import annotations
 
 import base64
+import hashlib
+import io
 import json
+import urllib.request
 from pathlib import Path
 
 MAX_BYTES = 6000
+THUMB_EDGE = 128
+THUMB_MAX_BYTES = 12_000
+REMOTE_DIR = "static/photos/remote"
 MIME = {".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
+
+
+def remote_photo_rel(url: str) -> str:
+    return f"{REMOTE_DIR}/{hashlib.sha1(url.encode('utf-8')).hexdigest()[:12]}.webp"
+
+
+def cache_remote_photos(urls, static_parent: Path, timeout: float = 8.0) -> dict[str, str]:
+    """Download remote photos once into static/photos/remote as small WebP.
+
+    static_parent is the folder that holds static/, so the cached files ship
+    with the UI. Returns url -> site-relative path for every cached url.
+    """
+    from PIL import Image
+
+    cached: dict[str, str] = {}
+    for url in sorted({u for u in urls if u.startswith(("http://", "https://"))}):
+        rel = remote_photo_rel(url)
+        dest = static_parent / rel
+        if not dest.is_file():
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=timeout) as response:
+                    body = response.read()
+                with Image.open(io.BytesIO(body)) as img:
+                    frame = img.convert("RGBA")
+                frame.thumbnail((240, 240), Image.Resampling.LANCZOS)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                frame.save(dest, "WEBP", quality=78, method=4)
+            except Exception:
+                continue
+        cached[url] = rel
+    return cached
+
+
+def localize_remote_photos(photos: dict, site_root: Path) -> dict:
+    """Point remote photo urls at their cached copy when one exists."""
+    out = {}
+    for node_id, rel in photos.items():
+        if rel.startswith(("http://", "https://")):
+            local = remote_photo_rel(rel)
+            if (site_root / local).is_file():
+                rel = local
+        out[node_id] = rel
+    return out
 
 
 def photo_data_uri(path: Path) -> str | None:
     mime = MIME.get(path.suffix.lower())
-    if not mime or not path.is_file() or path.stat().st_size > MAX_BYTES:
+    if not mime or not path.is_file():
         return None
-    return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+    body = path.read_bytes()
+    if len(body) > MAX_BYTES:
+        body = _thumbnail_webp(body)
+        mime = "image/webp"
+        if not body or len(body) > THUMB_MAX_BYTES:
+            return None
+    return f"data:{mime};base64," + base64.b64encode(body).decode("ascii")
+
+
+def _thumbnail_webp(body: bytes) -> bytes | None:
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(body)) as img:
+            frame = img.convert("RGBA")
+        frame.thumbnail((THUMB_EDGE, THUMB_EDGE), Image.Resampling.LANCZOS)
+        out = io.BytesIO()
+        frame.save(out, "WEBP", quality=72, method=4)
+        return out.getvalue()
+    except Exception:
+        return None
 
 
 def write_photo_pack(node_ids, photos: dict, site_root: Path, out_path: Path) -> int:
