@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import re
+from bisect import bisect_right
 from pathlib import Path
+from typing import Iterator
 
 from hci_osint.sighci_topics import catalog, fold
 from hci_osint.store import Store
@@ -94,6 +96,76 @@ def _searchable(variants: list[list[str]]) -> bool:
     return any(any(len(token) >= 2 for token in tokens) for tokens in variants)
 
 
+class _Scan:
+    """All rows of one index as a single string, for a fast first pass.
+
+    Scoring every row in Python on each keystroke is what made search slow.
+    A row can only match when the longest query word occurs in its title or
+    haystack, and str.find over one big string finds those rows at C speed.
+    Only they are scored, so results are the same as a full scan.
+    """
+
+    __slots__ = ("rows", "size", "blob", "starts")
+
+    def __init__(self, rows: list[dict]):
+        self.rows = rows
+        self.size = len(rows)
+        parts: list[str] = []
+        starts: list[int] = []
+        pos = 0
+        for row in rows:
+            text = f"{_row_title(row)} {_row_hay(row)}"
+            starts.append(pos)
+            parts.append(text)
+            pos += len(text) + 1
+        self.blob = "\n".join(parts)
+        self.starts = starts
+
+    def candidates(self, variants: list[list[str]]) -> list[int]:
+        hits: set[int] = set()
+        blob, starts, last = self.blob, self.starts, self.size - 1
+        for tokens in variants:
+            if not tokens:
+                continue
+            # Words never contain a space or a newline, so a hit lies inside
+            # one row, in its title or in its haystack.
+            needle = max(tokens, key=len)
+            pos = blob.find(needle)
+            while pos != -1:
+                row = bisect_right(starts, pos) - 1
+                hits.add(row)
+                if row >= last:
+                    break
+                pos = blob.find(needle, starts[row + 1])
+        return sorted(hits)
+
+
+_SCANS: dict[int, _Scan] = {}
+
+
+def _scan_for(rows: list[dict]) -> _Scan:
+    scan = _SCANS.get(id(rows))
+    if scan is None or scan.rows is not rows or scan.size != len(rows):
+        if len(_SCANS) >= 8:
+            _SCANS.clear()
+        scan = _Scan(rows)
+        _SCANS[id(rows)] = scan
+    return scan
+
+
+def _matches(rows: list[dict] | None, variants: list[list[str]]) -> Iterator[tuple[dict, str, int]]:
+    """Yield (row, folded title, score) for matching rows, in index order."""
+    if not rows or not variants:
+        return
+    scan = _scan_for(rows)
+    for position in scan.candidates(variants):
+        row = rows[position]
+        title = _row_title(row)
+        score = best_score(title, _row_hay(row), variants)
+        if score >= 0:
+            yield row, title, score
+
+
 def _hit(kind: str, row_id: str, title: str, subtitle: str, url: str, score: int, sighci: bool, published: str, title_fold: str) -> dict:
     return {
         "type": kind,
@@ -153,32 +225,45 @@ def build_index(store: Store) -> list[dict]:
     return rows
 
 
+_TOPICS_CACHE: tuple[float, list[dict]] | None = None
+
+
 def search_topics() -> list[dict]:
-    if TOPICS_PATH.exists():
+    """Topic clusters. The file is re-read only when it changes on disk."""
+    global _TOPICS_CACHE
+    try:
+        stamp = TOPICS_PATH.stat().st_mtime
+    except OSError:
+        return catalog()
+    if _TOPICS_CACHE is not None and _TOPICS_CACHE[0] == stamp:
+        return _TOPICS_CACHE[1] or catalog()
+    try:
         payload = json.loads(TOPICS_PATH.read_text(encoding="utf-8"))
         rows = payload.get("clusters") or []
-        if rows:
-            return rows
-    return catalog()
+    except (OSError, ValueError, AttributeError):
+        rows = []
+    _TOPICS_CACHE = (stamp, rows)
+    return rows or catalog()
 
 
 def build_pub_index(store: Store) -> list[dict]:
     rows = []
     with store.connect() as conn:
+        # Only the translated title is needed from `data`. Pulling it in SQL avoids
+        # decoding every abstract in Python, which dominated the first search.
         for row in conn.execute(
-            "SELECT id, title, authors, published, url, pub_type, data FROM publications"
+            """
+            SELECT id, title, authors, published, url, pub_type,
+                   CASE WHEN json_valid(data) THEN json_extract(data,'$.title_ru') END AS title_ru
+            FROM publications
+            WHERE pub_type IN ('статья', 'препринт')
+            """
         ):
             kind = row["pub_type"] or ""
-            if kind not in ("статья", "препринт"):
-                continue
             title = (row["title"] or "").strip()
             if not title or title.startswith("DOI ") or title.startswith("arXiv "):
                 continue
-            try:
-                data = json.loads(row["data"] or "{}")
-            except json.JSONDecodeError:
-                data = {}
-            title_ru = (data.get("title_ru") or "").strip()
+            title_ru = str(row["title_ru"] or "").strip()
             authors = row["authors"] or ""
             rows.append(
                 {
@@ -329,11 +414,7 @@ def suggest(index: list[dict], query: str, limit: int = 6, pubs: list[dict] | No
     people, labs, orgs, papers, arxiv_hits = [], [], [], [], []
     if _searchable(variants):
         ranked = []
-        for row in index:
-            title = _row_title(row)
-            score = best_score(title, _row_hay(row), variants)
-            if score < 0:
-                continue
+        for row, title, score in _matches(index, variants):
             ranked.append(_hit(row["type"], row["id"], row.get("label") or "", "", "", score, bool(row.get("sighci")), "", title) | {"row": row})
         ranked.sort(key=_hit_key)
         for item in ranked:
@@ -345,20 +426,12 @@ def suggest(index: list[dict], query: str, limit: int = 6, pubs: list[dict] | No
             if len(people) >= limit and len(labs) >= limit and len(orgs) >= limit:
                 break
         ranked_pubs = []
-        for row in pubs or []:
-            title = _row_title(row)
-            score = best_score(title, _row_hay(row), variants)
-            if score < 0:
-                continue
+        for row, title, score in _matches(pubs, variants):
             ranked_pubs.append(_hit("publications", row["id"], row.get("title") or "", "", "", score, False, row.get("published") or "", title) | {"row": row})
         ranked_pubs.sort(key=_hit_key)
         papers = [_pub_card(item["row"]) for item in ranked_pubs[:limit]]
         ranked_arxiv = []
-        for row in arxiv or []:
-            title = _row_title(row)
-            score = best_score(title, _row_hay(row), variants)
-            if score < 0:
-                continue
+        for row, title, score in _matches(arxiv, variants):
             ranked_arxiv.append(_hit("arxiv", row["id"], row.get("title") or "", "", "", score, False, row.get("published") or "", title) | {"row": row})
         ranked_arxiv.sort(key=_hit_key)
         arxiv_hits = [_pub_card(item["row"], "arxiv") for item in ranked_arxiv[:limit]]
@@ -400,21 +473,13 @@ def _collect_results(index: list[dict], query: str, pubs: list[dict] | None, arx
             )
     if not _searchable(variants):
         return groups
-    for row in index:
-        title = _row_title(row)
-        score = best_score(title, _row_hay(row), variants)
-        if score < 0:
-            continue
+    for row, title, score in _matches(index, variants):
         kind = "people" if row["type"] == "Individual" else "labs" if row["type"] == "Lab" else "organizations"
         subtitle = " · ".join(bit for bit in (row.get("name_ru") or "", row.get("organization") or "", row.get("country") or "") if bit)
         groups[kind].append(
             _hit(kind, row["id"], row.get("label") or "", subtitle, "", score, bool(row.get("sighci")), "", title)
         )
-    for row in pubs or []:
-        title = _row_title(row)
-        score = best_score(title, _row_hay(row), variants)
-        if score < 0:
-            continue
+    for row, title, score in _matches(pubs, variants):
         groups["publications"].append(
             _hit(
                 "publications",
@@ -428,11 +493,7 @@ def _collect_results(index: list[dict], query: str, pubs: list[dict] | None, arx
                 title,
             )
         )
-    for row in arxiv or []:
-        title = _row_title(row)
-        score = best_score(title, _row_hay(row), variants)
-        if score < 0:
-            continue
+    for row, title, score in _matches(arxiv, variants):
         groups["arxiv"].append(
             _hit(
                 "arxiv",
