@@ -292,6 +292,7 @@ def acceptable_image(url: str) -> bool:
         return False
     if _BAD_IMG.search(url):
         return False
+    low = url.lower()
     path = urlparse(url).path.lower()
     if path.endswith((".svg", ".gif", ".ico", ".bmp", ".pdf", ".js", ".css", ".mjs")):
         return False
