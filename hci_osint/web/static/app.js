@@ -548,7 +548,6 @@ function initCy() {
     hideEdgePanel();
     highlightNeighborhood(node);
     showNode(node.id());
-    paintNodePhoto(node);
   });
   cy.on("dbltap", "node", (evt) => {
     expandNode(evt.target.id());
@@ -575,7 +574,6 @@ function initCy() {
   });
   cy.on("zoom pan", () => {
     scheduleLabelDensity();
-    scheduleVisiblePhotos();
   });
   buildLegend();
 }
@@ -845,8 +843,6 @@ function showEdge(edge) {
 }
 
 /** On-screen pixels before a portrait is worth a request. The overview stays monograms. */
-const FACE_MIN_PX = 12;
-
 function toElements(payload) {
   const nodes = (payload.nodes || []).map((n) => {
     const data = {
@@ -1159,6 +1155,7 @@ async function loadGraph() {
     await ensureCytoscape();
     if (!cy) initCy();
     setAllGraphMotion(!country);
+    startPhotoPack();
     const data = await fetch(`/api/graph?${params}`).then((r) => r.json());
     labsListCache = [];
     labsListKey = "";
@@ -1181,7 +1178,7 @@ async function loadGraph() {
     }
     applyTopicColors();
     schedulePhotos();
-    attachPhotoLayer();
+    refreshGraphPhotos();
   } catch (err) {
     if (st) st.textContent = "Не удалось загрузить граф";
     console.warn("loadGraph", err);
@@ -1318,6 +1315,7 @@ function ringNewNodes(data, aroundId) {
   cy.add(toElements(data));
   const fresh = (data.nodes || []).map((node) => node.id).filter((id) => !known.has(id));
   if (!fresh.length) return;
+  refreshGraphPhotos();
   const around = cy.getElementById(aroundId);
   const base = around.length ? around.position() : { x: 0, y: 0 };
   fresh.forEach((id, i) => {
@@ -2832,86 +2830,47 @@ $$("[data-leaders]").forEach((b) => {
 });
 
 function createPhotoLayer(cy, loadPack) {
-  const MIN_ZOOM = 0.5;
-  const BATCH = 150;
-  let pack = null;
-  let timer = 0;
+  const BATCH = 400;
+  let packPromise = null;
+  let token = 0;
 
   async function apply() {
-    if (cy.destroyed() || cy.zoom() < MIN_ZOOM) return;
-    if (!pack) pack = await loadPack().catch(() => ({}));
-    const ext = cy.extent();
-    const todo = [];
-    cy.nodes(":visible").forEach((n) => {
-      if (n.data("photo") || !pack[n.id()]) return;
-      const p = n.position();
-      if (p.x < ext.x1 || p.x > ext.x2 || p.y < ext.y1 || p.y > ext.y2) return;
-      todo.push(n);
-    });
-    cy.batch(() => todo.slice(0, BATCH).forEach((n) => n.data("photo", pack[n.id()])));
-    if (todo.length > BATCH) schedule();
+    const mine = ++token;
+    if (!packPromise) packPromise = loadPack().catch(() => ({}));
+    const pack = await packPromise;
+    if (mine !== token || cy.destroyed()) return;
+    const todo = cy.nodes().filter((n) => pack[n.id()] && n.data("photo") !== pack[n.id()]);
+    let index = 0;
+    const step = () => {
+      if (mine !== token || cy.destroyed()) return;
+      cy.batch(() => todo.slice(index, index + BATCH).forEach((n) => n.data("photo", pack[n.id()])));
+      index += BATCH;
+      if (index < todo.length) requestAnimationFrame(step);
+    };
+    step();
   }
 
-  function schedule() {
-    clearTimeout(timer);
-    timer = setTimeout(apply, 120);
-  }
-
-  cy.on("viewport layoutstop", schedule);
-  schedule();
-  return { refresh: schedule, reset() { pack = null; schedule(); } };
+  return { refresh: apply, reset() { packPromise = null; return apply(); } };
 }
 
 let photoLayer = null;
 
 function loadGraphPhotoPack() {
   const country = $("#countrySelect").value || "all";
-  return fetch(`/api/graph-photos?country=${encodeURIComponent(country)}`)
+  const url = window.HCI_PAGES ? `/api/graph-photos?country=${encodeURIComponent(country)}` : "/api/photos";
+  return fetch(url)
     .then((response) => response.json())
     .then((data) => (data && !Array.isArray(data) ? data : {}));
 }
 
-function attachPhotoLayer() {
-  if (!window.HCI_PAGES || !cy) return;
+function startPhotoPack() {
+  if (!cy) return;
   if (!photoLayer) photoLayer = createPhotoLayer(cy, loadGraphPhotoPack);
-  else photoLayer.reset();
+  photoLayer.reset();
 }
 
-function paintNodePhoto(node) {
-  if (window.HCI_PAGES) return false;
-  const url = photoById[node.id()];
-  if (!url || node.data("photo") === url) return false;
-  node.data("photo", url);
-  node.removeData("mark");
-  return true;
-}
-
-function applyVisiblePhotos() {
-  if (window.HCI_PAGES || !cy) return 0;
-  const zoom = cy.zoom();
-  const ext = cy.extent();
-  const pad = 48 / zoom;
-  let shown = 0;
-  cy.batch(() => {
-    cy.nodes(":visible").forEach((node) => {
-      const type = node.data("type");
-      if (type !== "Individual" && type !== "Lab" && type !== "Organization") return;
-      const pos = node.position();
-      if (pos.x < ext.x1 - pad || pos.x > ext.x2 + pad || pos.y < ext.y1 - pad || pos.y > ext.y2 + pad) return;
-      const fallback = type === "Organization" ? 36 : type === "Lab" ? 32 : 22;
-      const width = parseFloat(node.style("width")) || fallback;
-      if (width * zoom < FACE_MIN_PX) return;
-      if (paintNodePhoto(node)) shown += 1;
-    });
-  });
-  return shown;
-}
-
-let visiblePhotoTimer = 0;
-function scheduleVisiblePhotos() {
-  if (!photosReady) return;
-  clearTimeout(visiblePhotoTimer);
-  visiblePhotoTimer = setTimeout(() => applyVisiblePhotos(), 140);
+function refreshGraphPhotos() {
+  if (photoLayer) photoLayer.refresh();
 }
 
 async function loadPhotos() {
@@ -2922,17 +2881,13 @@ async function loadPhotos() {
     photoById = {};
   }
   photosReady = true;
-  applyVisiblePhotos();
   if (leadersCache) renderLeaders();
 }
 
 let photosScheduled = false;
 let photosReady = false;
 function schedulePhotos() {
-  if (photosReady) {
-    applyVisiblePhotos();
-    return;
-  }
+  if (photosReady) return;
   if (photosScheduled) return;
   photosScheduled = true;
   // After the graph is on screen. requestIdleCallback at parse time used to

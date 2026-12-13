@@ -266,6 +266,52 @@ def _search_row(row: dict) -> dict:
     return item
 
 
+SHARD_BUNDLE = 150_000
+
+
+def _write_bundled(writer: Writer, stem: str, buckets: dict) -> dict:
+    """Write each prefix shard, packing small neighbours into one shared file.
+
+    Cloudflare Pages caps a free deployment at 20,000 files, and most prefix
+    shards are a few rows. The worker drops repeated ids and checks every
+    word, so rows from a neighbouring prefix never show up as false hits.
+    """
+    shards: dict[str, str | list] = {}
+    group: list[str] = []
+    rows: list = []
+    seen: set = set()
+    size = 0
+    index = 0
+
+    def flush() -> None:
+        nonlocal group, rows, seen, size, index
+        if not group:
+            return
+        rel = writer.write(f"{stem}/b{index:04d}.json", rows)
+        for key in group:
+            shards[key] = rel
+        index += 1
+        group, rows, seen, size = [], [], set(), 0
+
+    for key, part in sorted(buckets.items()):
+        body = len(_dumps(part))
+        if body > SHARD_BUNDLE:
+            shards[key] = _write_capped(writer, f"{stem}/{key}", part)
+            continue
+        if size and size + body > SHARD_BUNDLE:
+            flush()
+        group.append(key)
+        for item in part:
+            item_id = item.get("id")
+            if item_id in seen:
+                continue
+            seen.add(item_id)
+            rows.append(item)
+        size += body
+    flush()
+    return shards
+
+
 def _write_index(writer: Writer, rows: list, stem: str, budget: int) -> dict:
     slim = [_search_row(row) for row in rows]
     raw = len(_dumps(slim))
@@ -288,8 +334,7 @@ def _write_index(writer: Writer, rows: list, stem: str, budget: int) -> dict:
         print(f"  {stem} prefix={prefix} shards={len(buckets)} heaviest={heaviest/1024:.0f} KB", flush=True)
         # Leave room for the matching name shard and the topic list inside 3 MB.
         if heaviest <= 1_400_000 or prefix == 3:
-            for key, part in sorted(buckets.items()):
-                shards[key] = _write_capped(writer, f"{stem}/{key}", part)
+            shards = _write_bundled(writer, stem, buckets)
             break
         prefix += 1
     return {"shards": writer.write(f"{stem}-map.json", shards), "prefix": prefix}
@@ -1068,7 +1113,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
     files["map"] = writer.write("map.json", {"items": map_items, "missing": missing, "total": len(labs_only)})
 
     print("photos…", flush=True)
-    from hci_osint.export.photo_pack import compress_display_images, write_photo_pack
+    from hci_osint.export.photo_pack import compress_display_images, localize_remote_photos, write_photo_pack
 
     site_root = data.parent
     photos = {
@@ -1076,6 +1121,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         for n in nodes
         if n["type"] in ("Individual", "Organization", "Lab") and (n.get("data") or {}).get("photo")
     }
+    photos = localize_remote_photos(photos, site_root)
     display_paths = compress_display_images(site_root)
     if display_paths:
         photos = {node_id: display_paths.get(rel, rel) for node_id, rel in photos.items()}
