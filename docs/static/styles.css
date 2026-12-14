@@ -642,6 +642,36 @@ td a { color: var(--accent); }
 .ax-pager .ax-pages { color: var(--muted); font-size: 0.78rem; margin-left: 0.2rem; }
 .ax-topics button[data-kind="arxiv"] { border-style: dashed; }
 .ax-topics button[data-kind="keyword"] { border-radius: 6px; }
+#tab-arxiv .feed-mode { flex: none; }
+#tab-arxiv .ax-topics[hidden] { display: none; }
+#tab-arxiv #arxivQ { flex: 1 1 22rem; max-width: 34rem; }
+.ax-au.in { color: var(--ok); text-decoration: none; border-bottom: 1px solid rgba(127, 217, 154, 0.45); }
+.ax-meta a.ax-au.in { color: var(--ok); }
+.ax-au.in:hover { border-bottom-color: var(--ok); }
+.ax-au.off { color: #a4b1c2; border-bottom: 1px dashed #5b6a7e; }
+.ax-units { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.35rem; }
+.ax-unit {
+  font-size: 0.72rem; border-radius: 6px; padding: 0.08rem 0.45rem; line-height: 1.35;
+  border: 1px solid var(--border); color: #a4b1c2; text-decoration: none;
+}
+.ax-unit.in { color: var(--ok); border-color: rgba(127, 217, 154, 0.45); background: rgba(127, 217, 154, 0.07); }
+.ax-unit.in:hover { border-color: var(--ok); }
+.ax-unit.off { border-style: dashed; border-color: #5b6a7e; }
+.ax-unit.more { border: none; color: var(--muted); }
+.ax-missing { max-width: 1100px; }
+.ax-kinds { padding: 0.2rem 0 0.4rem; }
+.ax-tally { font-size: 0.8rem; margin: 0.1rem 0 0.6rem; }
+.ax-miss-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.ax-miss-table th {
+  text-align: left; font-weight: 600; color: var(--muted); font-size: 0.76rem;
+  padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; background: var(--bg);
+}
+.ax-miss-table td { padding: 0.38rem 0.5rem; border-bottom: 1px solid #1c2531; vertical-align: top; }
+.ax-miss-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ax-miss-table tbody tr { cursor: pointer; }
+.ax-miss-table tbody tr:hover, .ax-miss-table tbody tr:focus-visible { background: #1a2230; outline: none; }
+.ax-section h2 .ax-more { margin: 0 0 0 0.6rem; font-size: 0.78rem; font-weight: 500; vertical-align: middle; }
 
 /* OSINT: one scroll for guide + table (not a nested table-only pane) */
 #tab-osint.active {

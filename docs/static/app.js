@@ -2206,6 +2206,8 @@ function openSearchHit(item) {
 function openArxivPaper(id) {
   const input = $("#arxivQ");
   if (input) input.value = id || "";
+  arxivIdFilter = null;
+  setArxivMode("papers", false);
   const tab = $(`#tabs button[data-tab="arxiv"]`);
   if (tab) tab.click();
   else loadArxiv();
@@ -3569,6 +3571,22 @@ let arxivTopic = "";
 let arxivPage = 1;
 let arxivTopicsOpen = false;
 const ARXIV_PAGE = 100;
+let arxivMode = "papers";
+let arxivIdFilter = null;
+let arxivCoverage = null;
+let arxivCoverageLoading = null;
+let arxivCoverageRows = new Map();
+let arxivMissingKind = "labs";
+let arxivMissingShown = 200;
+const AX_LAB = "Лаборатория / группа";
+const AX_CENTER = "Центр / институт / подразделение";
+const AX_ORG = "Организация";
+const AX_KINDS = [
+  ["labs", "Лаборатории и группы"],
+  ["centers", "Центры и подразделения"],
+  ["orgs", "Организации"],
+  ["people", "Люди"],
+];
 
 function ruDate(iso) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
@@ -3631,9 +3649,206 @@ async function loadArxiv() {
     arxivById = new Map((data.papers || []).map((paper) => [paper.id, paper]));
     arxivPayload = data;
   }
-  renderArxiv();
+  renderArxivView();
   scheduleArxivAbsBackfill();
+  loadArxivCoverage().then(() => renderArxivView({ keepScroll: true }));
 }
+
+function loadArxivCoverage() {
+  if (!arxivCoverageLoading) {
+    arxivCoverageLoading = fetch("/api/arxiv/coverage")
+      .then((response) => (response.ok ? response.json() : {}))
+      .catch(() => ({}))
+      .then((data) => {
+        const coverage = data && Array.isArray(data.rows) ? data : { units: [], people: [], rows: [], stats: {} };
+        coverage.unitPapers = coverage.units.map(() => []);
+        coverage.personPapers = coverage.people.map(() => []);
+        coverage.rows.forEach(([paperId, personIds, unitIds]) => {
+          personIds.forEach((index) => coverage.personPapers[index]?.push(paperId));
+          unitIds.forEach((index) => coverage.unitPapers[index]?.push(paperId));
+        });
+        arxivCoverageRows = new Map(coverage.rows.map((row) => [row[0], row]));
+        arxivCoverage = coverage;
+        (arxivPayload?.papers || []).forEach((paper) => {
+          const row = arxivCoverageRows.get(paper.id);
+          if (!row || !row[2].length) return;
+          const extra = "\n" + foldSearch(row[2].map((index) => `${coverage.units[index].l} ${coverage.units[index].o || ""}`).join("\n"));
+          paper._hayBase += extra;
+          paper._hay += extra;
+        });
+        return coverage;
+      });
+  }
+  return arxivCoverageLoading;
+}
+
+function renderArxivView(options = {}) {
+  if (arxivMode === "missing") renderArxivMissing();
+  else renderArxiv(options);
+}
+
+function setArxivMode(mode, render = true) {
+  arxivMode = mode === "missing" ? "missing" : "papers";
+  $$("[data-ax-mode]").forEach((button) => {
+    const on = button.dataset.axMode === arxivMode;
+    button.classList.toggle("active", on);
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  const missing = arxivMode === "missing";
+  const list = $("#arxivList");
+  const box = $("#arxivMissing");
+  if (list) list.hidden = missing;
+  if (box) box.hidden = !missing;
+  const topics = $("#arxivTopics");
+  if (topics) topics.hidden = missing;
+  const topicQ = $("#arxivTopicQ");
+  if (topicQ) topicQ.hidden = missing;
+  const input = $("#arxivQ");
+  if (input) {
+    input.placeholder = missing
+      ? "имя, лаборатория, организация или страна…"
+      : "название, перевод, автор, тема или слова из аннотации…";
+  }
+  if (render) {
+    arxivScrollTop();
+    renderArxivView();
+  }
+}
+
+function axPersonPlace(person, units) {
+  const own = person.u.map((index) => units[index]).filter(Boolean);
+  const lab = own.find((unit) => unit.v !== AX_ORG);
+  const org = own.find((unit) => unit.v === AX_ORG);
+  const place = [lab ? lab.l : "", org ? org.l : lab?.o || ""].filter(Boolean).join(" · ");
+  return { place, country: (org || lab)?.c || "" };
+}
+
+function arxivMissingRows(kind) {
+  const coverage = arxivCoverage;
+  if (kind === "people") {
+    return coverage.people
+      .map((person, index) => ({ person, index }))
+      .filter(({ person }) => !person.g)
+      .map(({ person, index }) => {
+        const where = axPersonPlace(person, coverage.units);
+        return { kind: "person", index, label: person.n, org: where.place, country: where.country, papers: person.p, authors: 0 };
+      });
+  }
+  const level = kind === "labs" ? AX_LAB : kind === "centers" ? AX_CENTER : AX_ORG;
+  return coverage.units
+    .map((unit, index) => ({ unit, index }))
+    .filter(({ unit }) => unit.v === level && !unit.g)
+    .map(({ unit, index }) => ({ kind: "unit", index, label: unit.l, org: unit.o || "", country: unit.c || "", papers: unit.p, authors: unit.a }));
+}
+
+function renderArxivMissing() {
+  const box = $("#arxivMissing");
+  const count = $("#arxivCount");
+  if (!box) return;
+  const lead = $("#arxivLead");
+  if (!arxivCoverage) {
+    box.innerHTML = `<p class="muted">Загрузка разметки авторов…</p>`;
+    loadArxivCoverage().then(() => {
+      if (arxivMode === "missing") renderArxivMissing();
+    });
+    return;
+  }
+  const coverage = arxivCoverage;
+  if (!coverage.rows.length) {
+    box.innerHTML = `<p class="muted">Разметка авторов arXiv ещё не собрана.</p>`;
+    if (count) count.textContent = "";
+    return;
+  }
+  const stats = coverage.stats || {};
+  const missingOf = (name) => (stats[name] ? stats[name].total - stats[name].in_graph : 0);
+  if (lead) {
+    lead.innerHTML = `Кто и откуда пишет статьи cs.HC 2026 года, но не отмечен на графе. Аффилиации авторов взяты из OpenAlex, они нашлись у ${coverage.with_affiliation} из ${coverage.papers} статей. Нажмите на строку, чтобы открыть статьи.`;
+  }
+  const query = ($("#arxivQ")?.value || "").trim();
+  if (!coverage._rows) coverage._rows = {};
+  if (!coverage._rows[arxivMissingKind]) {
+    coverage._rows[arxivMissingKind] = arxivMissingRows(arxivMissingKind).sort(
+      (a, b) => b.papers - a.papers || a.label.localeCompare(b.label)
+    );
+  }
+  const all = coverage._rows[arxivMissingKind];
+  const rows = query ? all.filter((row) => hasAllTokens(`${row.label} ${row.org} ${row.country}`, query)) : all;
+  if (count) count.textContent = query ? `${rows.length} из ${all.length}` : `${all.length}`;
+  const kinds = AX_KINDS.map(
+    ([key, label]) =>
+      `<button type="button" data-ax-kind="${key}" class="${key === arxivMissingKind ? "active" : ""}">${label} <span class="n">${missingOf(key)}</span></button>`
+  ).join("");
+  const isPeople = arxivMissingKind === "people";
+  const head = isPeople
+    ? `<tr><th>Автор</th><th>Подразделение и организация</th><th>Страна</th><th class="num">Статей</th></tr>`
+    : `<tr><th>Название</th><th>${arxivMissingKind === "orgs" ? "" : "Организация"}</th><th>Страна</th><th class="num">Статей</th><th class="num">Авторов</th></tr>`;
+  const shown = rows.slice(0, arxivMissingShown);
+  const body = shown
+    .map((row) => {
+      const tail = isPeople ? "" : `<td class="num">${row.authors}</td>`;
+      return `<tr data-ax-row="${row.kind}" data-index="${row.index}" tabindex="0"><td>${escapeHtml(row.label)}</td><td class="muted">${escapeHtml(row.org)}</td><td class="muted">${escapeHtml(row.country)}</td><td class="num">${row.papers}</td>${tail}</tr>`;
+    })
+    .join("");
+  const totals = ["labs", "centers", "orgs", "people"]
+    .map((name) => (stats[name] ? `${stats[name].in_graph} из ${stats[name].total}` : ""));
+  const more = rows.length > shown.length
+    ? `<button type="button" class="ax-more" data-ax-more>показать ещё ${Math.min(200, rows.length - shown.length)} из ${rows.length - shown.length}</button>`
+    : "";
+  box.innerHTML = `<div class="ax-section ax-missing">
+    <div class="ax-topics ax-kinds">${kinds}</div>
+    <p class="muted ax-tally">Уже в графе: лабораторий и групп ${totals[0]}, центров и подразделений ${totals[1]}, организаций ${totals[2]}, авторов ${totals[3]}.</p>
+    ${rows.length ? `<table class="ax-miss-table"><thead>${head}</thead><tbody>${body}</tbody></table>${more}` : `<p class="muted">Ничего не нашлось.</p>`}
+  </div>`;
+  requestAnimationFrame(syncArxivRail);
+}
+
+function openArxivRows(kind, index) {
+  const coverage = arxivCoverage;
+  if (!coverage) return;
+  const isPerson = kind === "person";
+  const item = isPerson ? coverage.people[index] : coverage.units[index];
+  if (!item) return;
+  const ids = (isPerson ? coverage.personPapers[index] : coverage.unitPapers[index]) || [];
+  const label = isPerson ? item.n : item.o ? `${item.l} · ${item.o}` : item.l;
+  arxivIdFilter = { label, ids: new Set(ids) };
+  arxivTopic = "";
+  arxivPage = 1;
+  const input = $("#arxivQ");
+  if (input) input.value = "";
+  setArxivMode("papers");
+}
+
+$("#arxivMode")?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-ax-mode]");
+  if (!button || button.dataset.axMode === arxivMode) return;
+  const input = $("#arxivQ");
+  if (input) input.value = "";
+  arxivIdFilter = null;
+  setArxivMode(button.dataset.axMode);
+});
+
+$("#arxivMissing")?.addEventListener("click", (event) => {
+  const kind = event.target.closest("[data-ax-kind]");
+  if (kind) {
+    arxivMissingKind = kind.dataset.axKind;
+    arxivMissingShown = 200;
+    renderArxivMissing();
+    return;
+  }
+  if (event.target.closest("[data-ax-more]")) {
+    arxivMissingShown += 200;
+    renderArxivMissing();
+    return;
+  }
+  const row = event.target.closest("[data-ax-row]");
+  if (row) openArxivRows(row.dataset.axRow, Number(row.dataset.index));
+});
+
+$("#arxivMissing")?.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  const row = event.target.closest("[data-ax-row]");
+  if (row) openArxivRows(row.dataset.axRow, Number(row.dataset.index));
+});
 
 const arxivAbsReady = new Set();
 const arxivAbsInflight = new Map();
@@ -3703,15 +3918,45 @@ function fillVisibleAbstracts() {
 }
 
 function arxivMatches(paper, query, topic) {
+  if (arxivIdFilter && !arxivIdFilter.ids.has(paper.id)) return false;
   if (topic && !(paper.topics || []).includes(topic)) return false;
   if (query && !hasAllTokens(paper._hay || "", query)) return false;
   return true;
 }
 
-function arxivCard(paper) {
+function arxivAuthorsHtml(paper) {
   const authors = paper.authors || [];
-  const shownAuthors = authors.slice(0, 8).join(", ");
+  const row = arxivCoverageRows.get(paper.id);
+  const people = arxivCoverage?.people || [];
+  const shown = authors.slice(0, 8).map((name, i) => {
+    const person = row ? people[row[1][i]] : null;
+    if (!person) return escapeHtml(name);
+    return person.g
+      ? `<a href="#" class="ax-au in" data-node="${escapeHtml(person.g)}" title="Есть в графе — открыть">${escapeHtml(name)}</a>`
+      : `<span class="ax-au off" title="Нет в графе">${escapeHtml(name)}</span>`;
+  });
   const extra = authors.length > 8 ? ` и ещё ${authors.length - 8}` : "";
+  return shown.join(", ") + extra;
+}
+
+function arxivUnitsHtml(paper) {
+  const row = arxivCoverageRows.get(paper.id);
+  if (!row || !row[2].length) return "";
+  const units = arxivCoverage.units;
+  const chips = row[2].slice(0, 8).map((index) => {
+    const unit = units[index];
+    const text = escapeHtml(unit.o ? `${unit.l} · ${unit.o}` : unit.l);
+    const level = escapeHtml(unit.v || "");
+    return unit.g
+      ? `<a href="#" class="ax-unit in" data-node="${escapeHtml(unit.g)}" title="${level} · есть в графе — открыть">${text}</a>`
+      : `<span class="ax-unit off" title="${level} · нет в графе">${text}</span>`;
+  });
+  const extra = row[2].length > 8 ? `<span class="ax-unit more">ещё ${row[2].length - 8}</span>` : "";
+  return `<div class="ax-units">${chips.join("")}${extra}</div>`;
+}
+
+function arxivCard(paper) {
+  const authorsHtml = arxivAuthorsHtml(paper);
   const subjects = (paper.subjects || [])
     .map((subject) => `${escapeHtml(subject.name)} (${escapeHtml(subject.code)})`)
     .join(" · ");
@@ -3734,7 +3979,8 @@ function arxivCard(paper) {
   return `<article class="ax-card" data-id="${escapeHtml(paper.id)}">
     <a class="ax-title" href="${escapeHtml(paper.url)}" target="_blank" rel="noopener">${escapeHtml(paper.title)}</a>
     ${translation}
-    <div class="ax-meta">${escapeHtml(ruDate(paper.published))}${shownAuthors ? ` · ${escapeHtml(shownAuthors + extra)}` : ""}${subjects ? ` · ${subjects}` : ""} · <a href="${escapeHtml(paper.pdf)}" target="_blank" rel="noopener">pdf</a></div>
+    <div class="ax-meta">${escapeHtml(ruDate(paper.published))}${authorsHtml ? ` · ${authorsHtml}` : ""}${subjects ? ` · ${subjects}` : ""} · <a href="${escapeHtml(paper.pdf)}" target="_blank" rel="noopener">pdf</a></div>
+    ${arxivUnitsHtml(paper)}
     ${keywords ? `<div class="ax-pills">${keywords}</div>` : ""}
     ${pills ? `<div class="ax-pills">${pills}</div>` : ""}
     ${abstractBlock(paper)}
@@ -3877,7 +4123,10 @@ function renderArxiv(options = {}) {
   }
   const lead = $("#arxivLead");
   if (lead && papers.length) {
-    lead.innerHTML = `Все ${papers.length} статей рубрики cs.HC за 2026 год, по ${ARXIV_PAGE} на странице. Темы — разделы arXiv, ключевые слова статей и области HCI. Под названием — перевод, ниже аннотация и её перевод. Источник: <a href="https://arxiv.org/list/cs.HC/2026" target="_blank" rel="noopener">arxiv.org/list/cs.HC/2026</a>.`;
+    const marks = arxivCoverage?.rows?.length
+      ? ` Авторы и их подразделения размечены по графу: <span class="ax-au in">зелёные</span> есть в графе, <span class="ax-au off">с пунктиром</span> нет.`
+      : "";
+    lead.innerHTML = `Все ${papers.length} статей рубрики cs.HC за 2026 год, по ${ARXIV_PAGE} на странице. Темы — разделы arXiv, ключевые слова статей и области HCI. Под названием — перевод, ниже аннотация и её перевод.${marks} Источник: <a href="https://arxiv.org/list/cs.HC/2026" target="_blank" rel="noopener">arxiv.org/list/cs.HC/2026</a>.`;
   }
   if (!papers.length) {
     list.innerHTML = `<p class="muted">Список cs.HC за 2026 год ещё собирается.</p>`;
@@ -3890,7 +4139,9 @@ function renderArxiv(options = {}) {
   const start = (arxivPage - 1) * ARXIV_PAGE;
   const slice = matched.slice(start, start + ARXIV_PAGE);
   const topic = topics.find((item) => item.id === arxivTopic);
-  const heading = topic ? `<h2>${escapeHtml(topic.label)}<span class="n">${matched.length}</span></h2>` : "";
+  const headingText = arxivIdFilter ? arxivIdFilter.label : topic ? topic.label : "";
+  const back = arxivIdFilter ? ` <button type="button" class="ax-more" data-ax-back>← назад к списку «Нет в графе»</button>` : "";
+  const heading = headingText ? `<h2>${escapeHtml(headingText)}<span class="n">${matched.length}</span>${back}</h2>` : "";
   const pager = arxivPager(arxivPage, pages);
   list.innerHTML = `<div class="ax-section">${heading}${pager}${slice.map(arxivCard).join("")}${pager}</div>`;
   if (keptScroll != null && body) body.scrollTop = keptScroll;
@@ -3905,7 +4156,8 @@ $("#arxivQ")?.addEventListener("input", () => {
   clearTimeout(arxivSearchTimer);
   arxivSearchTimer = setTimeout(() => {
     arxivPage = 1;
-    renderArxiv();
+    arxivMissingShown = 200;
+    renderArxivView();
   }, 160);
 });
 $("#arxivTopicQ")?.addEventListener("input", () => {
@@ -3923,11 +4175,23 @@ $("#arxivTopics")?.addEventListener("click", (event) => {
     return;
   }
   arxivTopic = button.dataset.topic || "";
+  arxivIdFilter = null;
   arxivPage = 1;
   arxivScrollTop();
   renderArxiv();
 });
 $("#arxivList")?.addEventListener("click", (event) => {
+  const node = event.target.closest("[data-node]");
+  if (node) {
+    event.preventDefault();
+    focusNode(node.dataset.node);
+    return;
+  }
+  if (event.target.closest("[data-ax-back]")) {
+    arxivIdFilter = null;
+    setArxivMode("missing");
+    return;
+  }
   const button = event.target.closest("[data-page]");
   if (!button || button.disabled) return;
   const next = Number(button.dataset.page);

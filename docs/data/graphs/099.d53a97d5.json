@@ -1,0 +1,1 @@
+{"layout":"fcose","total_labs":1,"scope":"core","projection":"web","ids":["lab:05abff30352c","org:01042ee3d84c"],"types":["PART_OF"],"nodes":[["Lab","TICKET Lab",{"c":"LB","lv":"Лаборатория / группа","o":"Antonine University","x":-321,"y":5737}],["Organization","Antonine University",{"c":"LB","lc":1,"x":-257,"y":5737}]],"edges":[[0,1,0,1.5]]}

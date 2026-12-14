@@ -345,13 +345,13 @@ def _community_graph(
                 JOIN nodes p ON p.id = e.source AND p.type = 'Individual'
                 WHERE e.type = 'LEADS' AND e.target IN ({ph})
             """
-            # Coauthors of the journal harvest stay off the default web:
+            # Coauthors of the journal and arXiv harvests stay off the default web:
             # drawing every one of them freezes the layout. They still open
             # from search and from a lab's neighborhood.
             if web_mode:
                 lead_sql += """
                   AND NOT (
-                    json_extract(p.data,'$.source') = 'hci-topic'
+                    json_extract(p.data,'$.source') IN ('hci-topic', 'arxiv')
                     AND json_extract(p.data,'$.role') = 'автор'
                   )
                 """
@@ -1263,10 +1263,14 @@ def create_app(store: Store) -> FastAPI:
 
     @app.get("/api/checks/leaders")
     def checks_leaders(only_moved: bool = False, limit: int = 10000):
-        people = store.get_nodes(type=NodeType.INDIVIDUAL, limit=max(1, min(limit, 20000)))
+        # The limit counts leaders; harvested authors are read too, then dropped.
+        people = store.get_nodes(type=NodeType.INDIVIDUAL, limit=100_000)
+        cap = max(1, min(limit, 20000))
         rows = []
         for p in people:
-            if p.data.get("source") == "hci-topic" and p.data.get("role") == "автор":
+            if len(rows) >= cap:
+                break
+            if p.data.get("source") in ("hci-topic", "arxiv") and p.data.get("role") == "автор":
                 continue
             if only_moved and not p.data.get("possibly_moved"):
                 continue
@@ -1367,6 +1371,22 @@ def create_app(store: Store) -> FastAPI:
         if not path.is_file():
             return {}
         return json.loads(path.read_text(encoding="utf-8"))
+
+    @app.get("/api/arxiv/coverage")
+    def arxiv_coverage():
+        from hci_osint.export.snapshot import _read_merged
+
+        cached = getattr(app.state, "arxiv_coverage", None)
+        if cached is not None:
+            return cached
+        root = Path(__file__).resolve().parents[2] / "docs" / "data"
+        try:
+            listed = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            listed = {}
+        blob = _read_merged(root, (listed.get("files") or {}).get("arxiv_coverage"))
+        app.state.arxiv_coverage = json.loads(blob) if blob else {}
+        return app.state.arxiv_coverage
 
     @app.get("/api/journals")
     def journals():
