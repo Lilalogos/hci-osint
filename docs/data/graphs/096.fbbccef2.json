@@ -1,1 +1,0 @@
-{"layout":"fcose","total_labs":1,"scope":"core","projection":"web","ids":["lab:c0c3f351db79","org:1e3d46938999"],"types":["PART_OF"],"nodes":[["Lab","Centre of Research",{"c":"CM","lv":"Центр / институт / подразделение","o":"University of Ngaoundéré","x":5802,"y":-3267}],["Organization","University of Ngaoundéré",{"c":"CM","lc":1,"x":5866,"y":-3267}]],"edges":[[0,1,0,1.5]]}
