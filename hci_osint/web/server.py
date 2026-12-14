@@ -1368,6 +1368,22 @@ def create_app(store: Store) -> FastAPI:
             return {}
         return json.loads(path.read_text(encoding="utf-8"))
 
+    @app.get("/api/arxiv/coverage")
+    def arxiv_coverage():
+        from hci_osint.export.snapshot import _read_merged
+
+        cached = getattr(app.state, "arxiv_coverage", None)
+        if cached is not None:
+            return cached
+        root = Path(__file__).resolve().parents[2] / "docs" / "data"
+        try:
+            listed = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            listed = {}
+        blob = _read_merged(root, (listed.get("files") or {}).get("arxiv_coverage"))
+        app.state.arxiv_coverage = json.loads(blob) if blob else {}
+        return app.state.arxiv_coverage
+
     @app.get("/api/journals")
     def journals():
         path = Path(__file__).resolve().parents[2] / "docs" / "data" / "journals.json"

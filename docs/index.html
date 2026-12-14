@@ -12,10 +12,10 @@
     .boot{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(15,20,25,.94)}
     .boot.boot-done{opacity:0;visibility:hidden;pointer-events:none}
   </style>
-  <link rel="stylesheet" href="static/styles.css?v=hci27" />
-  <link rel="preload" href="data/manifest.json?t=2026-12-13T16:04:47Z" as="fetch" crossorigin>
+  <link rel="stylesheet" href="static/styles.css?v=hci31" />
+  <link rel="preload" href="data/manifest.json?t=2026-12-14T11:53:54Z" as="fetch" crossorigin>
   <link rel="preload" href="data/graphs/064.db928b36.json" as="fetch" crossorigin>
-  <meta name="hci-build" content="2026-12-13T16:04:47Z">
+  <meta name="hci-build" content="2026-12-14T11:53:54Z">
 </head>
 <body>
   <div id="boot" class="boot" role="status" aria-live="polite" aria-busy="true">
@@ -226,6 +226,10 @@
     <section id="tab-arxiv" class="tab">
       <div class="ax-body" id="arxivBody">
       <div class="toolbar">
+        <div class="feed-mode" id="arxivMode" role="group" aria-label="Вид arXiv">
+          <button type="button" class="feed-mode-btn active" data-ax-mode="papers" aria-pressed="true">Статьи</button>
+          <button type="button" class="feed-mode-btn" data-ax-mode="missing" aria-pressed="false" title="Лаборатории, центры, организации и люди из статей arXiv, которых нет в графе">Нет в графе</button>
+        </div>
         <input id="arxivQ" type="search" placeholder="название, перевод, автор, тема или слова из аннотации…" aria-label="Поиск по arXiv" />
         <input id="arxivTopicQ" type="search" placeholder="фильтр тем…" aria-label="Фильтр тем" />
         <span class="muted" id="arxivCount"></span>
@@ -233,6 +237,7 @@
       <p class="leaders-sub" id="arxivLead">Статьи рубрики cs.HC, объявленные на arXiv в 2026 году. Под названием — перевод на русский, ниже аннотация и её перевод.</p>
       <div class="ax-topics" id="arxivTopics"></div>
       <div class="ax-list" id="arxivList"><p class="muted">Загрузка статей…</p></div>
+      <div class="ax-list" id="arxivMissing" hidden></div>
       </div>
       <div class="ax-rail" id="arxivRail" title="Прокрутка статей"><div class="ax-thumb" id="arxivThumb"></div></div>
     </section>
@@ -426,7 +431,7 @@
   </div>
 
   <script defer src="static/graph-loader.js?v=hci1"></script>
-  <script defer src="static/pages-api.js?v=hci30"></script>
-  <script defer src="static/app.js?v=hci30"></script>
+  <script defer src="static/pages-api.js?v=hci31"></script>
+  <script defer src="static/app.js?v=hci31"></script>
 </body>
 </html>

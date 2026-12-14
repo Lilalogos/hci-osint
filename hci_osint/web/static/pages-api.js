@@ -904,6 +904,10 @@
       if (!ref) return jsonResponse({ detail: "not harvested" }, 404);
       return jsonResponse(await loadRef(ref));
     }
+    if (path === "/api/arxiv/coverage") {
+      try { return jsonResponse(await file("arxiv_coverage")); }
+      catch (_) { return jsonResponse({}); }
+    }
     if (path === "/api/arxiv/abstracts") {
       const page = q.get("page") || "1";
       if (!/^\d+$/.test(page)) return jsonResponse({}, 400);

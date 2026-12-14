@@ -438,6 +438,7 @@ def capture_state(data: Path) -> dict:
     take("topics", "sighci-topics.json")
     take("topic_library", "topic-library.json")
     take("arxiv", "arxiv-index.json")
+    take("arxiv_coverage")
 
     def take_dir(key: str, folder: str) -> None:
         found = {}
@@ -1131,6 +1132,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
     used = set(graph_names.values())
     graphs = {}
     graph_photos: dict[str, str] = {}
+    all_graph_nodes: list[dict] = []
 
     def write_graph(key: str, filename: str, lab_nodes: list) -> None:
         typed = [
@@ -1138,6 +1140,8 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
             for n in lab_nodes
         ]
         payload = _community_graph(store, typed, scope="core", projection="web")
+        if key == "all":
+            all_graph_nodes.extend(payload.get("nodes") or [])
         _apply_positions(payload, positions)
         packed = pack_graph(payload)
         rel = writer.write(f"graphs/{filename}", packed)
@@ -1208,6 +1212,22 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         files["journals"] = _write_capped(writer, "journals", _loads(blobs["journals"]))
     if blobs.get("arxiv"):
         files["arxiv"] = _write_capped(writer, "arxiv", _loads(blobs["arxiv"]))
+    coverage = None
+    from hci_osint.arxiv_people import build_coverage, load_cache
+
+    affiliations = load_cache()
+    if blobs.get("arxiv") and affiliations:
+        coverage = build_coverage(_loads(blobs["arxiv"]).get("papers") or [], affiliations, all_graph_nodes)
+        stats = coverage["stats"]
+        print(
+            "  arxiv coverage "
+            + " ".join(f"{name}={row['in_graph']}/{row['total']}" for name, row in stats.items()),
+            flush=True,
+        )
+    elif blobs.get("arxiv_coverage"):
+        coverage = _loads(blobs["arxiv_coverage"])
+    if coverage:
+        files["arxiv_coverage"] = _write_capped(writer, "arxiv-coverage", coverage)
     journal_works = {}
     for rank, blob in (state.get("dirs") or {}).get("journal_works", {}).items():
         journal_works[rank] = _write_capped(writer, f"journal-works/{rank}", _loads(blob))
