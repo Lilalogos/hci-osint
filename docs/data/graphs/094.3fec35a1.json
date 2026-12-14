@@ -1,0 +1,1 @@
+{"layout":"fcose","total_labs":1,"scope":"core","projection":"web","ids":["lab:bf70c8564751","org:c4afc3f1f857"],"types":["PART_OF"],"nodes":[["Lab","Faculty of Arts and Science",{"c":"AW","lv":"Центр / институт / подразделение","o":"University of Aruba","x":5,"y":-248}],["Organization","University of Aruba",{"c":"AW","lc":1,"x":30,"y":-271}]],"edges":[[0,1,0,1.5]]}

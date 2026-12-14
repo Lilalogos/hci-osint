@@ -1,0 +1,1 @@
+{"layout":"fcose","total_labs":0,"scope":"core","projection":"web","ids":["org:25302ac71a92","org:779d19f68649"],"types":["SIMILAR_NAME"],"nodes":[["Organization","University of Belgrade",{"c":"Сербия","lc":1,"x":-1288,"y":-471}],["Organization","Belgrade",{"c":"Сербия","ci":"Serbia","lc":1,"x":-1354,"y":-471}]],"edges":[[0,1,0,1.2,"похоже (100.0)"]]}

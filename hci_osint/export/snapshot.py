@@ -619,48 +619,128 @@ def _preview(lists: list[list[dict]], since: str, until: str) -> list[dict]:
 _GOLDEN = math.pi * (3 - math.sqrt(5))
 
 
+def _spiral_around(nid: str, anchor: str, placed: dict, children: Counter) -> None:
+    k = children[anchor]
+    children[anchor] += 1
+    radius = 46 + 20 * math.sqrt(k + 1)
+    ax, ay = placed[anchor]
+    placed[nid] = (ax + radius * math.cos(k * _GOLDEN), ay + radius * math.sin(k * _GOLDEN))
+
+
+def _layout_component(ids: set[str], adj: dict) -> dict:
+    """Lay one detached cluster as a small disk, in breadth-first order."""
+    hub = max(ids, key=lambda nid: (sum(1 for other in adj[nid] if other in ids), nid))
+    order: list[str] = []
+    seen: set[str] = set()
+    queue = [hub]
+    while queue:
+        cur = queue.pop(0)
+        if cur in seen or cur not in ids:
+            continue
+        seen.add(cur)
+        order.append(cur)
+        queue.extend(sorted(other for other in adj[cur] if other in ids and other not in seen))
+    order.extend(sorted(ids - seen))
+    local = {}
+    for i, nid in enumerate(order):
+        dist = 34 * math.sqrt(i)
+        local[nid] = (dist * math.cos(i * _GOLDEN), dist * math.sin(i * _GOLDEN))
+    return local
+
+
+def _sprinkle(layouts: list[dict], placed_pts: list[tuple[float, float]]) -> dict:
+    """Drop detached clusters into the dense part of the graph, with no shared shape.
+
+    A ring, a grid and a spiral all read as a figure drawn around the core.
+    Scattered through the core, the same nodes just make it a little denser.
+    """
+    if placed_pts:
+        xs = sorted(x for x, _ in placed_pts)
+        ys = sorted(y for _, y in placed_pts)
+        cx, cy = xs[len(xs) // 2], ys[len(ys) // 2]
+        reach = sorted(math.hypot(x - cx, y - cy) for x, y in placed_pts)
+        reach = reach[int(len(reach) * 0.72)] or 200.0
+    else:
+        cx = cy = 0.0
+        reach = 400.0
+    hubs: list[tuple[float, float]] = []
+    out: dict[str, tuple[float, float]] = {}
+    for i, local in enumerate(sorted(layouts, key=lambda item: -len(item))):
+        spot = None
+        for attempt in range(16):
+            seed = i * 16 + attempt
+            u = ((seed * 2246822519) + 3266489917) & 0xFFFFFFFF
+            w = ((seed * 3266489917) + 2246822519) & 0xFFFFFFFF
+            ang = (u / 0xFFFFFFFF) * 2 * math.pi
+            dist = reach * 0.9 * math.sqrt(w / 0xFFFFFFFF)
+            cand = (cx + dist * math.cos(ang), cy + dist * math.sin(ang))
+            if all(math.hypot(cand[0] - hx, cand[1] - hy) >= 42 for hx, hy in hubs):
+                spot = cand
+                break
+        hx, hy = spot or (cx, cy)
+        hubs.append((hx, hy))
+        lxs = [px for px, _ in local.values()]
+        lys = [py for _, py in local.values()]
+        ox = hx - (min(lxs) + max(lxs)) / 2
+        oy = hy - (min(lys) + max(lys)) / 2
+        for nid, (px, py) in local.items():
+            out[nid] = (px + ox, py + oy)
+    return out
+
+
 def _place_new(payload: dict, placed: dict, missing: list[str]) -> None:
-    """Spiral each new node around its placed neighbour; new clusters go on a ring outside, by country."""
+    """New nodes sit next to the neighbour they belong to.
+
+    A cluster with no neighbour is scattered through the dense part of the
+    graph, so the new nodes do not draw a figure of their own.
+    """
     adj: dict[str, list[str]] = defaultdict(list)
     for edge in payload.get("edges") or []:
         adj[edge["source"]].append(edge["target"])
         adj[edge["target"]].append(edge["source"])
-    country = {node["id"]: (node.get("data") or {}).get("country") or "" for node in payload.get("nodes") or []}
-    xs = sorted(x for x, _ in placed.values()) or [0.0]
-    ys = sorted(y for _, y in placed.values()) or [0.0]
-    cx, cy = xs[len(xs) // 2], ys[len(ys) // 2]
-    reach = max((math.hypot(x - cx, y - cy) for x, y in placed.values()), default=0.0) + 400
     children: Counter = Counter()
     waiting = set(missing)
-    # Countries with the most new nodes take the inner turns, so their own graph stays compact.
-    weight = Counter(country[nid] for nid in missing if country[nid])
-    seeds = 0
-    while waiting:
+    while True:
         frontier = sorted(nid for nid in waiting if any(other in placed for other in adj[nid]))
         if not frontier:
-            seed = min(waiting, key=lambda nid: (-weight[country[nid]], country[nid], -len(adj[nid]), nid))
-            radius = math.sqrt(reach * reach + seeds * 130 * 130)
-            placed[seed] = (cx + radius * math.cos(seeds * _GOLDEN), cy + radius * math.sin(seeds * _GOLDEN))
-            seeds += 1
-            waiting.discard(seed)
-            continue
+            break
         for nid in frontier:
             anchor = max((other for other in adj[nid] if other in placed), key=lambda other: (len(adj[other]), other))
-            k = children[anchor]
-            children[anchor] += 1
-            radius = 44 + 20 * math.sqrt(k + 1)
-            ax, ay = placed[anchor]
-            placed[nid] = (ax + radius * math.cos(k * _GOLDEN), ay + radius * math.sin(k * _GOLDEN))
+            _spiral_around(nid, anchor, placed, children)
             waiting.discard(nid)
+    if not waiting:
+        return
+    disks = []
+    seen: set[str] = set()
+    for nid in sorted(waiting):
+        if nid in seen:
+            continue
+        comp: set[str] = set()
+        stack = [nid]
+        while stack:
+            cur = stack.pop()
+            if cur in comp or cur not in waiting:
+                continue
+            comp.add(cur)
+            stack.extend(adj[cur])
+        seen.update(comp)
+        disks.append(_layout_component(comp, adj))
+    for nid, (x, y) in _sprinkle(disks, list(placed.values())).items():
+        placed[nid] = (x, y)
 
 
-def _apply_positions(payload: dict, positions: dict) -> None:
+def _apply_positions(payload: dict, positions: dict, redo: set[str] | None = None) -> None:
+    """Keep saved coordinates. Nodes in `redo` are laid out afresh for this graph."""
     nodes = payload.get("nodes") or []
-    placed = {node["id"]: positions[node["id"]] for node in nodes if node["id"] in positions}
+    redo = redo or set()
+    placed = {
+        node["id"]: positions[node["id"]]
+        for node in nodes
+        if node["id"] in positions and node["id"] not in redo
+    }
     missing = [node["id"] for node in nodes if node["id"] not in placed]
     if missing:
         _place_new(payload, placed, missing)
-        positions.update({nid: placed[nid] for nid in missing})
     for node in nodes:
         data = node.setdefault("data", {})
         x, y = placed[node["id"]]
@@ -1167,6 +1247,9 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         print(f"  display webp={len(display_paths)}", flush=True)
 
     print("graphs…", flush=True)
+    # Nodes added from arXiv have no hand-tuned place, and a coordinate saved for
+    # the whole-world graph would draw a ring around a single country.
+    fresh = {n["id"] for n in nodes if (n.get("data") or {}).get("source") == "arxiv"}
     used = set(graph_names.values())
     graphs = {}
     graph_photos: dict[str, str] = {}
@@ -1177,7 +1260,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
             for n in lab_nodes
         ]
         payload = _community_graph(store, typed, scope="core", projection="web")
-        _apply_positions(payload, positions)
+        _apply_positions(payload, positions, fresh)
         packed = pack_graph(payload)
         # The client draws a graph from one file, so the whole graph cannot be split like the lists.
         rel = writer.write(f"graphs/{filename}", packed, limit=8_000_000)
