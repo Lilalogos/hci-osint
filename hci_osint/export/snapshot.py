@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import shutil
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -615,19 +616,56 @@ def _preview(lists: list[list[dict]], since: str, until: str) -> list[dict]:
     return found
 
 
+_GOLDEN = math.pi * (3 - math.sqrt(5))
+
+
+def _place_new(payload: dict, placed: dict, missing: list[str]) -> None:
+    """Spiral each new node around its placed neighbour; new clusters go on a ring outside, by country."""
+    adj: dict[str, list[str]] = defaultdict(list)
+    for edge in payload.get("edges") or []:
+        adj[edge["source"]].append(edge["target"])
+        adj[edge["target"]].append(edge["source"])
+    country = {node["id"]: (node.get("data") or {}).get("country") or "" for node in payload.get("nodes") or []}
+    xs = sorted(x for x, _ in placed.values()) or [0.0]
+    ys = sorted(y for _, y in placed.values()) or [0.0]
+    cx, cy = xs[len(xs) // 2], ys[len(ys) // 2]
+    reach = max((math.hypot(x - cx, y - cy) for x, y in placed.values()), default=0.0) + 400
+    children: Counter = Counter()
+    waiting = set(missing)
+    # Countries with the most new nodes take the inner turns, so their own graph stays compact.
+    weight = Counter(country[nid] for nid in missing if country[nid])
+    seeds = 0
+    while waiting:
+        frontier = sorted(nid for nid in waiting if any(other in placed for other in adj[nid]))
+        if not frontier:
+            seed = min(waiting, key=lambda nid: (-weight[country[nid]], country[nid], -len(adj[nid]), nid))
+            radius = math.sqrt(reach * reach + seeds * 130 * 130)
+            placed[seed] = (cx + radius * math.cos(seeds * _GOLDEN), cy + radius * math.sin(seeds * _GOLDEN))
+            seeds += 1
+            waiting.discard(seed)
+            continue
+        for nid in frontier:
+            anchor = max((other for other in adj[nid] if other in placed), key=lambda other: (len(adj[other]), other))
+            k = children[anchor]
+            children[anchor] += 1
+            radius = 44 + 20 * math.sqrt(k + 1)
+            ax, ay = placed[anchor]
+            placed[nid] = (ax + radius * math.cos(k * _GOLDEN), ay + radius * math.sin(k * _GOLDEN))
+            waiting.discard(nid)
+
+
 def _apply_positions(payload: dict, positions: dict) -> None:
-    missing = []
-    for node in payload.get("nodes") or []:
+    nodes = payload.get("nodes") or []
+    placed = {node["id"]: positions[node["id"]] for node in nodes if node["id"] in positions}
+    missing = [node["id"] for node in nodes if node["id"] not in placed]
+    if missing:
+        _place_new(payload, placed, missing)
+        positions.update({nid: placed[nid] for nid in missing})
+    for node in nodes:
         data = node.setdefault("data", {})
-        xy = positions.get(node["id"])
-        if xy:
-            data["x"] = int(round(xy[0]))
-            data["y"] = int(round(xy[1]))
-        else:
-            missing.append(node)
-    for i, node in enumerate(missing):
-        node["data"]["x"] = (i % 48) * 70
-        node["data"]["y"] = 8000 + (i // 48) * 70
+        x, y = placed[node["id"]]
+        data["x"] = int(round(x))
+        data["y"] = int(round(y))
 
 
 def _neighbor(node_id: str, incident: list[dict], by_id: dict) -> dict:
@@ -985,7 +1023,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
         if node["type"] != "Individual":
             continue
         data_n = node.get("data") or {}
-        if data_n.get("source") == "hci-topic" and data_n.get("role") == "автор":
+        if data_n.get("source") in ("hci-topic", "arxiv") and data_n.get("role") == "автор":
             continue
         leaders.append(
             {
@@ -1111,7 +1149,7 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
                 },
             }
         )
-    files["map"] = writer.write("map.json", {"items": map_items, "missing": missing, "total": len(labs_only)})
+    files["map"] = _write_capped(writer, "map", {"items": map_items, "missing": missing, "total": len(labs_only)})
 
     print("photos…", flush=True)
     from hci_osint.export.photo_pack import compress_display_images, localize_remote_photos, write_photo_pack
@@ -1132,7 +1170,6 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
     used = set(graph_names.values())
     graphs = {}
     graph_photos: dict[str, str] = {}
-    all_graph_nodes: list[dict] = []
 
     def write_graph(key: str, filename: str, lab_nodes: list) -> None:
         typed = [
@@ -1140,11 +1177,10 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
             for n in lab_nodes
         ]
         payload = _community_graph(store, typed, scope="core", projection="web")
-        if key == "all":
-            all_graph_nodes.extend(payload.get("nodes") or [])
         _apply_positions(payload, positions)
         packed = pack_graph(payload)
-        rel = writer.write(f"graphs/{filename}", packed)
+        # The client draws a graph from one file, so the whole graph cannot be split like the lists.
+        rel = writer.write(f"graphs/{filename}", packed, limit=8_000_000)
         graphs[key] = rel
         node_ids = [item["id"] for item in payload.get("nodes") or [] if item.get("id")]
         tmp = data / "graph-photos" / "_build.json"
@@ -1217,7 +1253,9 @@ def write_pages_data(store, data: Path, state: dict | None = None) -> dict:
 
     affiliations = load_cache()
     if blobs.get("arxiv") and affiliations:
-        coverage = build_coverage(_loads(blobs["arxiv"]).get("papers") or [], affiliations, all_graph_nodes)
+        # Authors stay off the drawn web but open around their lab, so the whole store counts.
+        on_graph = [n for n in nodes if n["type"] in ("Individual", "Organization", "Lab")]
+        coverage = build_coverage(_loads(blobs["arxiv"]).get("papers") or [], affiliations, on_graph)
         stats = coverage["stats"]
         print(
             "  arxiv coverage "
