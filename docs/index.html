@@ -12,10 +12,10 @@
     .boot{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(15,20,25,.94)}
     .boot.boot-done{opacity:0;visibility:hidden;pointer-events:none}
   </style>
-  <link rel="stylesheet" href="static/styles.css?v=hci31" />
-  <link rel="preload" href="data/manifest.json?t=2026-12-14T12:42:48Z" as="fetch" crossorigin>
+  <link rel="stylesheet" href="static/styles.css?v=hci32" />
+  <link rel="preload" href="data/manifest.json?t=2026-12-14T15:26:43Z" as="fetch" crossorigin>
   <link rel="preload" href="data/graphs/064.fda019ba.json" as="fetch" crossorigin>
-  <meta name="hci-build" content="2026-12-14T12:42:48Z">
+  <meta name="hci-build" content="2026-12-14T15:26:43Z">
 </head>
 <body>
   <div id="boot" class="boot" role="status" aria-live="polite" aria-busy="true">
@@ -42,7 +42,11 @@
       <button data-tab="summary">Сводка</button>
     </nav>
     <div class="header-actions">
-      <a class="btn ghost" href="static/network/index.html" title="Force-граф лабораторий HCI (demo)">Network</a>
+      <nav class="credits" aria-label="Проект">
+        <a href="https://lilalogos.github.io/garden1/" target="_blank" rel="noopener noreferrer">Цифровой геноцид</a>
+        <a href="https://t.me/gulagdigital" target="_blank" rel="noopener noreferrer">t.me/gulagdigital</a>
+        <a href="https://t.me/lilalogos" target="_blank" rel="noopener noreferrer" class="credits-author" title="Автор">@lilalogos</a>
+      </nav>
       <span class="data-stamp" id="dataStamp" title="Время последнего обновления данных"></span>
       <button type="button" class="btn ghost" id="refreshBtn" title="Обновить ленту и статусы сайтов">Обновить</button>
       <div class="status" id="jobStatus"></div>
