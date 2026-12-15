@@ -149,7 +149,7 @@
     var showTimer = null;
     watchers.push(function (count) {
       if (count > 0) {
-        text.textContent = "Загружаем изображения… " + count;
+        text.textContent = hciTr("Загружаем изображения… ") + count;
         if (pill.hidden && !showTimer) {
           showTimer = setTimeout(function () {
             showTimer = null;

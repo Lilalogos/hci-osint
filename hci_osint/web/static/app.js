@@ -17,116 +17,116 @@ const COLORS = {
 };
 
 const TYPE_LABELS = {
-  Lab: "Лаборатория",
-  Organization: "Организация",
-  Individual: "Человек",
-  Website: "Сайт",
-  Domain: "Домен",
-  Location: "Локация",
-  Document: "Документ",
+  Lab: hciTr("Лаборатория"),
+  Organization: hciTr("Организация"),
+  Individual: hciTr("Человек"),
+  Website: hciTr("Сайт"),
+  Domain: hciTr("Домен"),
+  Location: hciTr("Локация"),
+  Document: hciTr("Документ"),
   Email: "Email",
-  Phone: "Телефон",
-  SocialAccount: "Соцсеть",
+  Phone: hciTr("Телефон"),
+  SocialAccount: hciTr("Соцсеть"),
   Username: "Username",
 };
 
 /** Hover help for node fields, findings, enrichers (shared with OSINT glossary). */
 const NODE_TYPE_HELP = {
-  Lab: "Лаборатория / группа / центр HCI из каталога Excel.",
-  Organization: "Вуз, институт или организация, к которой относится лаборатория.",
-  Individual: "Человек (обычно руководитель / PI), связанный с лабораторией ребром LEADS.",
-  Website: "Веб-страница лаборатории.",
-  Domain: "Домен сайта (например uni.edu) — для WHOIS и OSINT.",
-  Email: "Адрес почты, найденный на сайте или через OSINT.",
-  Phone: "Телефон, найденный на сайте лаборатории.",
-  SocialAccount: "Профиль в соцсети, привязанный к username / человеку.",
-  Username: "Ник для проверки в соцсетях и утечках.",
-  Location: "Город или страна как узел географии.",
-  Document: "Публикация или документ в графе.",
+  Lab: hciTr("Лаборатория / группа / центр HCI из каталога Excel."),
+  Organization: hciTr("Вуз, институт или организация, к которой относится лаборатория."),
+  Individual: hciTr("Человек (обычно руководитель / PI), связанный с лабораторией ребром LEADS."),
+  Website: hciTr("Веб-страница лаборатории."),
+  Domain: hciTr("Домен сайта (например uni.edu) — для WHOIS и OSINT."),
+  Email: hciTr("Адрес почты, найденный на сайте или через OSINT."),
+  Phone: hciTr("Телефон, найденный на сайте лаборатории."),
+  SocialAccount: hciTr("Профиль в соцсети, привязанный к username / человеку."),
+  Username: hciTr("Ник для проверки в соцсетях и утечках."),
+  Location: hciTr("Город или страна как узел географии."),
+  Document: hciTr("Публикация или документ в графе."),
 };
 
 const FIELD_HELP = {
-  тема: "HCI-тема лаборатории (primary_tag) из словаря тем + OpenAlex. Доп. теги через «·».",
-  organization: "Название вуза / организации из исходного каталога.",
-  country: "Страна лаборатории (как в Excel).",
-  city: "Город лаборатории.",
-  level: "Уровень: лаборатория/группа или центр/институт.",
-  topic: "Свободное описание тематики из Excel (сырой текст, не тег).",
-  website: "URL сайта лаборатории из каталога.",
-  site_status: "Результат проверки сайта: жив / мёртв / редирект / ошибка / смена домена.",
-  final_url: "Куда реально ведёт сайт после редиректов.",
-  openalex_id: "ID автора в OpenAlex — академический профиль учёного.",
-  orcid: "ORCID исследователя, если найден через OpenAlex.",
-  works_count: "Число работ, связанных с этим узлом в нашей БД / OpenAlex.",
-  last_affiliation: "Последняя аффилиация человека по данным OpenAlex.",
-  name_ru: "Имя по-русски из каталога лауреатов SIGCHI.",
-  sighci_awards: "Награды SIGCHI: тип и год.",
-  sighci_cluster: "Тема лауреата в ландшафте SIGCHI.",
-  sighci_note: "Пометка из каталога SIGCHI.",
-  cited_by: "Число цитирований в каталоге SIGCHI (Google Scholar).",
-  possibly_moved: "true, если аффилиация OpenAlex не совпадает с вузом лаборатории (возможный переезд).",
-  pub_count_12m: "Сколько публикаций лаборатории за последние 12 месяцев попало в ленту.",
-  content_match: "Насколько контент финального URL похож на ожидания (проверка сайта).",
-  tags: "Список HCI-тегов лаборатории (до 3).",
-  primary_tag: "Главная HCI-тема лаборатории.",
-  tag_confidence: "Уверенность tagger’а по каждому тегу (0–1).",
+  тема: hciTr("HCI-тема лаборатории (primary_tag) из словаря тем + OpenAlex. Доп. теги через «·»."),
+  organization: hciTr("Название вуза / организации из исходного каталога."),
+  country: hciTr("Страна лаборатории (как в Excel)."),
+  city: hciTr("Город лаборатории."),
+  level: hciTr("Уровень: лаборатория/группа или центр/институт."),
+  topic: hciTr("Свободное описание тематики из Excel (сырой текст, не тег)."),
+  website: hciTr("URL сайта лаборатории из каталога."),
+  site_status: hciTr("Результат проверки сайта: жив / мёртв / редирект / ошибка / смена домена."),
+  final_url: hciTr("Куда реально ведёт сайт после редиректов."),
+  openalex_id: hciTr("ID автора в OpenAlex — академический профиль учёного."),
+  orcid: hciTr("ORCID исследователя, если найден через OpenAlex."),
+  works_count: hciTr("Число работ, связанных с этим узлом в нашей БД / OpenAlex."),
+  last_affiliation: hciTr("Последняя аффилиация человека по данным OpenAlex."),
+  name_ru: hciTr("Имя по-русски из каталога лауреатов SIGCHI."),
+  sighci_awards: hciTr("Награды SIGCHI: тип и год."),
+  sighci_cluster: hciTr("Тема лауреата в ландшафте SIGCHI."),
+  sighci_note: hciTr("Пометка из каталога SIGCHI."),
+  cited_by: hciTr("Число цитирований в каталоге SIGCHI (Google Scholar)."),
+  possibly_moved: hciTr("true, если аффилиация OpenAlex не совпадает с вузом лаборатории (возможный переезд)."),
+  pub_count_12m: hciTr("Сколько публикаций лаборатории за последние 12 месяцев попало в ленту."),
+  content_match: hciTr("Насколько контент финального URL похож на ожидания (проверка сайта)."),
+  tags: hciTr("Список HCI-тегов лаборатории (до 3)."),
+  primary_tag: hciTr("Главная HCI-тема лаборатории."),
+  tag_confidence: hciTr("Уверенность tagger’а по каждому тегу (0–1)."),
 };
 
 const FINDING_HELP = {
   openalex_match:
-    "Сопоставление человека с автором OpenAlex. Ссылка = успех; not_found = в этом прогоне не нашли (старые записи могут остаться).",
+    hciTr("Сопоставление человека с автором OpenAlex. Ссылка = успех; not_found = в этом прогоне не нашли (старые записи могут остаться)."),
   affiliation_drift:
-    "Аффилиация в OpenAlex расходится с организацией лаборатории — возможный переезд.",
+    hciTr("Аффилиация в OpenAlex расходится с организацией лаборатории — возможный переезд."),
   social_account:
-    "Найденный профиль в соцсети по username. Уверенность часто ~60%: эвристика, проверяйте вручную.",
-  social_link: "Ссылка на соцсеть, вытащенная с HTML сайта лаборатории.",
-  email: "Email, извлечённый со страниц сайта лаборатории.",
-  phone: "Телефон, извлечённый со страниц сайта.",
-  gravatar: "Найден аватар/профиль Gravatar по хешу email.",
-  whois: "WHOIS-данные домена (регистратор, даты, контакты registrant).",
-  whois_error: "WHOIS не удалось получить (сеть, rate-limit, приватность).",
+    hciTr("Найденный профиль в соцсети по username. Уверенность часто ~60%: эвристика, проверяйте вручную."),
+  social_link: hciTr("Ссылка на соцсеть, вытащенная с HTML сайта лаборатории."),
+  email: hciTr("Email, извлечённый со страниц сайта лаборатории."),
+  phone: hciTr("Телефон, извлечённый со страниц сайта."),
+  gravatar: hciTr("Найден аватар/профиль Gravatar по хешу email."),
+  whois: hciTr("WHOIS-данные домена (регистратор, даты, контакты registrant)."),
+  whois_error: hciTr("WHOIS не удалось получить (сеть, rate-limit, приватность)."),
   hudsonrock_hit:
-    "Совпадение в Hudson Rock (stealer-логи): email/username/домен светился в инфе. Красный hit в таблице OSINT.",
-  hudsonrock_clean: "В Hudson Rock совпадений нет — «чисто» для этого идентификатора.",
+    hciTr("Совпадение в Hudson Rock (stealer-логи): email/username/домен светился в инфе. Красный hit в таблице OSINT."),
+  hudsonrock_clean: hciTr("В Hudson Rock совпадений нет — «чисто» для этого идентификатора."),
   breach_hit:
-    "Email/username найден в утечках (HIBP и/или Dehashed). Красный hit — сигнал риска, не приговор.",
-  breach_clean: "В HIBP/Dehashed совпадений нет (нужны API-ключи).",
+    hciTr("Email/username найден в утечках (HIBP и/или Dehashed). Красный hit — сигнал риска, не приговор."),
+  breach_clean: hciTr("В HIBP/Dehashed совпадений нет (нужны API-ключи)."),
   shared_leader:
-    "Один человек указан руководителем нескольких лабораторий (возможные дубли или сеть групп).",
-  fuzzy_name: "Похожие названия лабораторий — кандидат в дубликаты.",
-  coauthor: "Связь соавторства по публикациям OpenAlex.",
-  site_status: "Зафиксирован статус проверки сайта.",
-  pubs_fetched: "Сколько публикаций скачано энричером.",
-  lab_tags: "Лаборатории проставлены HCI-теги (словарь тем + OpenAlex).",
+    hciTr("Один человек указан руководителем нескольких лабораторий (возможные дубли или сеть групп)."),
+  fuzzy_name: hciTr("Похожие названия лабораторий — кандидат в дубликаты."),
+  coauthor: hciTr("Связь соавторства по публикациям OpenAlex."),
+  site_status: hciTr("Зафиксирован статус проверки сайта."),
+  pubs_fetched: hciTr("Сколько публикаций скачано энричером."),
+  lab_tags: hciTr("Лаборатории проставлены HCI-теги (словарь тем + OpenAlex)."),
 };
 
 const ENRICHER_HELP = {
-  openalex: "Ищет человека в OpenAlex по имени и аффилиации.",
-  coauthors: "Строит рёбра COAUTHOR между людьми/лабами по совместным работам.",
-  pubs_openalex: "Тянет публикации лаборатории/автора из OpenAlex.",
-  osint_socials: "Пробует username в соцсетях (и опционально Maigret/Sherlock).",
-  osint_contacts: "Парсит email/телефон/соцссылки с HTML сайтов лаб.",
-  osint_whois: "WHOIS по доменам.",
-  osint_hudsonrock: "Проверка email/username/домена в stealer-логах Hudson Rock.",
-  osint_breaches: "Проверка утечек через HIBP / Dehashed (нужны ключи).",
-  osint_gravatar: "Ищет Gravatar по email.",
-  links: "Проверяет, жив ли сайт лаборатории.",
-  dupes: "Ищет дубли и общих руководителей.",
-  topics: "Размечает лаборатории HCI-темами и рёбрами SAME_TOPIC.",
+  openalex: hciTr("Ищет человека в OpenAlex по имени и аффилиации."),
+  coauthors: hciTr("Строит рёбра COAUTHOR между людьми/лабами по совместным работам."),
+  pubs_openalex: hciTr("Тянет публикации лаборатории/автора из OpenAlex."),
+  osint_socials: hciTr("Пробует username в соцсетях (и опционально Maigret/Sherlock)."),
+  osint_contacts: hciTr("Парсит email/телефон/соцссылки с HTML сайтов лаб."),
+  osint_whois: hciTr("WHOIS по доменам."),
+  osint_hudsonrock: hciTr("Проверка email/username/домена в stealer-логах Hudson Rock."),
+  osint_breaches: hciTr("Проверка утечек через HIBP / Dehashed (нужны ключи)."),
+  osint_gravatar: hciTr("Ищет Gravatar по email."),
+  links: hciTr("Проверяет, жив ли сайт лаборатории."),
+  dupes: hciTr("Ищет дубли и общих руководителей."),
+  topics: hciTr("Размечает лаборатории HCI-темами и рёбрами SAME_TOPIC."),
 };
 
 const OSINT_COLUMN_HELP = {
-  Узел: "ID узла графа, к которому относится находка. Клик открывает карточку.",
-  Энричер: "Модуль, который сделал находку (osint_*, openalex, dupes…).",
-  Тип: "Вид находки. Красный badge = hit (утечка/stealer); зелёный = clean; без цвета = обычный факт.",
-  Значение: "Что именно нашли: URL, email, краткое описание hit’а.",
-  "Увер.": "Уверенность энричера 0–100%. Для соцсетей часто эвристика (~60%).",
+  Узел: hciTr("ID узла графа, к которому относится находка. Клик открывает карточку."),
+  Энричер: hciTr("Модуль, который сделал находку (osint_*, openalex, dupes…)."),
+  Тип: hciTr("Вид находки. Красный badge = hit (утечка/stealer); зелёный = clean; без цвета = обычный факт."),
+  Значение: hciTr("Что именно нашли: URL, email, краткое описание hit’а."),
+  "Увер.": hciTr("Уверенность энричера 0–100%. Для соцсетей часто эвристика (~60%)."),
 };
 
 function helpTip(text) {
   if (!text) return "";
   const tip = escapeHtml(text);
-  return `<button type="button" class="help-hint" data-tip="${tip}" aria-label="Справка" tabindex="0" onclick="event.preventDefault()">?</button>`;
+  return `<button type="button" class="help-hint" data-tip="${tip}" aria-label="${hciTr("Справка")}" tabindex="0" onclick="event.preventDefault()">?</button>`;
 }
 
 function helpLabel(key, label) {
@@ -152,6 +152,16 @@ const COMMUNITY_EDGE_TYPES = new Set([
 /** HCI topic taxonomy (filled from /api/topics). */
 let TOPIC_COLORS = {};
 let TOPIC_LABELS = {};
+
+function shownName(item) {
+  if (window.hciLang === "en" && item && item.name_en) return item.name_en;
+  return (item && item.name) || "";
+}
+
+function shownTopic(tag) {
+  if (typeof topicName === "function") return topicName(tag, TOPIC_LABELS[tag]);
+  return TOPIC_LABELS[tag] || tag || "";
+}
 let TOPIC_TAGS = [];
 /** Master themes layer: OFF by default. */
 let topicsEnabled = false;
@@ -162,84 +172,84 @@ let graphViewMode = "web";
 
 const EDGE_INFO = {
   PART_OF: {
-    title: "Входит в организацию",
-    desc: "Лаборатория или подразделение относится к вузу / институту / организации.",
+    title: hciTr("Входит в организацию"),
+    desc: hciTr("Лаборатория или подразделение относится к вузу / институту / организации."),
   },
   LEADS: {
-    title: "Руководит",
-    desc: "Человек указан как руководитель (директор, head, PI) этой лаборатории.",
+    title: hciTr("Руководит"),
+    desc: hciTr("Человек указан как руководитель (директор, head, PI) этой лаборатории."),
   },
   HAS_WEBSITE: {
-    title: "Есть сайт",
-    desc: "У лаборатории есть веб-страница; стрелка ведёт к узлу сайта.",
+    title: hciTr("Есть сайт"),
+    desc: hciTr("У лаборатории есть веб-страница; стрелка ведёт к узлу сайта."),
   },
   ON_DOMAIN: {
-    title: "На домене",
-    desc: "Сайт размещён на этом домене (например, uni.edu).",
+    title: hciTr("На домене"),
+    desc: hciTr("Сайт размещён на этом домене (например, uni.edu)."),
   },
   LOCATED_IN: {
-    title: "Расположена в",
-    desc: "Связь с городом или страной (география лаборатории).",
+    title: hciTr("Расположена в"),
+    desc: hciTr("Связь с городом или страной (география лаборатории)."),
   },
   IN_CITY: {
-    title: "В городе",
-    desc: "Лаборатория или организация находится в указанном городе.",
+    title: hciTr("В городе"),
+    desc: hciTr("Лаборатория или организация находится в указанном городе."),
   },
   IN_COUNTRY: {
-    title: "В стране",
-    desc: "Лаборатория или организация относится к указанной стране.",
+    title: hciTr("В стране"),
+    desc: hciTr("Лаборатория или организация относится к указанной стране."),
   },
   COAUTHOR: {
-    title: "Соавторы",
-    desc: "Два руководителя / лаборатории вместе фигурируют в недавних публикациях (OpenAlex).",
+    title: hciTr("Соавторы"),
+    desc: hciTr("Два руководителя / лаборатории вместе фигурируют в недавних публикациях (OpenAlex)."),
   },
   POSSIBLE_DUPLICATE: {
-    title: "Возможный дубликат",
-    desc: "Похожие названия лабораторий или общие руководители — стоит проверить вручную.",
+    title: hciTr("Возможный дубликат"),
+    desc: hciTr("Похожие названия лабораторий или общие руководители — стоит проверить вручную."),
   },
   SAME_CITY: {
-    title: "Один город",
-    desc: "Организации связаны через лаборатории в одном городе — географический кластер.",
+    title: hciTr("Один город"),
+    desc: hciTr("Организации связаны через лаборатории в одном городе — географический кластер."),
   },
   SAME_DOMAIN: {
-    title: "Общий домен",
-    desc: "Лаборатории организаций сидят на одном веб-домене.",
+    title: hciTr("Общий домен"),
+    desc: hciTr("Лаборатории организаций сидят на одном веб-домене."),
   },
   SHARED_LEADER: {
-    title: "Общий руководитель",
-    desc: "Один человек руководит лабораториями в разных организациях.",
+    title: hciTr("Общий руководитель"),
+    desc: hciTr("Один человек руководит лабораториями в разных организациях."),
   },
   SIMILAR_NAME: {
-    title: "Похожие названия",
-    desc: "Названия организаций похожи (возможные дубликаты или родственные структуры).",
+    title: hciTr("Похожие названия"),
+    desc: hciTr("Названия организаций похожи (возможные дубликаты или родственные структуры)."),
   },
   SAME_TOPIC: {
-    title: "Общая тема",
-    desc: "Лаборатории пересекаются по HCI-тегам (словарь тем + OpenAlex concepts).",
+    title: hciTr("Общая тема"),
+    desc: hciTr("Лаборатории пересекаются по HCI-тегам (словарь тем + OpenAlex concepts)."),
   },
   AUTHORED: {
-    title: "Авторство",
-    desc: "Связь человека с публикацией / работой.",
+    title: hciTr("Авторство"),
+    desc: hciTr("Связь человека с публикацией / работой."),
   },
   HAS_EMAIL: {
     title: "Email",
-    desc: "Найденный адрес электронной почты, связанный с узлом.",
+    desc: hciTr("Найденный адрес электронной почты, связанный с узлом."),
   },
   HAS_PHONE: {
-    title: "Телефон",
-    desc: "Найденный телефонный номер, связанный с узлом.",
+    title: hciTr("Телефон"),
+    desc: hciTr("Найденный телефонный номер, связанный с узлом."),
   },
   HAS_SOCIAL: {
-    title: "Соцсеть",
-    desc: "Аккаунт в социальной сети или на профессиональной платформе.",
+    title: hciTr("Соцсеть"),
+    desc: hciTr("Аккаунт в социальной сети или на профессиональной платформе."),
   },
   HAS_USERNAME: {
     title: "Username",
-    desc: "Обнаруженный ник / username, связанный с узлом.",
+    desc: hciTr("Обнаруженный ник / username, связанный с узлом."),
   },
   BREACHED: {
-    title: "Утечка / breach",
-    desc: "Связь с находкой об утечке данных (OSINT).",
+    title: hciTr("Утечка / breach"),
+    desc: hciTr("Связь с находкой об утечке данных (OSINT)."),
   },
 };
 
@@ -611,7 +621,7 @@ function buildLegend() {
   if (topicsEnabled && TOPIC_TAGS.length) {
     const sep = document.createElement("div");
     sep.className = "legend-hint";
-    sep.textContent = "Темы — клик: только эта тема:";
+    sep.textContent = hciTr("Темы — клик: только эта тема:");
     body.appendChild(sep);
     const activeTopic = ($("#topicSelect")?.value || "").trim();
     const present = new Set();
@@ -632,11 +642,11 @@ function buildLegend() {
       btn.dataset.topic = tag;
       btn.title =
         activeTopic === tag
-          ? "Сбросить фильтр темы"
-          : `Оставить только «${TOPIC_LABELS[tag] || tag}»`;
+          ? hciTr("Сбросить фильтр темы")
+          : `${hciTr("Оставить только «")}${shownTopic(tag)}»`;
       btn.innerHTML = `<span class="legend-dot" style="background:${
         TOPIC_COLORS[tag] || "#94a3b8"
-      }"></span><span>${TOPIC_LABELS[tag] || tag}</span>`;
+      }"></span><span>${shownTopic(tag)}</span>`;
       btn.onclick = () => selectTopicFromLegend(tag);
       body.appendChild(btn);
     });
@@ -644,8 +654,8 @@ function buildLegend() {
   const hint = document.createElement("div");
   hint.className = "legend-hint";
   hint.textContent = topicsEnabled
-    ? "Клик по теме в легенде фильтрует граф. Повторный клик — сброс."
-    : "Круг = лаб / человек · квадрат = организация. Включите «Темы» для раскраски.";
+    ? hciTr("Клик по теме в легенде фильтрует граф. Повторный клик — сброс.")
+    : hciTr("Круг = лаб / человек · квадрат = организация. Включите «Темы» для раскраски.");
   body.appendChild(hint);
   const toggle = $("#legendToggle");
   if (toggle) {
@@ -757,7 +767,7 @@ function selectTopicFromLegend(tag) {
   if (cy && cy.nodes(":visible").length) applyLayout();
   const st = $("#jobStatus");
   if (st && next) {
-    st.textContent = `тема: ${TOPIC_LABELS[next] || next}`;
+    st.textContent = `${hciTr("тема:")} ${shownTopic(next)}`;
   }
 }
 
@@ -767,7 +777,7 @@ function setTopicsEnabled(on) {
   const state = $("#topicsToggleState");
   const controls = $("#topicControls");
   if (btn) btn.setAttribute("aria-checked", String(topicsEnabled));
-  if (state) state.textContent = topicsEnabled ? "вкл" : "выкл";
+  if (state) state.textContent = topicsEnabled ? hciTr("вкл") : hciTr("выкл");
   if (controls) controls.hidden = !topicsEnabled;
   if (!topicsEnabled && $("#topicSelect")) {
     $("#topicSelect").value = "";
@@ -787,8 +797,8 @@ function showEdge(edge) {
   if (!panel) return;
   const type = edge.data("type") || "";
   const info = EDGE_INFO[type] || {
-    title: type || "Связь",
-    desc: "Тип связи в графе OSINT.",
+    title: type || hciTr("Связь"),
+    desc: hciTr("Тип связи в графе OSINT."),
   };
   const src = edge.source();
   const tgt = edge.target();
@@ -805,10 +815,10 @@ function showEdge(edge) {
   const props = $("#edgeProps");
   props.innerHTML = "";
   const rows = [
-    ["От", `${TYPE_LABELS[src.data("type")] || src.data("type") || ""} · ${srcLabel}`],
-    ["К", `${TYPE_LABELS[tgt.data("type")] || tgt.data("type") || ""} · ${tgtLabel}`],
+    [hciTr("От"), `${TYPE_LABELS[src.data("type")] || src.data("type") || ""} · ${srcLabel}`],
+    [hciTr("К"), `${TYPE_LABELS[tgt.data("type")] || tgt.data("type") || ""} · ${tgtLabel}`],
   ];
-  if (rawLabel) rows.push(["Подпись", rawLabel]);
+  if (rawLabel) rows.push([hciTr("Подпись"), rawLabel]);
   for (const [k, v] of rows) {
     const row = document.createElement("div");
     row.innerHTML = `<b>${k}</b><span></span>`;
@@ -818,8 +828,8 @@ function showEdge(edge) {
 
   const srcBtn = $("#edgeSrcBtn");
   const tgtBtn = $("#edgeTgtBtn");
-  srcBtn.textContent = (TYPE_LABELS[src.data("type")] || "Источник").slice(0, 18);
-  tgtBtn.textContent = (TYPE_LABELS[tgt.data("type")] || "Цель").slice(0, 18);
+  srcBtn.textContent = (TYPE_LABELS[src.data("type")] || hciTr("Источник")).slice(0, 18);
+  tgtBtn.textContent = (TYPE_LABELS[tgt.data("type")] || hciTr("Цель")).slice(0, 18);
   srcBtn.onclick = () => {
     if (hiddenTypes.has(src.data("type"))) {
       // временно показать тип, чтобы открыть узел
@@ -1150,7 +1160,7 @@ async function loadGraph() {
   if (country) params.set("country", country);
   if (level) params.set("level", level);
   const st = $("#jobStatus");
-  if (st) st.textContent = "Загрузка графа…";
+  if (st) st.textContent = hciTr("Загрузка графа…");
   try {
     await ensureCytoscape();
     if (!cy) initCy();
@@ -1174,13 +1184,13 @@ async function loadGraph() {
     requestAnimationFrame(() => finishBoot());
     if (graphViewMode === "list") loadLabsList();
     if (st) {
-      st.textContent = `паутина · орг: ${orgCount} · лаб: ${labCount} · люди: ${peopleCount} · рёбер: ${(data.edges || []).length} · темы: ${byType.SAME_TOPIC || 0} · город-мостов: ${byType.SAME_CITY || 0}`;
+      st.textContent = `${hciTr("паутина")} · ${hciTr("орг:")} ${orgCount} · ${hciTr("лаб:")} ${labCount} · ${hciTr("люди:")} ${peopleCount} · ${hciTr("рёбер:")} ${(data.edges || []).length} · ${hciTr("темы:")} ${byType.SAME_TOPIC || 0} · ${hciTr("город-мостов:")} ${byType.SAME_CITY || 0}`;
     }
     applyTopicColors();
     schedulePhotos();
     refreshGraphPhotos();
   } catch (err) {
-    if (st) st.textContent = "Не удалось загрузить граф";
+    if (st) st.textContent = hciTr("Не удалось загрузить граф");
     console.warn("loadGraph", err);
     finishBoot();
   }
@@ -1200,7 +1210,7 @@ async function loadLabsList() {
   if (!labsListLoading || labsListKey !== key) {
     labsListKey = key;
     const countEl = $("#listCount");
-    if (countEl) countEl.textContent = "загрузка…";
+    if (countEl) countEl.textContent = hciTr("загрузка…");
     labsListLoading = fetch(
       `/api/labs?${new URLSearchParams({
         limit: "10000",
@@ -1258,18 +1268,18 @@ function renderLabsList(items) {
   paintRows(tb, rows, (n) => {
     const tr = document.createElement("tr");
     const site = n.data?.website
-      ? `<a href="${escapeHtml(n.data.website)}" target="_blank" rel="noopener">сайт</a>`
+      ? `<a href="${escapeHtml(n.data.website)}" target="_blank" rel="noopener">${hciTr("сайт")}</a>`
       : "";
     const status = n.data?.site_status
-      ? ` <span class="badge">${escapeHtml(n.data.site_status)}</span>`
+      ? ` <span class="badge">${escapeHtml(hciTr(n.data.site_status))}</span>`
       : "";
     const face = faceHtml(n.label, n.data?.photo || photoById[n.id] || "", "lab");
     tr.innerHTML = `
       <td><span class="who">${face}<a href="#" data-id="${n.id}">${escapeHtml(n.label)}</a>${status}</span></td>
       <td>${escapeHtml(n.data?.organization || "")}</td>
-      <td>${escapeHtml(n.data?.country || "")}</td>
+      <td>${escapeHtml(countryName(n.data?.country || ""))}</td>
       <td>${escapeHtml(n.data?.city || "")}</td>
-      <td>${escapeHtml(n.data?.level || "")}</td>
+      <td>${escapeHtml(hciTr(n.data?.level || ""))}</td>
       <td>${site}</td>`;
     tr.querySelector("a[data-id]").onclick = (e) => {
       e.preventDefault();
@@ -1277,7 +1287,7 @@ function renderLabsList(items) {
     };
     return tr;
   });
-  if (countEl) countEl.textContent = `показано ${rows.length} из ${(items || []).length}`;
+  if (countEl) countEl.textContent = `${hciTr("показано")} ${rows.length} ${hciTr("из")} ${(items || []).length}`;
 }
 
 function paintHtml(host, htmlRows, chunk) {
@@ -1375,8 +1385,8 @@ function fillNodeExtras(n) {
     (n.findings || []).slice(0, 30).forEach((f) => {
       const d = document.createElement("div");
       d.className = "item clickable";
-      d.title = "Открыть детали находки";
-      const kindTip = FINDING_HELP[f.kind] || "Тип находки энричера.";
+      d.title = hciTr("Открыть детали находки");
+      const kindTip = FINDING_HELP[f.kind] || hciTr("Тип находки энричера.");
       d.innerHTML = `<strong>${escapeHtml(f.kind)}</strong>${helpTip(kindTip)} — ${escapeHtml(
         f.value
       )}<small>${escapeHtml(f.enricher)} · ${Math.round((f.confidence || 0) * 100)}%</small>`;
@@ -1387,7 +1397,7 @@ function fillNodeExtras(n) {
       findings.appendChild(d);
     });
     if (!(n.findings || []).length) {
-      findings.innerHTML = `<div class="muted" style="font-size:0.8rem">Находок пока нет.</div>`;
+      findings.innerHTML = `<div class="muted" style="font-size:0.8rem">${hciTr("Находок пока нет.")}</div>`;
     }
   }
   const pubs = $("#nodePubs");
@@ -1405,9 +1415,9 @@ function fillNodeExtras(n) {
     pubs.appendChild(d);
   });
   if (!(n.publications || []).length) {
-    pubs.innerHTML = `<div class="muted" style="font-size:0.8rem">Нет публикаций в превью. ${
+    pubs.innerHTML = `<div class="muted" style="font-size:0.8rem">${hciTr("Нет публикаций в превью.")} ${
       n.type === "Lab" || n.type === "Individual"
-        ? "Попробуйте «Все за 5 лет» или энричер публикаций."
+        ? hciTr("Попробуйте «Все за 5 лет» или энричер публикаций.")
         : ""
     }</div>`;
   }
@@ -1416,7 +1426,7 @@ function fillNodeExtras(n) {
 function fillNodePanel(n) {
   if (!n || !n.id) return;
   $("#nodeTitle").textContent = n.label || n.id;
-  const typeHelp = NODE_TYPE_HELP[n.type] || "Тип узла в графе OSINT.";
+  const typeHelp = NODE_TYPE_HELP[n.type] || hciTr("Тип узла в графе OSINT.");
   $("#nodeType").innerHTML = `${escapeHtml(n.type || "")}${helpTip(typeHelp)}`;
   const props = $("#nodeProps");
   if (!props) return;
@@ -1430,13 +1440,13 @@ function fillNodePanel(n) {
   if (holder.firstElementChild) props.before(holder.firstElementChild);
   if (n.data?.primary_tag) {
     const row = document.createElement("div");
-    const label = TOPIC_LABELS[n.data.primary_tag] || n.data.primary_tag;
+    const label = shownTopic(n.data.primary_tag);
     const color = TOPIC_COLORS[n.data.primary_tag] || "#94a3b8";
     const extras = (n.data.tags || [])
       .filter((t) => t !== n.data.primary_tag)
-      .map((t) => TOPIC_LABELS[t] || t)
+      .map((t) => shownTopic(t))
       .join(", ");
-    row.innerHTML = `<b>${helpLabel("тема", "тема")}</b><span><button type="button" class="topic-link" data-topic="tag:${escapeHtml(n.data.primary_tag)}"><span class="legend-dot" style="background:${color};display:inline-block;vertical-align:middle;margin-right:6px"></span>${escapeHtml(label)}</button>${extras ? " · " + escapeHtml(extras) : ""}</span>`;
+    row.innerHTML = `<b>${helpLabel("тема", hciTr("тема"))}</b><span><button type="button" class="topic-link" data-topic="tag:${escapeHtml(n.data.primary_tag)}"><span class="legend-dot" style="background:${color};display:inline-block;vertical-align:middle;margin-right:6px"></span>${escapeHtml(label)}</button>${extras ? " · " + escapeHtml(extras) : ""}</span>`;
     const topicBtn = row.querySelector("[data-topic]");
     if (topicBtn) topicBtn.onclick = () => openTopic(topicBtn.dataset.topic);
     props.appendChild(row);
@@ -1456,7 +1466,10 @@ function fillNodePanel(n) {
     if (typeof v === "string" && v.startsWith("http")) {
       span.innerHTML = `<a href="${v}" target="_blank" rel="noopener">${escapeHtml(v)}</a>`;
     } else {
-      span.textContent = typeof v === "object" ? JSON.stringify(v) : String(v);
+      let text = typeof v === "object" ? JSON.stringify(v) : String(v);
+      if (k === "country") text = countryName(text);
+      else if (k === "level" || k === "site_status") text = hciTr(text);
+      span.textContent = text;
     }
     props.appendChild(row);
   }
@@ -1465,10 +1478,10 @@ function fillNodePanel(n) {
   if (btns) {
     btns.innerHTML = "";
     const actions = [];
-    if (n.type === "Lab" || n.type === "Website") actions.push(["links", "Проверить сайт"]);
+    if (n.type === "Lab" || n.type === "Website") actions.push(["links", hciTr("Проверить сайт")]);
     if (n.type === "Individual" || n.type === "Lab") actions.push(["openalex", "OpenAlex"]);
-    if (n.type === "Individual") actions.push(["coauthors", "Соавторы"], ["pubs_openalex", "Публикации"], ["osint_socials", "Соцсети"]);
-    if (n.type === "Lab") actions.push(["pubs_feeds", "RSS"], ["pubs_crawl", "Crawl"], ["osint_contacts", "Контакты"]);
+    if (n.type === "Individual") actions.push(["coauthors", hciTr("Соавторы")], ["pubs_openalex", hciTr("Публикации")], ["osint_socials", hciTr("Соцсети")]);
+    if (n.type === "Lab") actions.push(["pubs_feeds", "RSS"], ["pubs_crawl", "Crawl"], ["osint_contacts", hciTr("Контакты")]);
     if (n.type === "Domain") actions.push(["osint_whois", "WHOIS"], ["osint_hudsonrock", "HudsonRock"]);
     if (n.type === "Email" || n.type === "Username") actions.push(["osint_hudsonrock", "HudsonRock"], ["osint_breaches", "Breaches"], ["osint_gravatar", "Gravatar"]);
     for (const [en, label] of actions) {
@@ -1490,14 +1503,14 @@ function fillNodePanel(n) {
 
   const findingsHead = $("#nodeFindings")?.previousElementSibling;
   if (findingsHead && findingsHead.tagName === "H4") {
-    findingsHead.innerHTML = `Находки${helpTip(
-      "Клик по находке открывает карточку доказательств. Записи накапливаются."
+    findingsHead.innerHTML = `${hciTr("Находки")}${helpTip(
+      hciTr("Клик по находке открывает карточку доказательств. Записи накапливаются.")
     )}`;
   }
   const pubsHead = $("#pubsHeadRow h4");
   if (pubsHead) {
-    pubsHead.innerHTML = `Публикации${helpTip(
-      "Превью. Кнопка «Все за 5 лет» — полный список с ссылками."
+    pubsHead.innerHTML = `${hciTr("Публикации")}${helpTip(
+      hciTr("Превью. Кнопка «Все за 5 лет» — полный список с ссылками.")
     )}`;
   }
   const allPubsBtn = $("#btnAllPubs");
@@ -1538,12 +1551,12 @@ async function showNode(id) {
   const stub = localNodeStub(id);
   if (stub) fillNodePanel(stub);
   else {
-    $("#nodeTitle").textContent = "Загрузка…";
+    $("#nodeTitle").textContent = hciTr("Загрузка…");
     $("#nodeType").textContent = "";
     const props = $("#nodeProps");
     if (props) props.innerHTML = "";
     const findings = $("#nodeFindings");
-    if (findings) findings.innerHTML = `<div class="muted" style="font-size:0.8rem">Загрузка…</div>`;
+    if (findings) findings.innerHTML = `<div class="muted" style="font-size:0.8rem">${hciTr("Загрузка…")}</div>`;
     const pubs = $("#nodePubs");
     if (pubs) pubs.innerHTML = "";
   }
@@ -1568,11 +1581,11 @@ async function showNode(id) {
   } catch (err) {
     if (token !== nodePanelToken) return;
     if (!stub) {
-      $("#nodeTitle").textContent = "Не удалось открыть карточку";
+      $("#nodeTitle").textContent = hciTr("Не удалось открыть карточку");
       $("#nodeType").textContent = "";
       const findings = $("#nodeFindings");
       if (findings) {
-        findings.innerHTML = `<div class="muted" style="font-size:0.8rem">Попробуйте ещё раз.</div>`;
+        findings.innerHTML = `<div class="muted" style="font-size:0.8rem">${hciTr("Попробуйте ещё раз.")}</div>`;
       }
     }
     console.warn("showNode", err);
@@ -1605,8 +1618,8 @@ function collectEvidenceLinks(f) {
     if (links.some((x) => x.href === url)) return;
     links.push({ href: url, label: label || url });
   };
-  push(f.value, "Значение");
-  push(f.source, "Источник");
+  push(f.value, hciTr("Значение"));
+  push(f.source, hciTr("Источник"));
   const d = f.data || {};
   for (const [k, v] of Object.entries(d)) {
     if (typeof v === "string") push(v, k);
@@ -1615,13 +1628,13 @@ function collectEvidenceLinks(f) {
   if (f.kind === "openalex_match" && f.value && f.value.startsWith("http")) {
     push(f.value, "OpenAlex");
   }
-  if (f.kind === "social_account" || f.kind === "social_link") push(f.value, "Профиль");
+  if (f.kind === "social_account" || f.kind === "social_link") push(f.value, hciTr("Профиль"));
   if (f.kind === "gravatar" && f.value) push(f.value, "Gravatar");
   return links;
 }
 
 function renderFindingBody(f) {
-  const help = FINDING_HELP[f.kind] || "Находка энричера.";
+  const help = FINDING_HELP[f.kind] || hciTr("Находка энричера.");
   const badge =
     f.kind && f.kind.includes("hit")
       ? "dead"
@@ -1633,9 +1646,9 @@ function renderFindingBody(f) {
   let extra = "";
 
   if (Array.isArray(d.stealers) && d.stealers.length) {
-    extra += `<div class="modal-section"><h4>Stealer-логи (Hudson Rock)</h4>
+    extra += `<div class="modal-section"><h4>Stealer-${hciTr("логи (Hudson Rock)")}</h4>
       <table class="modal-table"><thead><tr>
-        <th>Family</th><th>OS</th><th>Дата</th><th>IP</th><th>Host</th>
+        <th>Family</th><th>OS</th><th>${hciTr("Дата")}</th><th>IP</th><th>Host</th>
       </tr></thead><tbody>
       ${d.stealers
         .slice(0, 25)
@@ -1652,7 +1665,7 @@ function renderFindingBody(f) {
       </tbody></table></div>`;
   }
   if (Array.isArray(d.hibp) && d.hibp.length) {
-    extra += `<div class="modal-section"><h4>Утечки HIBP</h4><ul>${d.hibp
+    extra += `<div class="modal-section"><h4>${hciTr("Утечки HIBP")}</h4><ul>${d.hibp
       .slice(0, 30)
       .map((b) => {
         if (typeof b === "string") return `<li>${escapeHtml(b)}</li>`;
@@ -1708,7 +1721,7 @@ function renderFindingBody(f) {
     rest.forEach((k) => {
       slim[k] = d[k];
     });
-    restHtml = `<div class="modal-section"><h4>Прочие данные</h4>
+    restHtml = `<div class="modal-section"><h4>${hciTr("Прочие данные")}</h4>
       <pre class="code" style="margin:0;max-height:200px">${escapeHtml(
         JSON.stringify(slim, null, 2).slice(0, 4000)
       )}</pre></div>`;
@@ -1745,7 +1758,7 @@ function renderFindingBody(f) {
     </div>
     ${
       links.length
-        ? `<div class="modal-section"><h4>Ссылки доказательств</h4>
+        ? `<div class="modal-section"><h4>${hciTr("Ссылки доказательств")}</h4>
       <div class="modal-links">${links
         .map(
           (l) =>
@@ -1772,8 +1785,8 @@ function openFindingModal(f, nodeLabel = "") {
     )
     .join("");
   openModal(
-    f.kind || "Находка",
-    nodeLabel ? `узел: ${escapeHtml(nodeLabel)}` : "",
+    f.kind || hciTr("Находка"),
+    nodeLabel ? `${hciTr("узел:")} ${escapeHtml(nodeLabel)}` : "",
     renderFindingBody(f),
     actions
   );
@@ -1781,9 +1794,9 @@ function openFindingModal(f, nodeLabel = "") {
 
 async function openPublicationsModal(nodeId, label, years = 5) {
   openModal(
-    "Публикации",
-    `${escapeHtml(label || nodeId)} · загрузка…`,
-    `<div class="modal-empty">Загрузка…</div>`,
+    hciTr("Публикации"),
+    `${escapeHtml(label || nodeId)} · ${hciTr("загрузка…")}`,
+    `<div class="modal-empty">${hciTr("Загрузка…")}</div>`,
     ""
   );
   const render = async (y) => {
@@ -1798,16 +1811,16 @@ async function openPublicationsModal(nodeId, label, years = 5) {
     }
     const activeY = Number(data.years ?? y);
     const undatedHint =
-      data.undated > 0 ? ` · без даты: ${data.undated}` : "";
+      data.undated > 0 ? ` · ${hciTr("без даты:")} ${data.undated}` : "";
     const rangeHint = data.since
       ? `${escapeHtml(data.since)} → ${escapeHtml(data.until)}`
-      : `все годы → ${escapeHtml(data.until || "")}`;
+      : `${hciTr("все годы")} → ${escapeHtml(data.until || "")}`;
     const widenedHint = data.widened
-      ? " · показаны все (за выбранный период пусто)"
+      ? hciTr(" · показаны все (за выбранный период пусто)")
       : "";
     $("#modalSub").innerHTML = `${escapeHtml(data.label || label)} · ${
       data.total
-    } шт.${undatedHint}${widenedHint} · ${rangeHint}`;
+    } ${hciTr("шт.")}${undatedHint}${widenedHint} · ${rangeHint}`;
     const yearBtns = [1, 2, 3, 5]
       .map(
         (n) =>
@@ -1818,10 +1831,10 @@ async function openPublicationsModal(nodeId, label, years = 5) {
       .join("");
     const allBtn = `<button type="button" class="btn ghost${
       activeY === 0 ? " active" : ""
-    }" data-years="0">Все</button>`;
+    }" data-years="0">${hciTr("Все")}</button>`;
     const toolbar = `<div class="modal-toolbar">
       ${yearBtns}${allBtn}
-      <span class="muted" style="font-size:0.78rem;margin-left:auto">клик по заголовку → источник</span>
+      <span class="muted" style="font-size:0.78rem;margin-left:auto">${hciTr("клик по заголовку")} → ${hciTr("источник")}</span>
     </div>`;
     const items = data.items || [];
     const list = items.length
@@ -1838,14 +1851,14 @@ async function openPublicationsModal(nodeId, label, years = 5) {
                 )}" target="_blank" rel="noopener">doi</a>`
               : "";
             return `<div class="pub-modal-item">${title}
-              <div class="meta">${escapeHtml(p.published || "без даты")} · ${escapeHtml(
+              <div class="meta">${escapeHtml(p.published || hciTr("без даты"))} · ${escapeHtml(
                 p.venue || p.pub_type || ""
               )}${doi}
               ${p.authors ? `<br>${escapeHtml(String(p.authors).slice(0, 180))}` : ""}
               </div></div>`;
           })
           .join("")
-      : `<div class="modal-empty">Нет публикаций за выбранный период. Запустите энричеры публикаций.</div>`;
+      : `<div class="modal-empty">${hciTr("Нет публикаций за выбранный период. Запустите энричеры публикаций.")}</div>`;
     $("#modalBody").innerHTML = toolbar + list;
     $$("#modalBody [data-years]").forEach((b) => {
       b.onclick = () => render(Number(b.dataset.years));
@@ -1854,7 +1867,7 @@ async function openPublicationsModal(nodeId, label, years = 5) {
   try {
     await render(years);
   } catch (e) {
-    $("#modalBody").innerHTML = `<div class="modal-empty">Ошибка загрузки</div>`;
+    $("#modalBody").innerHTML = `<div class="modal-empty">${hciTr("Ошибка загрузки")}</div>`;
   }
 }
 
@@ -1924,11 +1937,11 @@ function renderOsintGlossary() {
     return `<h4>${escapeHtml(title)}</h4><ul class="osint-glossary-list">${items}</ul>`;
   };
   host.innerHTML =
-    section("Типы узлов", NODE_TYPE_HELP) +
-    section("Поля карточки", FIELD_HELP) +
-    section("Типы находок", FINDING_HELP) +
-    section("Энричеры", ENRICHER_HELP) +
-    section("Колонки таблицы OSINT", OSINT_COLUMN_HELP);
+    section(hciTr("Типы узлов"), NODE_TYPE_HELP) +
+    section(hciTr("Поля карточки"), FIELD_HELP) +
+    section(hciTr("Типы находок"), FINDING_HELP) +
+    section(hciTr("Энричеры"), ENRICHER_HELP) +
+    section(hciTr("Колонки таблицы OSINT"), OSINT_COLUMN_HELP);
 }
 
 // ---- search (Russian and English, with topic suggestions) ----
@@ -1960,7 +1973,7 @@ function suggestButton(item) {
     };
   } else {
     const extra = item.name_ru && item.name_ru !== item.label ? item.name_ru : item.organization || item.country || "";
-    const kind = item.sighci ? "лауреат" : item.type === "Individual" ? "человек" : item.type === "Lab" ? "лаборатория" : "организация";
+    const kind = item.sighci ? hciTr("лауреат") : item.type === "Individual" ? hciTr("человек") : item.type === "Lab" ? hciTr("лаборатория") : hciTr("организация");
     btn.innerHTML = `${face}<span>${escapeHtml(item.label)}</span><small>${escapeHtml(extra ? extra + " · " + kind : kind)}</small>`;
     btn.onclick = () => {
       closeSuggest();
@@ -1975,12 +1988,12 @@ function renderSuggest(box, data) {
   box.innerHTML = "";
   suggestItems = [];
   const groups = [
-    ["Темы", (data.topics || []).map((topic) => ({ ...topic, kind: "topic" }))],
-    ["Публикации", (data.publications || []).map((pub) => ({ ...pub, kind: "pub" }))],
+    [hciTr("Темы"), (data.topics || []).map((topic) => ({ ...topic, kind: "topic" }))],
+    [hciTr("Публикации"), (data.publications || []).map((pub) => ({ ...pub, kind: "pub" }))],
     ["arXiv", (data.arxiv || []).map((paper) => ({ ...paper, kind: "arxiv" }))],
-    ["Лауреаты и люди", data.people || []],
-    ["Лаборатории", data.labs || []],
-    ["Организации", data.organizations || []],
+    [hciTr("Лауреаты и люди"), data.people || []],
+    [hciTr("Лаборатории"), data.labs || []],
+    [hciTr("Организации"), data.organizations || []],
   ];
   let any = false;
   groups.forEach(([title, rows]) => {
@@ -2001,7 +2014,7 @@ function renderSuggest(box, data) {
   if (!any) {
     const empty = document.createElement("p");
     empty.className = "finder-empty";
-    empty.textContent = "Ничего не нашлось. Можно писать по-русски или по-английски: имя, вуз или тему.";
+    empty.textContent = hciTr("Ничего не нашлось. Можно писать по-русски или по-английски: имя, вуз или тему.");
     box.appendChild(empty);
   }
   const query = (data.q || "").trim();
@@ -2009,7 +2022,7 @@ function renderSuggest(box, data) {
     const more = document.createElement("button");
     more.type = "button";
     more.className = "finder-more";
-    more.innerHTML = `<span>Ещё</span><kbd>Enter</kbd>`;
+    more.innerHTML = `<span>${hciTr("Ещё")}</span><kbd>Enter</kbd>`;
     more.onclick = () => {
       box.hidden = true;
       const finder = $("#finderInput");
@@ -2041,7 +2054,7 @@ async function runSuggest(q, box) {
   if (!box) return;
   const seq = ++suggestSeq;
   box.hidden = false;
-  box.innerHTML = `<p class="finder-empty">ищу…</p>`;
+  box.innerHTML = `<p class="finder-empty">${hciTr("ищу…")}</p>`;
   const input = $("#finderInput");
   if (input && box.id === "finderSuggest") input.setAttribute("aria-expanded", "true");
   try {
@@ -2053,7 +2066,7 @@ async function runSuggest(q, box) {
     renderSuggest(box, data);
   } catch (err) {
     if (seq !== suggestSeq) return;
-    box.innerHTML = `<p class="finder-empty">Поиск не ответил. Попробуйте ещё раз.</p>`;
+    box.innerHTML = `<p class="finder-empty">${hciTr("Поиск не ответил. Попробуйте ещё раз.")}</p>`;
     console.warn("suggest", err);
   }
 }
@@ -2111,20 +2124,20 @@ $("#finderGo")?.addEventListener("click", openFinderResults);
 $("#finderEnter")?.addEventListener("click", openFinderResults);
 
 const SEARCH_KINDS = [
-  ["", "Все"],
-  ["people", "Люди"],
-  ["labs", "Лаборатории"],
-  ["organizations", "Организации"],
-  ["topics", "Темы"],
-  ["publications", "Публикации"],
+  ["", hciTr("Все")],
+  ["people", hciTr("Люди")],
+  ["labs", hciTr("Лаборатории")],
+  ["organizations", hciTr("Организации")],
+  ["topics", hciTr("Темы")],
+  ["publications", hciTr("Публикации")],
   ["arxiv", "arXiv"],
 ];
 const SEARCH_KIND_LABEL = {
-  people: "человек",
-  labs: "лаборатория",
-  organizations: "организация",
-  topics: "тема",
-  publications: "публикация",
+  people: hciTr("человек"),
+  labs: hciTr("лаборатория"),
+  organizations: hciTr("организация"),
+  topics: hciTr("тема"),
+  publications: hciTr("публикация"),
   arxiv: "arXiv",
 };
 let searchSeq = 0;
@@ -2223,10 +2236,10 @@ async function renderSearch(route) {
   if (finder && finder.value !== q && document.activeElement !== finder) finder.value = q;
   if (side && side.value !== q && document.activeElement !== side) side.value = q;
   if (!q) {
-    root.innerHTML = `<p class="search-empty">Введите запрос и нажмите Enter.</p>`;
+    root.innerHTML = `<p class="search-empty">${hciTr("Введите запрос и нажмите Enter.")}</p>`;
     return;
   }
-  root.innerHTML = `<p class="search-empty">Ищу «${escapeHtml(q)}»…</p>`;
+  root.innerHTML = `<p class="search-empty">${hciTr("Ищу «")}${escapeHtml(q)}»…</p>`;
   let data;
   try {
     const params = new URLSearchParams({ q, offset: String(route.offset || 0), limit: "24" });
@@ -2236,7 +2249,7 @@ async function renderSearch(route) {
     data = await response.json();
   } catch (err) {
     if (seq !== searchSeq) return;
-    root.innerHTML = `<p class="search-empty">Поиск не ответил. Попробуйте ещё раз.</p>`;
+    root.innerHTML = `<p class="search-empty">${hciTr("Поиск не ответил. Попробуйте ещё раз.")}</p>`;
     console.warn("search results", err);
     return;
   }
@@ -2268,17 +2281,17 @@ async function renderSearch(route) {
     .join("");
   const more =
     (route.offset || 0) + (data.items || []).length < (data.total || 0)
-      ? `<button type="button" class="btn search-more" data-search-more>Ещё</button>`
+      ? `<button type="button" class="btn search-more" data-search-more>${hciTr("Ещё")}</button>`
       : "";
   const back =
     (route.offset || 0) > 0
-      ? `<button type="button" class="btn ghost search-more" data-search-back>Назад</button>`
+      ? `<button type="button" class="btn ghost search-more" data-search-back>${hciTr("Назад")}</button>`
       : "";
   const body = data.total
-    ? rows || `<p class="search-empty">На этой странице записей нет.</p>`
+    ? rows || `<p class="search-empty">${hciTr("На этой странице записей нет.")}</p>`
     : totalAll
-      ? `<p class="search-empty">В этом типе ничего нет</p>`
-      : `<p class="search-empty">Ничего не найдено</p>${near ? `<p class="search-note">Ближайшие варианты</p>${near}` : ""}`;
+      ? `<p class="search-empty">${hciTr("В этом типе ничего нет")}</p>`
+      : `<p class="search-empty">${hciTr("Ничего не найдено")}</p>${near ? `<p class="search-note">${hciTr("Ближайшие варианты")}</p>${near}` : ""}`;
   root.innerHTML = `
     <div class="search-head">
       <h2>${escapeHtml(q)}</h2>
@@ -2324,7 +2337,7 @@ async function loadTopics() {
       TOPIC_TAGS.forEach((tag) => {
         const o = document.createElement("option");
         o.value = tag;
-        o.textContent = TOPIC_LABELS[tag] || tag;
+        o.textContent = shownTopic(tag);
         sel.appendChild(o);
       });
       sel.onchange = () => {
@@ -2360,7 +2373,7 @@ async function loadCountries() {
       const name = (c.country || "").trim() || "Без страны";
       const o = document.createElement("option");
       o.value = name;
-      o.textContent = `${name} (${c.count})`;
+      o.textContent = `${countryName(name)} (${c.count})`;
       el.appendChild(o);
     });
   }
@@ -2372,11 +2385,11 @@ async function ensureMap() {
   try {
     await ensureLeaflet();
   } catch {
-    if (st) st.textContent = "Leaflet не загрузился (CDN). Обновите страницу.";
+    if (st) st.textContent = hciTr("Leaflet не загрузился (CDN). Обновите страницу.");
     return null;
   }
   if (typeof L === "undefined") {
-    if (st) st.textContent = "Leaflet не загрузился (CDN). Обновите страницу.";
+    if (st) st.textContent = hciTr("Leaflet не загрузился (CDN). Обновите страницу.");
     return null;
   }
   const el = $("#labMap");
@@ -2425,7 +2438,7 @@ async function loadMap() {
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
   await ensureMap();
   if (!labMap) {
-    if (st) st.textContent = "карта не инициализирована";
+    if (st) st.textContent = hciTr("карта не инициализирована");
     return;
   }
   labMap.invalidateSize();
@@ -2434,7 +2447,7 @@ async function loadMap() {
   const params = new URLSearchParams({ limit: "10000" });
   if (country) params.set("country", country);
   if (level) params.set("level", level);
-  if (st) st.textContent = "загрузка…";
+  if (st) st.textContent = hciTr("загрузка…");
   let data;
   try {
     if (!country && !level) {
@@ -2445,7 +2458,7 @@ async function loadMap() {
       data = await res.json();
     }
   } catch (err) {
-    if (st) st.textContent = `ошибка API карты: ${err.message || err}`;
+    if (st) st.textContent = `${hciTr("ошибка API карты:")} ${err.message || err}`;
     return;
   }
   const token = ++mapDrawToken;
@@ -2464,15 +2477,15 @@ async function loadMap() {
       fillOpacity: 0.92,
     });
     const site = lab.data?.website
-      ? `<br/><a href="${escapeHtml(lab.data.website)}" target="_blank" rel="noopener">сайт</a>`
+      ? `<br/><a href="${escapeHtml(lab.data.website)}" target="_blank" rel="noopener">${hciTr("сайт")}</a>`
       : "";
     marker.bindPopup(
       `<div class="map-pop">${faceHtml(lab.label, photo, "lab", "tiny")}` +
         `<strong>${escapeHtml(lab.label)}</strong><br/>` +
         `${escapeHtml(lab.data?.organization || "")}<br/>` +
-        `${escapeHtml(lab.data?.city || "")}, ${escapeHtml(lab.data?.country || "")}` +
+        `${escapeHtml(lab.data?.city || "")}, ${escapeHtml(countryName(lab.data?.country || ""))}` +
         site +
-        `<br/><button type="button" class="map-open" data-id="${lab.id}">Открыть в графе</button></div>`
+        `<br/><button type="button" class="map-open" data-id="${lab.id}">${hciTr("Открыть в графе")}</button></div>`
     );
     marker.on("popupopen", (event) => {
       const root = event.popup.getElement();
@@ -2492,20 +2505,20 @@ async function loadMap() {
   labMap.invalidateSize();
   if (st) {
     st.textContent =
-      `на карте ${data.mapped} из ${data.total}` +
-      (data.unique_cities != null ? ` · городов: ${data.unique_cities}` : "") +
-      (data.missing ? ` · без координат: ${data.missing}` : "") +
-      " · точки в одном городе разведены";
+      `${hciTr("на карте")} ${data.mapped} ${hciTr("из")} ${data.total}` +
+      (data.unique_cities != null ? ` · ${hciTr("городов:")} ${data.unique_cities}` : "") +
+      (data.missing ? ` · ${hciTr("без координат:")} ${data.missing}` : "") +
+      hciTr(" · точки в одном городе разведены");
   }
 }
 
 async function startGeocode() {
   const st = $("#mapStatus");
   if (window.HCI_PAGES) {
-    if (st) st.textContent = "Координаты уже в снимке. Уточнение геокодинга — только на локальном сервере.";
+    if (st) st.textContent = hciTr("Координаты уже в снимке. Уточнение геокодинга — только на локальном сервере.");
     return;
   }
-  if (st) st.textContent = "геокодинг городов (OSM)… это займёт несколько минут";
+  if (st) st.textContent = hciTr("геокодинг городов (OSM)… это займёт несколько минут");
   await fetch("/api/map/geocode", { method: "POST" });
 }
 
@@ -2527,7 +2540,7 @@ async function refreshFeedCoverage() {
     const total = s.labs_total ?? s.nodes_by_type?.Lab ?? "—";
     const p5 = s.publications_since_5y ?? s.publications_since_2y ?? "—";
     const siteLabs = s.labs_with_site ?? "—";
-    el.textContent = `публикации в базе у ${labs}/${total} лаб (все источники) · со страниц лабораторий: ${siteLabs}/${total}`;
+    el.textContent = `${hciTr("публикации в базе у")} ${labs}/${total} ${hciTr("лаб (все источники)")} · ${hciTr("со страниц лабораторий:")} ${siteLabs}/${total}`;
   } catch {
     el.textContent = "";
   }
@@ -2542,13 +2555,13 @@ function renderFeedCard(p) {
         `<button data-lab="${l.id}">${faceHtml(l.label, photoById[l.id] || "", "lab", "tiny")}${escapeHtml(l.label)}</button>`
     )
     .join("");
-  const badgeNew = p.is_new ? '<span class="badge new">новое</span>' : "";
+  const badgeNew = p.is_new ? hciTr("<span class=\"badge new\">новое</span>") : "";
   const abstract = p.abstract || (p.data && (p.data.abstract || p.data.summary)) || "";
   card.innerHTML = `
     <div class="meta">
-      <span>${p.published || "без даты"}</span>
-      <span class="badge">${escapeHtml(p.pub_type)}</span>
-      <span>${escapeHtml((p.countries && p.countries.length ? p.countries.join(" / ") : p.country) || "")}</span>
+      <span>${p.published || hciTr("без даты")}</span>
+      <span class="badge">${escapeHtml(hciTr(p.pub_type || ""))}</span>
+      <span>${escapeHtml((p.countries && p.countries.length ? p.countries.map(countryName).join(" / ") : countryName(p.country || "")) || "")}</span>
       ${badgeNew}
     </div>
     <h3>${p.url ? `<a href="${p.url}" target="_blank" rel="noopener">${escapeHtml(p.title)}</a>` : escapeHtml(p.title)}</h3>
@@ -2575,14 +2588,14 @@ const FEED_SOURCE_LABEL = {
   openalex: "OpenAlex",
   dblp: "DBLP",
   arxiv: "arXiv",
-  openalex_affiliation: "аффилиации OpenAlex",
+  openalex_affiliation: hciTr("аффилиации OpenAlex"),
 };
 
 function paintFeedModeCounts(updates, papers) {
   const updatesBtn = document.querySelector('[data-feed-mode="updates"]');
   const papersBtn = document.querySelector('[data-feed-mode="publications"]');
-  if (updatesBtn && updates != null) updatesBtn.textContent = `Обновления (${updates})`;
-  if (papersBtn && papers != null) papersBtn.textContent = `Публикации (${papers})`;
+  if (updatesBtn && updates != null) updatesBtn.textContent = `${hciTr("Обновления (")}${updates})`;
+  if (papersBtn && papers != null) papersBtn.textContent = `${hciTr("Публикации (")}${papers})`;
 }
 
 function wireFeedSwitch(host) {
@@ -2602,17 +2615,17 @@ function feedEmptyHtml(data, siteMode) {
   const bits = Object.entries(other).filter(([, n]) => n);
   if (siteMode && !updates && !papers && bits.length) {
     const lines = bits
-      .map(([src, n]) => `В ${src === "openalex_affiliation" ? "аффилиациях OpenAlex" : FEED_SOURCE_LABEL[src] || src} — ${n} публикаций`)
+      .map(([src, n]) => `В ${src === "openalex_affiliation" ? hciTr("аффилиациях OpenAlex") : FEED_SOURCE_LABEL[src] || src} — ${n} ${hciTr("публикаций")}`)
       .join(". ");
     const buttons = bits
       .map(([src]) => {
         const label = FEED_SOURCE_LABEL[src] || src;
-        return `<button type="button" class="btn ghost" data-feed-switch="${src}">Открыть ${label}</button>`;
+        return `<button type="button" class="btn ghost" data-feed-switch="${src}">${hciTr("Открыть")} ${label}</button>`;
       })
       .join("");
-    return `<div class="feed-empty"><p>На сайтах лабораторий ничего не найдено. ${lines}.</p><div class="btn-row">${buttons}</div></div>`;
+    return `<div class="feed-empty"><p>${hciTr("На сайтах лабораторий ничего не найдено.")} ${lines}.</p><div class="btn-row">${buttons}</div></div>`;
   }
-  return `<p class="muted">Ничего не найдено</p>`;
+  return `<p class="muted">${hciTr("Ничего не найдено")}</p>`;
 }
 
 function syncFeedModeControls() {
@@ -2628,7 +2641,7 @@ async function loadFeed(reset = false) {
   const host = $("#feedList");
   if (reset) {
     feedOffset = 0;
-    if (host) host.innerHTML = `<p class="muted">Загрузка…</p>`;
+    if (host) host.innerHTML = `<p class="muted">${hciTr("Загрузка…")}</p>`;
     const more = $("#feedMore");
     if (more) more.hidden = true;
     refreshFeedCoverage();
@@ -2670,19 +2683,19 @@ async function loadFeed(reset = false) {
     const countEl = $("#feedCount");
     if (countEl) {
       const y = $("#feedYears")?.value;
-      const period = !y || y === "0" ? "все даты" : `${y} г.`;
+      const period = !y || y === "0" ? hciTr("все даты") : `${y} г.`;
       const kind = siteMode
         ? feedMode === "publications"
-          ? "публикации со страниц"
+          ? hciTr("публикации со страниц")
           : "обновления на сайтах"
-        : "записи";
-      countEl.textContent = `${kind}: ${total} · показано ${feedOffset} · ${period}`;
+        : hciTr("записи");
+      countEl.textContent = `${kind}: ${total} · ${hciTr("показано")} ${feedOffset} · ${period}`;
     }
     if (siteMode) paintFeedModeCounts(data.updates_total, data.publications_total);
   } catch (err) {
     if (seq !== feedSeq) return;
     if (host) {
-      host.innerHTML = `<div class="feed-empty"><p>Не удалось загрузить ленту.</p><button type="button" class="btn" id="feedRetry">Повторить</button></div>`;
+      host.innerHTML = `<div class="feed-empty"><p>${hciTr("Не удалось загрузить ленту.")}</p><button type="button" class="btn" id="feedRetry">${hciTr("Повторить")}</button></div>`;
       const retry = $("#feedRetry");
       if (retry) retry.onclick = () => loadFeed(true);
     }
@@ -2730,7 +2743,7 @@ $$("[data-feed-mode]").forEach((b) => {
 // ---- tables ----
 async function loadSites() {
   const tb0 = $("#sitesTable tbody");
-  if (tb0) tb0.innerHTML = `<tr><td colspan="6" class="muted">Загрузка…</td></tr>`;
+  if (tb0) tb0.innerHTML = `<tr><td colspan="6" class="muted">${hciTr("Загрузка…")}</td></tr>`;
   const params = new URLSearchParams({ limit: "10000" });
   if ($("#siteStatus").value) params.set("status", $("#siteStatus").value);
   if ($("#siteCountry").value) params.set("country", $("#siteCountry").value);
@@ -2746,8 +2759,8 @@ async function loadSites() {
         : "warn";
     tr.innerHTML = `
       <td><span class="who">${faceHtml(r.label, photoById[r.id] || "", "lab")}<a href="#" data-id="${r.id}">${escapeHtml(r.label)}</a></span></td>
-      <td>${escapeHtml(r.country || "")}</td>
-      <td><span class="badge ${badge}">${escapeHtml(r.site_status)}</span></td>
+      <td>${escapeHtml(countryName(r.country || ""))}</td>
+      <td><span class="badge ${badge}">${escapeHtml(hciTr(r.site_status || ""))}</span></td>
       <td><a href="${r.website}" target="_blank">${escapeHtml(r.website || "")}</a></td>
       <td>${escapeHtml(r.final_url || "")}</td>
       <td>${r.status_code ?? ""}</td>`;
@@ -2792,8 +2805,8 @@ function renderLeaders() {
   const hint = $("#leadersHint");
   if (hint) {
     hint.textContent = leadersFilter === "moved"
-      ? `возможный переезд: ${moved.length} из ${all.length} — аффилиация OpenAlex не совпадает с вузом лаборатории`
-      : `${all.length} человек · возможный переезд у ${moved.length}`;
+      ? `${hciTr("возможный переезд:")} ${moved.length} ${hciTr("из")} ${all.length} — ${hciTr("аффилиация OpenAlex не совпадает с вузом лаборатории")}`
+      : `${all.length} ${hciTr("человек")} · ${hciTr("возможный переезд у")} ${moved.length}`;
   }
 }
 
@@ -2801,7 +2814,7 @@ async function loadLeaders() {
   if (!leadersCache) {
     if (!leadersLoading) {
       const hint = $("#leadersHint");
-      if (hint) hint.textContent = "Загрузка списка…";
+      if (hint) hint.textContent = hciTr("Загрузка списка…");
       leadersLoading = fetch("/api/checks/leaders?limit=10000")
         .then((r) => r.json())
         .then((rows) => {
@@ -2917,7 +2930,7 @@ async function loadTopicLibrary() {
   if (!topicLibrary) {
     if (!topicLibraryLoading) {
       const main = $("#topicMain");
-      if (main && !topicCurrent) main.innerHTML = `<p class="muted">Загрузка тем…</p>`;
+      if (main && !topicCurrent) main.innerHTML = `<p class="muted">${hciTr("Загрузка тем…")}</p>`;
       topicLibraryLoading = fetch("/api/topic-library")
         .then((r) => r.json())
         .then((data) => {
@@ -2963,7 +2976,7 @@ function renderTopicNav() {
       btn.type = "button";
       btn.className = "topic-link" + (item.id === topicCurrent ? " active" : "");
       const count = item.kind === "added" ? item.authors_n || (item.authors || []).length : (item.labs || []).length;
-      btn.innerHTML = `<span class="topic-num">${item.n}</span><span>${escapeHtml(item.name)}</span><span class="topic-meta">${count}</span>`;
+      btn.innerHTML = `<span class="topic-num">${item.n}</span><span>${escapeHtml(shownName(item))}</span><span class="topic-meta">${count}</span>`;
       btn.onclick = () => showTopic(item.id);
       frag.appendChild(btn);
     });
@@ -2981,7 +2994,7 @@ function showTopic(id) {
   const main = $("#topicMain");
   if (!main) return;
   if (!item) {
-    main.innerHTML = `<p class="muted">Тема не найдена.</p>`;
+    main.innerHTML = `<p class="muted">${hciTr("Тема не найдена.")}</p>`;
     return;
   }
   const elsewhere = (item.authors || []).filter((person) => person.elsewhere).length;
@@ -2998,7 +3011,7 @@ function showTopic(id) {
   const authorRows = (item.authors || [])
     .map((person) => {
       const face = faceHtml(person.label, person.photo || photoById[person.id] || "", "person");
-      const badge = person.elsewhere ? `<span class="elsewhere">другая лаборатория</span>` : "";
+      const badge = person.elsewhere ? `<span class="elsewhere">${hciTr("другая лаборатория")}</span>` : "";
       const lab = person.lab
         ? `<a href="#" data-node="${person.lab_id}">${escapeHtml(person.lab)}</a>`
         : `<span class="muted">${escapeHtml(person.organization || "")}</span>`;
@@ -3014,13 +3027,13 @@ function showTopic(id) {
     })
     .join("");
   main.innerHTML = `
-    <p class="topic-kicker">${item.kind === "added" ? "Новая тема" : item.kind === "section" ? "Раздел" : "Популярная тема"} № ${item.n}${item.name_en && item.name_en !== item.name ? " · " + escapeHtml(item.name_en) : ""}</p>
-    <h2>${escapeHtml(item.name)}</h2>
-    <p class="topic-stats">${(item.labs || []).length} лаб · ${(item.organizations || []).length} организаций · ${item.authors_n || (item.authors || []).length} авторов${elsewhere ? ` · из других лаб ${elsewhere}` : ""} · ${item.pubs_n || 0} публикаций</p>
-    <div class="topic-block"><h3>Лаборатории</h3>${labRows || `<p class="muted">Нет лабораторий с этой основной темой.</p>`}</div>
-    <div class="topic-block"><h3>Организации</h3>${orgRows || `<p class="muted">Нет организаций.</p>`}</div>
-    <div class="topic-block"><h3>Авторы</h3><p class="topic-note">Отметка «другая лаборатория» — человек пишет по теме, а основная тема его лаборатории другая.${(item.authors_n || 0) > (item.authors || []).length ? ` Показаны ${(item.authors || []).length} из ${item.authors_n}.` : ""}</p>${authorRows || `<p class="muted">Нет авторов.</p>`}</div>
-    <div class="topic-block"><h3>Публикации</h3><p class="topic-note">Показаны ${ (item.publications || []).length } из ${item.pubs_n || 0}.</p>${pubRows || `<p class="muted">В названиях и аннотациях эта тема не встретилась.</p>`}</div>
+    <p class="topic-kicker">${item.kind === "added" ? hciTr("Новая тема") : item.kind === "section" ? hciTr("Раздел") : hciTr("Популярная тема")} № ${item.n}${window.hciLang !== "en" && item.name_en && item.name_en !== item.name ? " · " + escapeHtml(item.name_en) : ""}</p>
+    <h2>${escapeHtml(shownName(item))}</h2>
+    <p class="topic-stats">${(item.labs || []).length} ${hciTr("лаб")} · ${(item.organizations || []).length} ${hciTr("организаций")} · ${item.authors_n || (item.authors || []).length} ${hciTr("авторов")}${elsewhere ? ` · ${hciTr("из других лаб")} ${elsewhere}` : ""} · ${item.pubs_n || 0} ${hciTr("публикаций")}</p>
+    <div class="topic-block"><h3>${hciTr("Лаборатории")}</h3>${labRows || `<p class="muted">${hciTr("Нет лабораторий с этой основной темой.")}</p>`}</div>
+    <div class="topic-block"><h3>${hciTr("Организации")}</h3>${orgRows || `<p class="muted">${hciTr("Нет организаций.")}</p>`}</div>
+    <div class="topic-block"><h3>${hciTr("Авторы")}</h3><p class="topic-note">${hciTr("Отметка «другая лаборатория» — человек пишет по теме, а основная тема его лаборатории другая.")}${(item.authors_n || 0) > (item.authors || []).length ? ` ${hciTr("Показаны")} ${(item.authors || []).length} ${hciTr("из")} ${item.authors_n}.` : ""}</p>${authorRows || `<p class="muted">${hciTr("Нет авторов.")}</p>`}</div>
+    <div class="topic-block"><h3>${hciTr("Публикации")}</h3><p class="topic-note">${hciTr("Показаны")} ${ (item.publications || []).length } ${hciTr("из")} ${item.pubs_n || 0}.</p>${pubRows || `<p class="muted">${hciTr("В названиях и аннотациях эта тема не встретилась.")}</p>`}</div>
   `;
   main.querySelectorAll("[data-node]").forEach((link) => {
     link.onclick = (event) => {
@@ -3104,7 +3117,7 @@ function renderShelfNav() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "topic-link" + (item.id === shelfTopic ? " active" : "");
-      btn.innerHTML = `<span class="topic-num">${item.n}</span><span>${escapeHtml(item.name)}</span><span class="topic-meta">${count}</span>`;
+      btn.innerHTML = `<span class="topic-num">${item.n}</span><span>${escapeHtml(shownName(item))}</span><span class="topic-meta">${count}</span>`;
       btn.onclick = () => {
         shelfTopic = item.id === shelfTopic ? "" : item.id;
         shelfShown = SHELF_PAGE;
@@ -3164,7 +3177,7 @@ function shelfCaption(book) {
   const el = $("#shelfCaption");
   if (!el) return;
   if (!book) {
-    el.textContent = "Наведите на книгу — здесь появятся авторы и лаборатория.";
+    el.textContent = hciTr("Наведите на книгу — здесь появятся авторы и лаборатория.");
     return;
   }
   const labs = (book.labs || [])
@@ -3173,8 +3186,8 @@ function shelfCaption(book) {
   const people = (book.people || [])
     .map((person) => `<a href="#" data-node="${person.id}">${escapeHtml(person.label)}</a>`)
     .join(", ");
-  const kind = book.kind === "book" ? "книга" : "глава";
-  el.innerHTML = `${escapeHtml(book.title)} · ${escapeHtml(book.year ? String(book.year) : "без года")} · ${kind}${people ? " · " + people : ""}${labs ? " · " + labs : ""}`;
+  const kind = book.kind === "book" ? hciTr("книга") : hciTr("глава");
+  el.innerHTML = `${escapeHtml(book.title)} · ${escapeHtml(book.year ? String(book.year) : hciTr("без года"))} · ${kind}${people ? " · " + people : ""}${labs ? " · " + labs : ""}`;
   el.querySelectorAll("[data-node]").forEach((link) => {
     link.onclick = (event) => {
       event.preventDefault();
@@ -3224,14 +3237,14 @@ function renderShelf() {
   const topic = shelfTopic ? findTopic(shelfTopic) : null;
   if (countEl) {
     const kind =
-      shelfKind === "book" ? "книг" : shelfKind === "chapter" ? "глав" : "изданий";
+      shelfKind === "book" ? hciTr("книг") : shelfKind === "chapter" ? hciTr("глав") : hciTr("изданий");
     countEl.textContent = topic
       ? `${rows.length} ${kind} · ${topic.name}`
       : `${rows.length} ${kind}`;
   }
   const slice = rows.slice(0, shelfShown);
   if (!slice.length) {
-    list.innerHTML = `<p class="muted">По этому фильтру книг нет.</p>`;
+    list.innerHTML = `<p class="muted">${hciTr("По этому фильтру книг нет.")}</p>`;
     shelfCaption(null);
   } else {
     const per = shelfColumns();
@@ -3277,7 +3290,7 @@ async function loadShelf() {
   if (!shelfBooks) {
     if (!shelfLoading) {
       const list = $("#shelfList");
-      if (list) list.innerHTML = `<p class="muted">Собираем полку…</p>`;
+      if (list) list.innerHTML = `<p class="muted">${hciTr("Собираем полку…")}</p>`;
       shelfLoading = fetch("/api/books")
         .then((r) => r.json())
         .then((data) => {
@@ -3328,7 +3341,7 @@ $("#shelfMore") &&
 
 async function loadOsint() {
   const tb0 = $("#osintTable tbody");
-  if (tb0) tb0.innerHTML = `<tr><td colspan="5" class="muted">Загрузка…</td></tr>`;
+  if (tb0) tb0.innerHTML = `<tr><td colspan="5" class="muted">${hciTr("Загрузка…")}</td></tr>`;
   const rows = await fetch("/api/checks/osint").then((r) => r.json());
   const tb = $("#osintTable tbody");
   const thead = $("#osintTable thead tr");
@@ -3342,22 +3355,22 @@ async function loadOsint() {
   rows.forEach((r) => {
     const tr = document.createElement("tr");
     tr.style.cursor = "pointer";
-    tr.title = "Открыть детали находки";
+    tr.title = hciTr("Открыть детали находки");
     const badge =
       r.kind && r.kind.includes("hit")
         ? "dead"
         : r.kind && r.kind.includes("clean")
           ? "alive"
           : "";
-    const kindTip = FINDING_HELP[r.kind] || "Тип находки OSINT.";
-    const enTip = ENRICHER_HELP[r.enricher] || "Энричер, создавший запись.";
+    const kindTip = FINDING_HELP[r.kind] || hciTr("Тип находки OSINT.");
+    const enTip = ENRICHER_HELP[r.enricher] || hciTr("Энричер, создавший запись.");
     tr.innerHTML = `
       <td><a href="#" data-id="${escapeHtml(r.node_id)}">${escapeHtml(r.node_id)}</a></td>
       <td>${escapeHtml(r.enricher)}${helpTip(enTip)}</td>
       <td><span class="badge ${badge}">${escapeHtml(r.kind)}</span>${helpTip(kindTip)}</td>
       <td>${escapeHtml(r.value)}</td>
       <td>${Math.round((r.confidence || 0) * 100)}%${helpTip(
-        "Уверенность энричера 0–100%."
+        hciTr("Уверенность энричера 0–100%.")
       )}</td>`;
     tr.querySelector("a").onclick = (e) => {
       e.preventDefault();
@@ -3381,7 +3394,7 @@ document.addEventListener("keydown", (e) => {
 
 async function loadDupes() {
   const tb0 = $("#dupesTable tbody");
-  if (tb0) tb0.innerHTML = `<tr><td colspan="4" class="muted">Загрузка…</td></tr>`;
+  if (tb0) tb0.innerHTML = `<tr><td colspan="4" class="muted">${hciTr("Загрузка…")}</td></tr>`;
   const rows = await fetch("/api/checks/duplicates").then((r) => r.json());
   const tb = $("#dupesTable tbody");
   tb.innerHTML = "";
@@ -3421,7 +3434,7 @@ function updateDataStamp(s) {
   const el = $("#dataStamp");
   if (!el) return;
   const stamp = s.last_feed || s.last_run;
-  el.textContent = stamp ? `данные: ${formatStamp(stamp)}` : "";
+  el.textContent = stamp ? `${hciTr("данные:")} ${formatStamp(stamp)}` : "";
 }
 
 async function loadSummary() {
@@ -3431,14 +3444,14 @@ async function loadSummary() {
   if (!cards) return s;
   cards.innerHTML = "";
   const items = [
-    ["Лаборатории", s.nodes_by_type?.Lab || 0],
-    ["Люди", s.nodes_by_type?.Individual || 0],
-    ["Организации", s.nodes_by_type?.Organization || 0],
-    ["Рёбра", s.edges],
-    ["Публикации", s.publications],
-    ["Пуб. за 5 лет", s.publications_since_5y ?? s.publications_since_2y ?? "—"],
-    ["Лаб с пуб.", `${s.labs_with_publications ?? "—"}/${s.labs_total ?? s.nodes_by_type?.Lab ?? "—"}`],
-    ["Новые", s.new_publications],
+    [hciTr("Лаборатории"), s.nodes_by_type?.Lab || 0],
+    [hciTr("Люди"), s.nodes_by_type?.Individual || 0],
+    [hciTr("Организации"), s.nodes_by_type?.Organization || 0],
+    [hciTr("Рёбра"), s.edges],
+    [hciTr("Публикации"), s.publications],
+    [hciTr("Пуб. за 5 лет"), s.publications_since_5y ?? s.publications_since_2y ?? "—"],
+    [hciTr("Лаб с пуб."), `${s.labs_with_publications ?? "—"}/${s.labs_total ?? s.nodes_by_type?.Lab ?? "—"}`],
+    [hciTr("Новые"), s.new_publications],
   ];
   items.forEach(([l, n]) => {
     const d = document.createElement("div");
@@ -3452,10 +3465,10 @@ async function loadSummary() {
 }
 
 const JOURNAL_TYPES = {
-  journal: "журнал",
-  "trade journal": "отраслевой",
-  "conference and proceedings": "конференция",
-  "book series": "серия",
+  journal: hciTr("журнал"),
+  "trade journal": hciTr("отраслевой"),
+  "conference and proceedings": hciTr("конференция"),
+  "book series": hciTr("серия"),
 };
 let journalRows = null;
 
@@ -3464,7 +3477,7 @@ let journalsLoading = null;
 async function loadJournals() {
   if (!journalRows) {
     const count = $("#journalCount");
-    if (count && !journalsLoading) count.textContent = "загрузка…";
+    if (count && !journalsLoading) count.textContent = hciTr("загрузка…");
     if (!journalsLoading) {
       journalsLoading = fetch("/api/journals")
         .then((r) => r.json())
@@ -3514,28 +3527,28 @@ function renderJournals() {
         <td class="num">${Number(row.docs_2025).toLocaleString("ru-RU")}</td>
         <td class="num">${Number(row.citations_3y).toLocaleString("ru-RU")}</td>
         <td class="num">${Number(row.cites_per_doc_2y).toFixed(2)}</td>
-        <td><button type="button" class="hci-btn" data-rank="${row.rank}">статьи${n}</button></td>
+        <td><button type="button" class="hci-btn" data-rank="${row.rank}">${hciTr("статьи")}${n}</button></td>
       </tr>`;
   });
   paintHtml(body, htmlRows);
   const count = $("#journalCount");
-  if (count) count.textContent = `${rows.length} из ${(journalRows || []).length}`;
+  if (count) count.textContent = `${rows.length} ${hciTr("из")} ${(journalRows || []).length}`;
 }
 
 async function openJournalWorks(rank) {
   const box = $("#journalDetail");
   if (!box) return;
   box.hidden = false;
-  box.innerHTML = `<p class="muted">Загрузка статей журнала ${rank}…</p>`;
+  box.innerHTML = `<p class="muted">${hciTr("Загрузка статей журнала")} ${rank}…</p>`;
   const response = await fetch(`/api/journals/works?rank=${rank}`);
   if (!response.ok) {
-    box.innerHTML = `<p class="muted">Список статей этого журнала ещё собирается.</p>`;
+    box.innerHTML = `<p class="muted">${hciTr("Список статей этого журнала ещё собирается.")}</p>`;
     return;
   }
   const data = await response.json();
   const works = data.works || [];
   const home = data.homepage
-    ? `<a href="${escapeHtml(data.homepage)}" target="_blank" rel="noopener">сайт журнала</a>`
+    ? `<a href="${escapeHtml(data.homepage)}" target="_blank" rel="noopener">${hciTr("сайт журнала")}</a>`
     : "";
   const items = works
     .map((work) => {
@@ -3546,7 +3559,7 @@ async function openJournalWorks(rank) {
       return `<div class="journal-work">${title}<div class="meta">${escapeHtml(work.year || "")} ${escapeHtml(work.authors || "")}</div></div>`;
     })
     .join("");
-  box.innerHTML = `<div class="journal-head"><strong>${escapeHtml(data.title || "")}</strong> <span class="muted">${works.length} статей с темой HCI, 2016–2026</span> ${home}<button type="button" id="journalDetailClose">закрыть</button></div>${items || "<p class=\"muted\">За эти годы статей с темой HCI не нашлось.</p>"}`;
+  box.innerHTML = `<div class="journal-head"><strong>${escapeHtml(data.title || "")}</strong> <span class="muted">${works.length} ${hciTr("статей с темой HCI, 2016–2026")}</span> ${home}<button type="button" id="journalDetailClose">${hciTr("закрыть")}</button></div>${items || hciTr("<p class=\"muted\">За эти годы статей с темой HCI не нашлось.</p>")}`;
   box.querySelector("#journalDetailClose")?.addEventListener("click", () => {
     box.hidden = true;
     box.innerHTML = "";
@@ -3564,7 +3577,7 @@ $("#journalQ") && $("#journalQ").addEventListener("input", () => journalRows && 
 $("#journalQart") && $("#journalQart").addEventListener("change", () => journalRows && renderJournals());
 $("#journalType") && $("#journalType").addEventListener("change", () => journalRows && renderJournals());
 
-const ARXIV_MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const ARXIV_MONTHS = [hciTr("января"), hciTr("февраля"), hciTr("марта"), hciTr("апреля"), hciTr("мая"), hciTr("июня"), hciTr("июля"), hciTr("августа"), hciTr("сентября"), hciTr("октября"), hciTr("ноября"), hciTr("декабря")];
 let arxivPayload = null;
 let arxivLoading = null;
 let arxivTopic = "";
@@ -3582,10 +3595,10 @@ const AX_LAB = "Лаборатория / группа";
 const AX_CENTER = "Центр / институт / подразделение";
 const AX_ORG = "Организация";
 const AX_KINDS = [
-  ["labs", "Лаборатории и группы"],
-  ["centers", "Центры и подразделения"],
-  ["orgs", "Организации"],
-  ["people", "Люди"],
+  ["labs", hciTr("Лаборатории и группы")],
+  ["centers", hciTr("Центры и подразделения")],
+  ["orgs", hciTr("Организации")],
+  ["people", hciTr("Люди")],
 ];
 
 function ruDate(iso) {
@@ -3615,7 +3628,7 @@ function hasAllTokens(text, query) {
 async function loadArxiv() {
   if (!arxivPayload) {
     const count = $("#arxivCount");
-    if (count && !arxivLoading) count.textContent = "загрузка…";
+    if (count && !arxivLoading) count.textContent = hciTr("загрузка…");
     if (!arxivLoading) {
       arxivLoading = fetch("/api/arxiv")
         .then((response) => response.json())
@@ -3706,8 +3719,8 @@ function setArxivMode(mode, render = true) {
   const input = $("#arxivQ");
   if (input) {
     input.placeholder = missing
-      ? "имя, лаборатория, организация или страна…"
-      : "название, перевод, автор, тема или слова из аннотации…";
+      ? hciTr("имя, лаборатория, организация или страна…")
+      : hciTr("название, перевод, автор, тема или слова из аннотации…");
   }
   if (render) {
     arxivScrollTop();
@@ -3747,7 +3760,7 @@ function renderArxivMissing() {
   if (!box) return;
   const lead = $("#arxivLead");
   if (!arxivCoverage) {
-    box.innerHTML = `<p class="muted">Загрузка разметки авторов…</p>`;
+    box.innerHTML = `<p class="muted">${hciTr("Загрузка разметки авторов…")}</p>`;
     loadArxivCoverage().then(() => {
       if (arxivMode === "missing") renderArxivMissing();
     });
@@ -3755,14 +3768,14 @@ function renderArxivMissing() {
   }
   const coverage = arxivCoverage;
   if (!coverage.rows.length) {
-    box.innerHTML = `<p class="muted">Разметка авторов arXiv ещё не собрана.</p>`;
+    box.innerHTML = `<p class="muted">${hciTr("Разметка авторов arXiv ещё не собрана.")}</p>`;
     if (count) count.textContent = "";
     return;
   }
   const stats = coverage.stats || {};
   const missingOf = (name) => (stats[name] ? stats[name].total - stats[name].in_graph : 0);
   if (lead) {
-    lead.innerHTML = `Кто и откуда пишет статьи cs.HC 2026 года, но не отмечен на графе. Аффилиации авторов взяты из OpenAlex, они нашлись у ${coverage.with_affiliation} из ${coverage.papers} статей. Нажмите на строку, чтобы открыть статьи.`;
+    lead.innerHTML = `${hciTr("Кто и откуда пишет статьи cs.HC 2026 года, но не отмечен на графе. Аффилиации авторов взяты из OpenAlex, они нашлись у")} ${coverage.with_affiliation} ${hciTr("из")} ${coverage.papers} ${hciTr("статей. Нажмите на строку, чтобы открыть статьи.")}`;
   }
   const query = ($("#arxivQ")?.value || "").trim();
   if (!coverage._rows) coverage._rows = {};
@@ -3773,31 +3786,31 @@ function renderArxivMissing() {
   }
   const all = coverage._rows[arxivMissingKind];
   const rows = query ? all.filter((row) => hasAllTokens(`${row.label} ${row.org} ${row.country}`, query)) : all;
-  if (count) count.textContent = query ? `${rows.length} из ${all.length}` : `${all.length}`;
+  if (count) count.textContent = query ? `${rows.length} ${hciTr("из")} ${all.length}` : `${all.length}`;
   const kinds = AX_KINDS.map(
     ([key, label]) =>
       `<button type="button" data-ax-kind="${key}" class="${key === arxivMissingKind ? "active" : ""}">${label} <span class="n">${missingOf(key)}</span></button>`
   ).join("");
   const isPeople = arxivMissingKind === "people";
   const head = isPeople
-    ? `<tr><th>Автор</th><th>Подразделение и организация</th><th>Страна</th><th class="num">Статей</th></tr>`
-    : `<tr><th>Название</th><th>${arxivMissingKind === "orgs" ? "" : "Организация"}</th><th>Страна</th><th class="num">Статей</th><th class="num">Авторов</th></tr>`;
+    ? `<tr><th>${hciTr("Автор")}</th><th>${hciTr("Подразделение и организация")}</th><th>${hciTr("Страна")}</th><th class="num">${hciTr("Статей")}</th></tr>`
+    : `<tr><th>${hciTr("Название")}</th><th>${arxivMissingKind === "orgs" ? "" : hciTr("Организация")}</th><th>${hciTr("Страна")}</th><th class="num">${hciTr("Статей")}</th><th class="num">${hciTr("Авторов")}</th></tr>`;
   const shown = rows.slice(0, arxivMissingShown);
   const body = shown
     .map((row) => {
       const tail = isPeople ? "" : `<td class="num">${row.authors}</td>`;
-      return `<tr data-ax-row="${row.kind}" data-index="${row.index}" tabindex="0"><td>${escapeHtml(row.label)}</td><td class="muted">${escapeHtml(row.org)}</td><td class="muted">${escapeHtml(row.country)}</td><td class="num">${row.papers}</td>${tail}</tr>`;
+      return `<tr data-ax-row="${row.kind}" data-index="${row.index}" tabindex="0"><td>${escapeHtml(row.label)}</td><td class="muted">${escapeHtml(row.org)}</td><td class="muted">${escapeHtml(countryName(row.country))}</td><td class="num">${row.papers}</td>${tail}</tr>`;
     })
     .join("");
   const totals = ["labs", "centers", "orgs", "people"]
-    .map((name) => (stats[name] ? `${stats[name].in_graph} из ${stats[name].total}` : ""));
+    .map((name) => (stats[name] ? `${stats[name].in_graph} ${hciTr("из")} ${stats[name].total}` : ""));
   const more = rows.length > shown.length
-    ? `<button type="button" class="ax-more" data-ax-more>показать ещё ${Math.min(200, rows.length - shown.length)} из ${rows.length - shown.length}</button>`
+    ? `<button type="button" class="ax-more" data-ax-more>${hciTr("показать ещё")} ${Math.min(200, rows.length - shown.length)} ${hciTr("из")} ${rows.length - shown.length}</button>`
     : "";
   box.innerHTML = `<div class="ax-section ax-missing">
     <div class="ax-topics ax-kinds">${kinds}</div>
-    <p class="muted ax-tally">Уже в графе: лабораторий и групп ${totals[0]}, центров и подразделений ${totals[1]}, организаций ${totals[2]}, авторов ${totals[3]}.</p>
-    ${rows.length ? `<table class="ax-miss-table"><thead>${head}</thead><tbody>${body}</tbody></table>${more}` : `<p class="muted">Ничего не нашлось.</p>`}
+    <p class="muted ax-tally">${hciTr("Уже в графе: лабораторий и групп")} ${totals[0]}, ${hciTr("центров и подразделений")} ${totals[1]}, ${hciTr("организаций")} ${totals[2]}, ${hciTr("авторов")} ${totals[3]}.</p>
+    ${rows.length ? `<table class="ax-miss-table"><thead>${head}</thead><tbody>${body}</tbody></table>${more}` : `<p class="muted">${hciTr("Ничего не нашлось.")}</p>`}
   </div>`;
   requestAnimationFrame(syncArxivRail);
 }
@@ -3932,10 +3945,10 @@ function arxivAuthorsHtml(paper) {
     const person = row ? people[row[1][i]] : null;
     if (!person) return escapeHtml(name);
     return person.g
-      ? `<a href="#" class="ax-au in" data-node="${escapeHtml(person.g)}" title="Есть в графе — открыть">${escapeHtml(name)}</a>`
-      : `<span class="ax-au off" title="Нет в графе">${escapeHtml(name)}</span>`;
+      ? `<a href="#" class="ax-au in" data-node="${escapeHtml(person.g)}" title="${hciTr("Есть в графе — открыть")}">${escapeHtml(name)}</a>`
+      : `<span class="ax-au off" title="${hciTr("Нет в графе")}">${escapeHtml(name)}</span>`;
   });
-  const extra = authors.length > 8 ? ` и ещё ${authors.length - 8}` : "";
+  const extra = authors.length > 8 ? ` ${hciTr("и ещё")} ${authors.length - 8}` : "";
   return shown.join(", ") + extra;
 }
 
@@ -3946,12 +3959,12 @@ function arxivUnitsHtml(paper) {
   const chips = row[2].slice(0, 8).map((index) => {
     const unit = units[index];
     const text = escapeHtml(unit.o ? `${unit.l} · ${unit.o}` : unit.l);
-    const level = escapeHtml(unit.v || "");
+    const level = escapeHtml(hciTr(unit.v || ""));
     return unit.g
-      ? `<a href="#" class="ax-unit in" data-node="${escapeHtml(unit.g)}" title="${level} · есть в графе — открыть">${text}</a>`
-      : `<span class="ax-unit off" title="${level} · нет в графе">${text}</span>`;
+      ? `<a href="#" class="ax-unit in" data-node="${escapeHtml(unit.g)}" title="${level} · ${hciTr("есть в графе — открыть")}">${text}</a>`
+      : `<span class="ax-unit off" title="${level} · ${hciTr("нет в графе")}">${text}</span>`;
   });
-  const extra = row[2].length > 8 ? `<span class="ax-unit more">ещё ${row[2].length - 8}</span>` : "";
+  const extra = row[2].length > 8 ? `<span class="ax-unit more">${hciTr("ещё")} ${row[2].length - 8}</span>` : "";
   return `<div class="ax-units">${chips.join("")}${extra}</div>`;
 }
 
@@ -3970,12 +3983,16 @@ function arxivCard(paper) {
       return true;
     })
     .slice(0, 8)
-    .map((tag) => `<span>${escapeHtml(topicById.get(tag).label)}</span>`)
+    .map((tag) => {
+      const topic = topicById.get(tag);
+      const label = window.hciLang === "en" ? topic.label_en || topic.label : topic.label;
+      return `<span>${escapeHtml(label)}</span>`;
+    })
     .join("");
   const keywords = (paper.keywords || []).slice(0, 8).map((word) => `<span>${escapeHtml(word)}</span>`).join("");
-  const translation = paper.title_ru
-    ? `<div class="ax-ru">${escapeHtml(paper.title_ru)}</div>`
-    : "";
+  const translation = window.hciLang === "en" || !paper.title_ru
+    ? ""
+    : `<div class="ax-ru">${escapeHtml(paper.title_ru)}</div>`;
   return `<article class="ax-card" data-id="${escapeHtml(paper.id)}">
     <a class="ax-title" href="${escapeHtml(paper.url)}" target="_blank" rel="noopener">${escapeHtml(paper.title)}</a>
     ${translation}
@@ -3988,19 +4005,19 @@ function arxivCard(paper) {
 }
 
 function abstractBlock(paper) {
-  if (!paper._absLoaded) return `<p class="ax-abs-pending muted">Аннотация загружается…</p>`;
+  if (!paper._absLoaded) return `<p class="ax-abs-pending muted">${hciTr("Аннотация загружается…")}</p>`;
   const abstract = paper.abstract
-    ? `<p class="ax-abs"><span class="ax-label">Аннотация</span>${escapeHtml(paper.abstract)}</p>`
+    ? `<p class="ax-abs"><span class="ax-label">${hciTr("Аннотация")}</span>${escapeHtml(paper.abstract)}</p>`
     : "";
-  const abstractRu = paper.abstract_ru
-    ? `<p class="ax-abs-ru"><span class="ax-label">Перевод аннотации</span>${escapeHtml(paper.abstract_ru)}</p>`
-    : "";
+  const abstractRu = window.hciLang === "en" || !paper.abstract_ru
+    ? ""
+    : `<p class="ax-abs-ru"><span class="ax-label">${hciTr("Перевод аннотации")}</span>${escapeHtml(paper.abstract_ru)}</p>`;
   return abstract + abstractRu;
 }
 
 function arxivPager(page, pages) {
   if (pages <= 1) return "";
-  const buttons = [`<button type="button" data-page="${page - 1}" ${page === 1 ? "disabled" : ""}>назад</button>`];
+  const buttons = [`<button type="button" data-page="${page - 1}" ${page === 1 ? "disabled" : ""}>${hciTr("назад")}</button>`];
   const windowStart = Math.max(1, Math.min(page - 3, pages - 6));
   const windowEnd = Math.min(pages, windowStart + 6);
   for (let number = windowStart; number <= windowEnd; number += 1) {
@@ -4008,16 +4025,17 @@ function arxivPager(page, pages) {
       `<button type="button" data-page="${number}" class="${number === page ? "active" : ""}">${number}</button>`
     );
   }
-  buttons.push(`<button type="button" data-page="${page + 1}" ${page === pages ? "disabled" : ""}>дальше</button>`);
-  buttons.push(`<span class="ax-pages">${page} из ${pages}, по ${ARXIV_PAGE}</span>`);
+  buttons.push(`<button type="button" data-page="${page + 1}" ${page === pages ? "disabled" : ""}>${hciTr("дальше")}</button>`);
+  buttons.push(`<span class="ax-pages">${page} ${hciTr("из")} ${pages}, ${hciTr("по")} ${ARXIV_PAGE}</span>`);
   return `<div class="ax-pager">${buttons.join("")}</div>`;
 }
 
 function arxivTopicButton(topic, total) {
   if (!topic) {
-    return `<button type="button" data-topic="" class="${arxivTopic ? "" : "active"}">Все темы <span class="n">${total}</span></button>`;
+    return `<button type="button" data-topic="" class="${arxivTopic ? "" : "active"}">${hciTr("Все темы")} <span class="n">${total}</span></button>`;
   }
-  return `<button type="button" data-topic="${escapeHtml(topic.id)}" data-kind="${escapeHtml(topic.kind || "")}" class="${arxivTopic === topic.id ? "active" : ""}">${escapeHtml(topic.label)} <span class="n">${topic.n}</span></button>`;
+  const label = window.hciLang === "en" ? topic.label_en || topic.label : topic.label;
+  return `<button type="button" data-topic="${escapeHtml(topic.id)}" data-kind="${escapeHtml(topic.kind || "")}" class="${arxivTopic === topic.id ? "active" : ""}">${escapeHtml(label)} <span class="n">${topic.n}</span></button>`;
 }
 
 function arxivScrollTop() {
@@ -4099,13 +4117,13 @@ function renderArxiv(options = {}) {
     });
     const chips = [arxivTopicButton(null, papers.length)];
     if (arxivTopicsOpen) {
-      chips.push(`<button type="button" class="ax-more" data-topics-toggle>свернуть</button>`);
+      chips.push(`<button type="button" class="ax-more" data-topics-toggle>${hciTr("свернуть")}</button>`);
       visible.forEach((topic) => chips.push(arxivTopicButton(topic)));
       topicsBox.classList.add("open");
     } else {
       const active = topics.find((topic) => topic.id === arxivTopic);
       if (active) chips.push(arxivTopicButton(active));
-      chips.push(`<button type="button" class="ax-more" data-topics-toggle>ещё ${visible.length}</button>`);
+      chips.push(`<button type="button" class="ax-more" data-topics-toggle>${hciTr("ещё")} ${visible.length}</button>`);
       topicsBox.classList.remove("open");
     }
     topicsBox.innerHTML = chips.join("");
@@ -4115,32 +4133,38 @@ function renderArxiv(options = {}) {
   if (arxivPage > pages) arxivPage = pages;
   if (arxivPage < 1) arxivPage = 1;
   if (count) {
-    const noun = papers.length === matched.length ? `${papers.length} статей` : `${matched.length} из ${papers.length}`;
-    const pageLabel = pages > 1 ? `${noun} · стр. ${arxivPage}/${pages}` : noun;
+    const noun = papers.length === matched.length ? `${papers.length} ${hciTr("статей")}` : `${matched.length} ${hciTr("из")} ${papers.length}`;
+    const pageLabel = pages > 1 ? `${noun} · ${hciTr("стр.")} ${arxivPage}/${pages}` : noun;
     const absPages = arxivPayload.pages || Math.ceil(papers.length / ARXIV_PAGE);
-    const absNote = query && arxivAbsReady.size < absPages ? " · аннотации ещё присоединяются" : "";
+    const absNote = query && arxivAbsReady.size < absPages ? hciTr(" · аннотации ещё присоединяются") : "";
     count.textContent = pageLabel + absNote;
   }
   const lead = $("#arxivLead");
   if (lead && papers.length) {
     const marks = arxivCoverage?.rows?.length
-      ? ` Авторы и их подразделения размечены по графу: <span class="ax-au in">зелёные</span> есть в графе, <span class="ax-au off">с пунктиром</span> нет.`
+      ? ` ${hciTr("Авторы и их подразделения размечены по графу:")} <span class="ax-au in">${hciTr("зелёные")}</span> ${hciTr("есть в графе,")} <span class="ax-au off">${hciTr("с пунктиром")}</span> ${hciTr("нет.")}`
       : "";
-    lead.innerHTML = `Все ${papers.length} статей рубрики cs.HC за 2026 год, по ${ARXIV_PAGE} на странице. Темы — разделы arXiv, ключевые слова статей и области HCI. Под названием — перевод, ниже аннотация и её перевод.${marks} Источник: <a href="https://arxiv.org/list/cs.HC/2026" target="_blank" rel="noopener">arxiv.org/list/cs.HC/2026</a>.`;
+    lead.innerHTML = `${hciTr("Все")} ${papers.length} ${hciTr("статей рубрики cs.HC за 2026 год, по")} ${ARXIV_PAGE} ${hciTr("на странице. Темы — разделы arXiv, ключевые слова статей и области HCI. Под названием — перевод, ниже аннотация и её перевод.")}${marks} ${hciTr("Источник:")} <a href="https://arxiv.org/list/cs.HC/2026" target="_blank" rel="noopener">arxiv.org/list/cs.HC/2026</a>.`;
   }
   if (!papers.length) {
-    list.innerHTML = `<p class="muted">Список cs.HC за 2026 год ещё собирается.</p>`;
+    list.innerHTML = `<p class="muted">${hciTr("Список cs.HC за 2026 год ещё собирается.")}</p>`;
     return;
   }
   if (!matched.length) {
-    list.innerHTML = `<p class="muted">Ничего не нашлось.</p>`;
+    list.innerHTML = `<p class="muted">${hciTr("Ничего не нашлось.")}</p>`;
     return;
   }
   const start = (arxivPage - 1) * ARXIV_PAGE;
   const slice = matched.slice(start, start + ARXIV_PAGE);
   const topic = topics.find((item) => item.id === arxivTopic);
-  const headingText = arxivIdFilter ? arxivIdFilter.label : topic ? topic.label : "";
-  const back = arxivIdFilter ? ` <button type="button" class="ax-more" data-ax-back>← назад к списку «Нет в графе»</button>` : "";
+  const headingText = arxivIdFilter
+    ? arxivIdFilter.label
+    : topic
+      ? window.hciLang === "en"
+        ? topic.label_en || topic.label
+        : topic.label
+      : "";
+  const back = arxivIdFilter ? ` <button type="button" class="ax-more" data-ax-back>← ${hciTr("назад к списку «Нет в графе»")}</button>` : "";
   const heading = headingText ? `<h2>${escapeHtml(headingText)}<span class="n">${matched.length}</span>${back}</h2>` : "";
   const pager = arxivPager(arxivPage, pages);
   list.innerHTML = `<div class="ax-section">${heading}${pager}${slice.map(arxivCard).join("")}${pager}</div>`;
@@ -4204,7 +4228,7 @@ $("#arxivList")?.addEventListener("click", (event) => {
 async function refreshData() {
   const btn = $("#refreshBtn");
   if (btn) btn.disabled = true;
-  $("#jobStatus").textContent = "Обновление ленты и сайтов…";
+  $("#jobStatus").textContent = hciTr("Обновление ленты и сайтов…");
   try {
     await runEnrich("refresh", null);
   } finally {
@@ -4234,10 +4258,10 @@ $$("[data-enrich-all]").forEach((btn) => {
 
 async function runEnrich(enricher, nodeId) {
   if (window.HCI_PAGES) {
-    $("#jobStatus").textContent = "Энричеры в снимке GitHub Pages не запускаются — только просмотр.";
+    $("#jobStatus").textContent = hciTr("Энричеры в снимке GitHub Pages не запускаются — только просмотр.");
     return;
   }
-  $("#jobStatus").textContent = `Запуск ${enricher}…`;
+  $("#jobStatus").textContent = `${hciTr("Запуск")} ${enricher}…`;
   const body = { enricher };
   if (nodeId) body.node_id = nodeId;
   const res = await fetch("/api/enrich", {
@@ -4311,7 +4335,7 @@ if (window.HCI_PAGES && "serviceWorker" in navigator) {
     if (!cy) initCy();
   } catch (err) {
     console.warn("cytoscape", err);
-    if (st) st.textContent = "Cytoscape не загрузился";
+    if (st) st.textContent = hciTr("Cytoscape не загрузился");
     finishBoot();
     return;
   }
