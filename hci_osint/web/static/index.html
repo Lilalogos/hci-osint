@@ -12,7 +12,7 @@
     .boot{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(15,20,25,.94)}
     .boot.boot-done{opacity:0;visibility:hidden;pointer-events:none}
   </style>
-  <link rel="stylesheet" href="/static/styles.css?v=hci32" />
+  <link rel="stylesheet" href="/static/styles.css?v=hci33" />
 </head>
 <body>
   <div id="boot" class="boot" role="status" aria-live="polite" aria-busy="true">
@@ -24,6 +24,10 @@
   </div>
   <header class="top">
     <div class="brand">HCI OSINT</div>
+    <div class="lang-switch" role="group" aria-label="Язык">
+      <button type="button" data-set-lang="ru">RU</button>
+      <button type="button" data-set-lang="en">EN</button>
+    </div>
     <nav class="tabs" id="tabs">
       <button data-tab="graph" class="active">Граф</button>
       <button data-tab="topics">Темы</button>
@@ -77,8 +81,8 @@
           <label>Уровень</label>
           <select id="levelSelect">
             <option value="">все</option>
-            <option>Лаборатория / группа</option>
-            <option>Центр / институт / подразделение</option>
+            <option value="Лаборатория / группа">Лаборатория / группа</option>
+            <option value="Центр / институт / подразделение">Центр / институт / подразделение</option>
           </select>
           <div class="topic-switch-row">
             <span class="topic-switch-label">Темы</span>
@@ -249,8 +253,8 @@
         <select id="mapCountry"><option value="">все страны</option></select>
         <select id="mapLevel">
           <option value="">все уровни</option>
-          <option>Лаборатория / группа</option>
-          <option>Центр / институт / подразделение</option>
+          <option value="Лаборатория / группа">Лаборатория / группа</option>
+          <option value="Центр / институт / подразделение">Центр / институт / подразделение</option>
         </select>
         <button id="mapLoad" class="btn">Показать на карте</button>
         <button id="mapGeocode" class="btn ghost" title="Уточнить координаты городов через OpenStreetMap">Уточнить геокодинг</button>
@@ -301,12 +305,12 @@
       <div class="toolbar">
         <select id="siteStatus">
           <option value="">статус</option>
-          <option>жив</option>
-          <option>редирект</option>
-          <option>смена домена</option>
-          <option>мёртв</option>
-          <option>ошибка</option>
-          <option>не проверен</option>
+          <option value="жив">жив</option>
+          <option value="редирект">редирект</option>
+          <option value="смена домена">смена домена</option>
+          <option value="мёртв">мёртв</option>
+          <option value="ошибка">ошибка</option>
+          <option value="не проверен">не проверен</option>
         </select>
         <select id="siteCountry"><option value="">страна</option></select>
         <button id="sitesLoad" class="btn">Показать</button>
@@ -431,7 +435,8 @@
     </div>
   </div>
 
-  <script defer src="/static/graph-loader.js?v=hci1"></script>
-  <script defer src="/static/app.js?v=hci31"></script>
+  <script defer src="/static/i18n.js?v=hci1"></script>
+  <script defer src="/static/graph-loader.js?v=hci2"></script>
+  <script defer src="/static/app.js?v=hci33"></script>
 </body>
 </html>

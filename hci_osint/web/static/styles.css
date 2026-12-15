@@ -23,6 +23,15 @@ body { display: flex; flex-direction: column; }
   background: linear-gradient(180deg, #141a22, #0f1419);
 }
 .brand { font-weight: 700; letter-spacing: 0.04em; color: var(--accent2); }
+.lang-switch { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; flex: none; }
+.lang-switch button {
+  background: transparent; color: var(--muted); border: 0; margin: 0;
+  padding: 0.28rem 0.48rem; font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.04em; cursor: pointer;
+}
+.lang-switch button + button { border-left: 1px solid var(--border); }
+.lang-switch button.active { background: var(--panel); color: var(--text); }
+.lang-switch button:hover { color: var(--text); }
 .tabs { display: flex; gap: 0.25rem; flex: 1; flex-wrap: wrap; }
 .tabs button {
   background: transparent; border: 1px solid transparent; color: var(--muted);
