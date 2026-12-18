@@ -574,10 +574,17 @@
   "Creative_Media": "Creative / media",
   "Cognitive_Engineering": "Cognitive engineering"
 };
+  function defaultLang() {
+    var host = String(location.hostname || "").toLowerCase();
+    var suffix = ".hci-osint-en.pages.dev";
+    if (host === "hci-osint-en.pages.dev" || host.slice(-suffix.length) === suffix) return "en";
+    return "ru";
+  }
   try {
-    window.hciLang = localStorage.getItem("hci-lang") === "en" ? "en" : "ru";
+    var saved = localStorage.getItem("hci-lang");
+    window.hciLang = saved === "en" || saved === "ru" ? saved : defaultLang();
   } catch (e) {
-    window.hciLang = "ru";
+    window.hciLang = defaultLang();
   }
   document.documentElement.lang = window.hciLang;
 
