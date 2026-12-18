@@ -574,14 +574,21 @@
   "Creative_Media": "Creative / media",
   "Cognitive_Engineering": "Cognitive engineering"
 };
-  function defaultLang() {
+  function onEnglishEntry() {
     var host = String(location.hostname || "").toLowerCase();
     var suffix = ".hci-osint-en.pages.dev";
-    if (host === "hci-osint-en.pages.dev" || host.slice(-suffix.length) === suffix) return "en";
-    return "ru";
+    if (host === "hci-osint-en.pages.dev" || host.slice(-suffix.length) === suffix) return true;
+    var path = String(location.pathname || "").replace(/\/+$/, "");
+    return path === "/en" || path.slice(-3) === "/en";
+  }
+  function defaultLang() {
+    return onEnglishEntry() ? "en" : "ru";
+  }
+  function langKey() {
+    return onEnglishEntry() ? "hci-lang-en" : "hci-lang";
   }
   try {
-    var saved = localStorage.getItem("hci-lang");
+    var saved = localStorage.getItem(langKey());
     window.hciLang = saved === "en" || saved === "ru" ? saved : defaultLang();
   } catch (e) {
     window.hciLang = defaultLang();
@@ -644,7 +651,7 @@
       btn.addEventListener("click", function () {
         var next = btn.getAttribute("data-set-lang") === "en" ? "en" : "ru";
         if (next === window.hciLang) return;
-        try { localStorage.setItem("hci-lang", next); } catch (e) {}
+        try { localStorage.setItem(langKey(), next); } catch (e) {}
         location.reload();
       });
     });

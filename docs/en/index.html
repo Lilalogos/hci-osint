@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <script>
+    (function () {
+      var path = location.pathname.replace(/\/en\/?$/, "/");
+      if (path.slice(-1) !== "/") path += "/";
+      document.write('<base href="' + path + '">');
+    })();
+    </script>
+    
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HCI OSINT</title>
+  <link rel="preconnect" href="https://a.tile.openstreetmap.org" crossorigin>
+  <link rel="preconnect" href="https://b.tile.openstreetmap.org" crossorigin>
+  <link rel="preconnect" href="https://c.tile.openstreetmap.org" crossorigin>
+  <style>
+    html,body{height:100%;margin:0;background:#0f1419;color:#e8eef7}
+    .boot{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(15,20,25,.94)}
+    .boot.boot-done{opacity:0;visibility:hidden;pointer-events:none}
+  </style>
+  <link rel="stylesheet" href="static/styles.css?v=hci33" />
+  <link rel="preload" href="data/manifest.json?t=2026-12-18T09:28:28Z" as="fetch" crossorigin>
+  <link rel="preload" href="data/graphs/064.fda019ba.json" as="fetch" crossorigin>
+  <meta name="hci-build" content="2026-12-18T09:28:28Z">
+</head>
+<body>
+  <div id="boot" class="boot" role="status" aria-live="polite" aria-busy="true">
+    <div class="boot-panel">
+      <div class="boot-orb" aria-hidden="true"></div>
+      <p class="boot-title">HCI OSINT</p>
+      <p class="boot-text">Собираем паутину…</p>
+    </div>
+  </div>
+  <header class="top">
+    <div class="brand">HCI OSINT</div>
+    <div class="lang-switch" role="group" aria-label="Язык">
+      <button type="button" data-set-lang="ru">RU</button>
+      <button type="button" data-set-lang="en">EN</button>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="graph" class="active">Граф</button>
+      <button data-tab="topics">Темы</button>
+      <button data-tab="shelf">Полка</button>
+      <button data-tab="journals">Журналы</button>
+      <button data-tab="arxiv">arXiv</button>
+      <button data-tab="map">Карта</button>
+      <button data-tab="feed">Лента</button>
+      <button data-tab="sites">Сайты</button>
+      <button data-tab="leaders">Руководители</button>
+      <button data-tab="dupes">Дубли</button>
+      <button data-tab="osint">OSINT</button>
+      <button data-tab="summary">Сводка</button>
+    </nav>
+    <div class="header-actions">
+      <nav class="credits" aria-label="Проект">
+        <a href="https://lilalogos.github.io/garden1/" target="_blank" rel="noopener noreferrer">Цифровой геноцид</a>
+        <a href="https://t.me/gulagdigital" target="_blank" rel="noopener noreferrer">t.me/gulagdigital</a>
+        <a href="https://t.me/lilalogos" target="_blank" rel="noopener noreferrer" class="credits-author" title="Автор">@lilalogos</a>
+      </nav>
+      <span class="data-stamp" id="dataStamp" title="Время последнего обновления данных"></span>
+      <button type="button" class="btn ghost" id="refreshBtn" title="Обновить ленту и статусы сайтов">Обновить</button>
+      <div class="status" id="jobStatus"></div>
+    </div>
+  </header>
+  <div class="finder-bar">
+    <div class="finder-row">
+      <input id="finderInput" type="search" placeholder="Поиск: публикация, тема, человек, arXiv — по-русски или по-английски" autocomplete="off" aria-label="Поиск" aria-controls="finderSuggest" aria-expanded="false" />
+      <button type="button" id="finderEnter" class="finder-enter" aria-label="Enter — открыть выдачу" title="Enter — открыть выдачу">
+        <kbd>Enter</kbd>
+      </button>
+      <button type="button" id="finderGo" class="finder-go" aria-label="Найти">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      </button>
+    </div>
+    <div id="finderSuggest" class="finder-suggest" hidden></div>
+  </div>
+
+  <main>
+    <!-- GRAPH -->
+    <section id="tab-graph" class="tab active">
+      <aside class="sidebar">
+        <div class="panel">
+          <label>Поиск</label>
+          <input id="searchInput" type="search" placeholder="Лэмп или Lampe, тема на двух языках…" autocomplete="off" />
+          <div id="searchResults" class="list"></div>
+        </div>
+        <div class="panel">
+          <label>Страна</label>
+          <select id="countrySelect"><option value="">все</option></select>
+          <label>Уровень</label>
+          <select id="levelSelect">
+            <option value="">все</option>
+            <option value="Лаборатория / группа">Лаборатория / группа</option>
+            <option value="Центр / институт / подразделение">Центр / институт / подразделение</option>
+          </select>
+          <div class="topic-switch-row">
+            <span class="topic-switch-label">Темы</span>
+            <button type="button" class="topic-switch" id="topicsToggle" role="switch" aria-checked="false" title="Показать тематическую раскраску и связи SAME_TOPIC">
+              <span class="topic-switch-track"><span class="topic-switch-knob"></span></span>
+              <span class="topic-switch-state" id="topicsToggleState">выкл</span>
+            </button>
+          </div>
+          <div id="topicControls" class="topic-controls" hidden>
+            <label>Тема</label>
+            <select id="topicSelect"><option value="">все</option></select>
+            <label class="check-row"><input type="checkbox" id="colorByTopic" checked /> цвет по primary</label>
+          </div>
+          <div class="view-toggle" role="group" aria-label="Вид">
+            <button type="button" class="btn ghost view-btn active" data-view="web" id="viewWebBtn" title="Сеть организаций — паутины по городам">Паутина</button>
+            <button type="button" class="btn ghost view-btn" data-view="list" id="viewListBtn">Список</button>
+          </div>
+        </div>
+        <div class="panel" id="edgePanel" hidden>
+          <h3 id="edgeTitle">Связь</h3>
+          <div class="muted" id="edgeKind"></div>
+          <p class="edge-desc" id="edgeDesc"></p>
+          <div id="edgeProps" class="props"></div>
+          <div class="btn-row">
+            <button type="button" class="btn" id="edgeSrcBtn">Источник</button>
+            <button type="button" class="btn" id="edgeTgtBtn">Цель</button>
+          </div>
+        </div>
+        <div class="panel" id="nodePanel" hidden>
+          <h3 id="nodeTitle"></h3>
+          <div class="muted" id="nodeType"></div>
+          <div id="nodeProps" class="props"></div>
+          <div class="btn-row" id="enrichBtns"></div>
+          <h4>Находки</h4>
+          <div id="nodeFindings" class="list"></div>
+          <div class="btn-row" id="pubsHeadRow">
+            <h4 style="margin:0;flex:1">Публикации</h4>
+            <button type="button" class="btn ghost" id="btnAllPubs" hidden>Все за 5 лет</button>
+          </div>
+          <div id="nodePubs" class="list"></div>
+        </div>
+      </aside>
+      <div class="graph-wrap" id="graphView">
+        <div id="cy" class="graph"></div>
+        <aside id="graphLegend" class="graph-legend" aria-label="Легенда графа">
+          <button type="button" class="legend-toggle" id="legendToggle" aria-expanded="true">Легенда</button>
+          <div class="legend-body" id="legendBody"></div>
+        </aside>
+      </div>
+      <div class="list-view" id="listView" hidden>
+        <div class="toolbar list-toolbar">
+          <input id="listQ" type="search" placeholder="фильтр по названию / городу / вузу…" />
+          <span class="muted" id="listCount"></span>
+        </div>
+        <div class="table-wrap">
+          <table id="labsListTable">
+            <thead>
+              <tr>
+                <th>Лаборатория</th>
+                <th>Организация</th>
+                <th>Страна</th>
+                <th>Город</th>
+                <th>Уровень</th>
+                <th>Сайт</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOPICS -->
+    <section id="tab-topics" class="tab">
+      <aside class="topic-nav">
+        <input id="topicQ" type="search" placeholder="тема на русском или английском…" />
+        <h3>Новые темы</h3>
+        <p class="topic-note">Темы SIGCHI, которых не было среди разделов и популярных тем. Совпавшие добавлены в уже существующие.</p>
+        <div id="topicAdded" class="topic-list"></div>
+        <h3>Разделы библиотеки</h3>
+        <p class="topic-note">У каждой лаборатории один основной номер. Ниже — 100 самых частых тем OpenAlex.</p>
+        <div id="topicSections" class="topic-list"></div>
+        <h3>100 популярных тем</h3>
+        <div id="topicPopular" class="topic-list"></div>
+      </aside>
+      <div class="topic-main" id="topicMain">
+        <p class="muted">Загрузка тем…</p>
+      </div>
+    </section>
+
+    <!-- SHELF -->
+    <section id="tab-shelf" class="tab">
+      <div class="topic-main shelf-main">
+        <div class="toolbar shelf-toolbar">
+          <input id="shelfQ" type="search" placeholder="название, автор, лаборатория…" />
+          <div class="feed-mode" id="shelfKind" role="group" aria-label="Вид издания">
+            <button type="button" class="feed-mode-btn active" data-shelf-kind="all" aria-pressed="true">Все</button>
+            <button type="button" class="feed-mode-btn" data-shelf-kind="book" aria-pressed="false">Книги</button>
+            <button type="button" class="feed-mode-btn" data-shelf-kind="chapter" aria-pressed="false">Главы</button>
+          </div>
+          <span class="muted" id="shelfCount"></span>
+        </div>
+        <p class="shelf-caption" id="shelfCaption">Наведите на книгу — здесь появятся авторы и лаборатория.</p>
+        <div id="shelfList" class="bookcase"></div>
+        <button type="button" class="btn ghost" id="shelfMore" hidden>Ещё</button>
+      </div>
+      <aside class="topic-nav shelf-nav">
+        <input id="shelfTopicQ" type="search" placeholder="найти тему…" />
+        <h3>Разделы библиотеки</h3>
+        <p class="topic-note">Тот же фильтр, что в «Темах». Число справа — сколько книг попадает в тему.</p>
+        <div id="shelfSections" class="topic-list"></div>
+        <h3>100 популярных тем</h3>
+        <div id="shelfPopular" class="topic-list"></div>
+      </aside>
+    </section>
+
+    <!-- JOURNALS -->
+    <section id="tab-journals" class="tab">
+      <div class="toolbar">
+        <input id="journalQ" type="search" placeholder="название журнала…" />
+        <select id="journalQart">
+          <option value="">квартиль</option>
+          <option>Q1</option>
+          <option>Q2</option>
+          <option>Q3</option>
+          <option>Q4</option>
+          <option value="none">без квартиля</option>
+        </select>
+        <select id="journalType">
+          <option value="">тип</option>
+          <option value="journal">журнал</option>
+          <option value="trade journal">отраслевой</option>
+          <option value="conference and proceedings">конференция</option>
+          <option value="book series">серия</option>
+        </select>
+        <span class="muted" id="journalCount"></span>
+      </div>
+      <p class="leaders-sub">Рейтинг SCImago, категория Human-Computer Interaction. В списке статей — только работы 2016–2026, у которых в предмете, названии или аннотации стоит HCI или human-computer interaction.</p>
+      <div id="journalDetail" class="journal-detail" hidden></div>
+      <div class="table-wrap"><table id="journalsTable"><thead>
+        <tr><th class="num">№</th><th>Название</th><th>Тип</th><th class="num">SJR</th><th>Квартиль</th><th class="num">H</th><th class="num">Документы, 2025</th><th class="num">Цитирования, 3 года</th><th class="num">Цит. / док., 2 года</th><th>HCI</th></tr>
+      </thead><tbody><tr><td colspan="10" class="muted">Загрузка списка…</td></tr></tbody></table></div>
+    </section>
+
+    <!-- ARXIV -->
+    <section id="tab-arxiv" class="tab">
+      <div class="ax-body" id="arxivBody">
+      <div class="toolbar">
+        <div class="feed-mode" id="arxivMode" role="group" aria-label="Вид arXiv">
+          <button type="button" class="feed-mode-btn active" data-ax-mode="papers" aria-pressed="true">Статьи</button>
+          <button type="button" class="feed-mode-btn" data-ax-mode="missing" aria-pressed="false" title="Лаборатории, центры, организации и люди из статей arXiv, которых нет в графе">Нет в графе</button>
+        </div>
+        <input id="arxivQ" type="search" placeholder="название, перевод, автор, тема или слова из аннотации…" aria-label="Поиск по arXiv" />
+        <input id="arxivTopicQ" type="search" placeholder="фильтр тем…" aria-label="Фильтр тем" />
+        <span class="muted" id="arxivCount"></span>
+      </div>
+      <p class="leaders-sub" id="arxivLead">Статьи рубрики cs.HC, объявленные на arXiv в 2026 году. Под названием — перевод на русский, ниже аннотация и её перевод.</p>
+      <div class="ax-topics" id="arxivTopics"></div>
+      <div class="ax-list" id="arxivList"><p class="muted">Загрузка статей…</p></div>
+      <div class="ax-list" id="arxivMissing" hidden></div>
+      </div>
+      <div class="ax-rail" id="arxivRail" title="Прокрутка статей"><div class="ax-thumb" id="arxivThumb"></div></div>
+    </section>
+
+    <!-- MAP -->
+    <section id="tab-map" class="tab">
+      <div class="toolbar">
+        <select id="mapCountry"><option value="">все страны</option></select>
+        <select id="mapLevel">
+          <option value="">все уровни</option>
+          <option value="Лаборатория / группа">Лаборатория / группа</option>
+          <option value="Центр / институт / подразделение">Центр / институт / подразделение</option>
+        </select>
+        <button id="mapLoad" class="btn">Показать на карте</button>
+        <button id="mapGeocode" class="btn ghost" title="Уточнить координаты городов через OpenStreetMap">Уточнить геокодинг</button>
+        <span class="muted" id="mapStatus"></span>
+      </div>
+      <div id="labMap" class="lab-map"></div>
+    </section>
+
+    <!-- FEED -->
+    <section id="tab-feed" class="tab">
+      <div class="toolbar">
+        <input id="feedQ" type="search" placeholder="поиск по названию / авторам" />
+        <select id="feedCountry"><option value="">страна</option></select>
+        <select id="feedYears" title="Период">
+          <option value="1">1 год</option>
+          <option value="2">2 года</option>
+          <option value="3">3 года</option>
+          <option value="5" selected>5 лет</option>
+          <option value="0">все даты</option>
+        </select>
+        <select id="feedSource" title="По умолчанию — страницы лабораторий, без RSS">
+          <option value="">сайт лаборатории</option>
+          <option>openalex</option>
+          <option>dblp</option>
+          <option>arxiv</option>
+          <option>openalex_affiliation</option>
+        </select>
+        <div class="feed-mode" id="feedModeToggle" role="group" aria-label="Что показывать">
+          <button type="button" class="feed-mode-btn active" data-feed-mode="updates" aria-pressed="true" title="Новости и посты со страниц лабораторий">Обновления</button>
+          <button type="button" class="feed-mode-btn" data-feed-mode="publications" aria-pressed="false" title="Статьи, найденные на страницах лабораторий">Публикации</button>
+        </div>
+        <select id="feedType" hidden>
+          <option value="">тип</option>
+          <option value="статья">статья</option>
+          <option value="препринт">препринт</option>
+          <option value="новость">новость</option>
+        </select>
+        <button id="feedLoad" class="btn">Обновить</button>
+        <span class="muted" id="feedCoverage"></span>
+        <span class="muted" id="feedCount"></span>
+      </div>
+      <div id="feedList" class="feed"></div>
+      <button id="feedMore" class="btn ghost" hidden>Ещё</button>
+    </section>
+
+    <!-- SITES -->
+    <section id="tab-sites" class="tab">
+      <div class="toolbar">
+        <select id="siteStatus">
+          <option value="">статус</option>
+          <option value="жив">жив</option>
+          <option value="редирект">редирект</option>
+          <option value="смена домена">смена домена</option>
+          <option value="мёртв">мёртв</option>
+          <option value="ошибка">ошибка</option>
+          <option value="не проверен">не проверен</option>
+        </select>
+        <select id="siteCountry"><option value="">страна</option></select>
+        <button id="sitesLoad" class="btn">Показать</button>
+      </div>
+      <div class="table-wrap"><table id="sitesTable"><thead>
+        <tr><th>Лаборатория</th><th>Страна</th><th>Статус</th><th>URL</th><th>Итоговый</th><th>Код</th></tr>
+      </thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- LEADERS -->
+    <section id="tab-leaders" class="tab">
+      <div class="toolbar">
+        <div class="feed-mode" id="leadersFilter" role="group" aria-label="Фильтр руководителей">
+          <button type="button" class="feed-mode-btn active" data-leaders="all" aria-pressed="true">Все</button>
+          <button type="button" class="feed-mode-btn" data-leaders="moved" aria-pressed="false" title="Последняя организация в OpenAlex не совпадает с вузом лаборатории — человек мог сменить место работы">Возможный переезд</button>
+        </div>
+        <span class="muted" id="leadersHint">Загрузка списка…</span>
+      </div>
+      <p class="leaders-sub" id="leadersSub">Возможный переезд — последняя организация человека в OpenAlex не совпадает с вузом его лаборатории в каталоге. Это сигнал, что он мог сменить место работы, а не подтверждённый факт.</p>
+      <div class="table-wrap"><table id="leadersTable"><thead>
+        <tr><th>Имя</th><th>OpenAlex</th><th>Увер.</th><th>Работ</th><th>Аффилиация</th><th title="Последняя организация в OpenAlex не совпадает с вузом лаборатории">Переезд</th></tr>
+      </thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- DUPES -->
+    <section id="tab-dupes" class="tab">
+      <div class="toolbar"><button id="dupesLoad" class="btn">Показать</button></div>
+      <div class="table-wrap"><table id="dupesTable"><thead>
+        <tr><th>Узел</th><th>Тип</th><th>Значение</th><th>Увер.</th></tr>
+      </thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- OSINT -->
+    <section id="tab-osint" class="tab">
+      <div class="toolbar">
+        <button id="osintLoad" class="btn">Показать находки</button>
+        <button class="btn" data-enrich-all="osint_contacts">Контакты с сайтов</button>
+        <button class="btn" data-enrich-all="osint_socials">Соцсети</button>
+        <button class="btn" data-enrich-all="osint_whois">WHOIS</button>
+        <button class="btn" data-enrich-all="osint_hudsonrock">Hudson Rock</button>
+        <button class="btn" data-enrich-all="osint_breaches">HIBP/Dehashed</button>
+        <button class="btn" data-enrich-all="osint_gravatar">Gravatar</button>
+      </div>
+      <div class="osint-guide" id="osintGuide">
+        <h3>Как Flowsint соотносится с нашим OSINT</h3>
+        <div class="osint-prose">
+          <p>
+            Flowsint мыслит расследование как граф сущностей: сайт, домен, почта, телефон,
+            человек, организация, IP. К каждой сущности прилагается набор <em>обогатителей</em> —
+            небольших модулей, которые тянут связанные факты из открытых источников и
+            дорисовывают рёбра на схеме.
+          </p>
+          <p>
+            В HCI OSINT мы идём тем же путём, но под задачу каталога лабораторий.
+            Уже закрыт «человеческий» контур вокруг контактов: с сайтов снимаются адреса
+            и телефоны, для почты доступны Gravatar, Hudson Rock и проверка утечек
+            (HIBP / Dehashed), для ников — пробы соцсетей и при желании Maigret или Sherlock.
+            Для доменов есть WHOIS; жив ли сайт лаборатории — отдельная проверка.
+            Руководителей мы сопоставляем с OpenAlex и связываем соавторов.
+          </p>
+          <p>
+            Пока слабее проработан «сетевой» контур Flowsint: DNS и SSL, поддомены,
+            технологический профиль сайта, трекеры, оператор телефона, а также выход
+            от организации к её доменам и ASN. Крипто-модули нам не нужны.
+            Имеет смысл наращивать дальше именно инфраструктурный слой домена и сайта —
+            он лучше всего стыкуется с уже собранными лабораториями и их веб-адресами.
+          </p>
+          <ul class="osint-status-list">
+            <li><span class="badge alive">готово</span> почта, соцсети / username, утечки, Gravatar, Hudson Rock</li>
+            <li><span class="badge warn">частично</span> сайт и домен (статус, WHOIS, контакты с HTML; без DNS/SSL/tech)</li>
+            <li><span class="badge warn">частично</span> человек (OpenAlex и соавторы; мало «личных» доменов)</li>
+            <li><span class="badge dead">впереди</span> организация → домены / ASN, IP, carrier для телефонов</li>
+          </ul>
+          <p>
+            В карточке узла и в таблице ниже у полей стоит значок <em>?</em> —
+            наведите, чтобы увидеть справку.
+          </p>
+          <details class="osint-glossary">
+            <summary>
+              <span class="gloss-chevron" aria-hidden="true">›</span>
+              Справка: поля, находки, энричеры
+              <span class="gloss-action">раскрыть</span>
+            </summary>
+            <div id="osintGlossary"></div>
+          </details>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="osintTable"><thead>
+        <tr><th>Узел</th><th>Энричер</th><th>Тип</th><th>Значение</th><th>Увер.</th></tr>
+      </thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- SUMMARY -->
+    <section id="tab-summary" class="tab">
+      <div id="summaryCards" class="cards"></div>
+      <div class="toolbar">
+        <button class="btn" data-enrich-all="links">Проверить сайты</button>
+        <button class="btn" data-enrich-all="openalex">OpenAlex</button>
+        <button class="btn" data-enrich-all="pubs_openalex">Публикации OA</button>
+        <button class="btn" data-enrich-all="dupes">Дубли</button>
+      </div>
+      <pre id="summaryJson" class="code"></pre>
+    </section>
+
+    <section id="tab-search" class="tab">
+      <div class="search-page" id="searchPage">
+        <p class="search-empty">Введите запрос и нажмите Enter.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="appModal" class="modal" hidden>
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h3 id="modalTitle">Детали</h3>
+        <button type="button" class="icon-btn" id="modalClose" aria-label="Закрыть">×</button>
+      </div>
+      <div class="muted" id="modalSub"></div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="btn-row" id="modalActions"></div>
+    </div>
+  </div>
+
+  <script defer src="static/i18n.js?v=hci3"></script>
+  <script defer src="static/graph-loader.js?v=hci2"></script>
+  <script defer src="static/pages-api.js?v=hci33"></script>
+  <script defer src="static/app.js?v=hci33"></script>
+</body>
+</html>
