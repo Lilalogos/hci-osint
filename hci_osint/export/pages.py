@@ -38,6 +38,7 @@ def _copy_ui(out: Path) -> None:
         1,
     )
     (out / "index.html").write_text(html, encoding="utf-8")
+    _write_english_entry(out)
 
     shell_src = STATIC / "shell.html"
     if shell_src.exists():
@@ -61,6 +62,26 @@ def _copy_ui(out: Path) -> None:
     (out / ".nojekyll").write_text("", encoding="utf-8")
 
 
+def _write_english_entry(out: Path) -> None:
+    """Same UI at /en, with asset URLs resolved against the site root."""
+    html = (out / "index.html").read_text(encoding="utf-8")
+    boot = (
+        "<script>\n"
+        "    (function () {\n"
+        "      var path = location.pathname.replace(/\\/en\\/?$/, \"/\");\n"
+        "      if (path.slice(-1) !== \"/\") path += \"/\";\n"
+        "      document.write('<base href=\"' + path + '\">');\n"
+        "    })();\n"
+        "    </script>\n    "
+    )
+    if "<head>" not in html:
+        raise RuntimeError("index.html has no <head> for the English entry")
+    html = html.replace("<head>", "<head>\n    " + boot, 1)
+    dest = out / "en"
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "index.html").write_text(html, encoding="utf-8")
+
+
 def _copy_sw(out: Path) -> None:
     src = Path(__file__).resolve().parents[1] / "web" / "sw.js"
     if not src.exists():
@@ -82,6 +103,7 @@ def export_pages(store: Store, out: Path) -> dict:
     _copy_ui(out)
     manifest = write_pages_data(store, out / "data", state)
     inject_runtime_hints(out, manifest)
+    _write_english_entry(out)
     _copy_sw(out)
     total = sum(path.stat().st_size for path in (out / "data").rglob("*") if path.is_file())
     print(f"wrote {out}  json={total/1e6:.1f} MB", flush=True)
@@ -98,6 +120,7 @@ def refresh_pages_data(store: Store, out: Path) -> dict:
     state = capture_state(data)
     manifest = write_pages_data(store, data, state)
     inject_runtime_hints(out, manifest)
+    _write_english_entry(out)
     _copy_sw(out)
     print(
         f"refreshed {out}  nodes={manifest.get('counts', {}).get('nodes')} pubs={manifest.get('counts', {}).get('publications')}",
