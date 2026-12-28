@@ -25,8 +25,9 @@ cd ..
 
 Статический снимок того же интерфейса (без энричеров: они ходят в сеть и пишут в базу).
 
-Сайт: https://lilalogos.github.io/hci-osint/  
-Источник сейчас: ветка **`journal-hci-papers`**, каталог **`/docs`** (legacy branch deploy).
+Сайт: https://hci-osint.pages.dev/  
+Зеркало на GitHub Pages: https://lilalogos.github.io/hci-osint/  
+Источник сейчас: ветка **`journal-hci-papers`**, каталог **`/docs`** (legacy branch deploy). Cloudflare Pages отдаёт ту же сборку; автодеплой из GitHub у проекта выключен, выкладка на `pages.dev` идёт вручную.
 
 ```bash
 # полный пересбор снимка (осторожно: перезаписывает docs/)
